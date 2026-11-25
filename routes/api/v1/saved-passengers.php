@@ -12,6 +12,9 @@ Route::middleware('auth:sanctum')
         Route::post('/', 'store')->middleware('throttle:20,1')->name('store');
         Route::get('/{savedPassenger}', 'show')->name('show');
         Route::put('/{savedPassenger}', 'update')->name('update');
+        Route::get('/{savedPassenger}/passport-image', 'showPassportImage')
+            ->middleware('throttle:60,1')
+            ->name('passport-image.show');
         Route::post('/{savedPassenger}/passport-image', 'uploadPassportImage')
             ->middleware('throttle:10,1')
             ->name('passport-image.store');

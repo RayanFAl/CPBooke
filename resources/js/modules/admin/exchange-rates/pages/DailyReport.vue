@@ -43,20 +43,16 @@ const applyDate = () => {
 
 <template>
     <AdminLayout
-        :title="t('Daily FX buy + sales report')"
-        :description="t('Buy rates for USD and EUR with paid booking sales for the selected day.')"
+        title="Daily FX buy + sales report"
+        description="Buy rates for USD and EUR with paid booking sales for the selected day."
     >
         <section class="space-y-6">
             <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
                 <div class="flex flex-wrap items-start justify-between gap-4">
-                    <div>
-                        <p class="text-xs font-semibold uppercase tracking-[0.25em] text-[#2f6db8]">{{ t('Reports') }}</p>
-                        <h2 class="mt-3 text-2xl font-semibold text-slate-950">{{ t('Daily FX buy + sales report') }}</h2>
-                        <p class="mt-3 max-w-3xl text-base leading-7 text-slate-700">
-                            {{ t('Report day') }}: <span class="font-semibold text-slate-950">{{ report.report_date }}</span>
-                            · {{ report.timezone }}
-                        </p>
-                    </div>
+                    <p class="max-w-3xl text-base leading-7 text-slate-700">
+                        {{ t('Report day') }}: <span class="font-semibold text-slate-950">{{ report.report_date }}</span>
+                        · {{ report.timezone }}
+                    </p>
                     <div class="flex flex-wrap gap-2">
                         <Link
                             :href="index_url"

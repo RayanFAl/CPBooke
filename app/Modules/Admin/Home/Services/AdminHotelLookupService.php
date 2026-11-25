@@ -5,6 +5,7 @@ namespace App\Modules\Admin\Home\Services;
 use App\Models\Provider;
 use App\Models\ProviderApiConfig;
 use App\Modules\Providers\Services\ProviderApiConfigFromEnvService;
+use App\Modules\Providers\Services\ProviderApiConfigFromSettingsService;
 use App\Modules\Providers\Services\ProviderApiHttpClient;
 use Illuminate\Support\Facades\Log;
 
@@ -13,6 +14,7 @@ class AdminHotelLookupService
     public function __construct(
         private readonly ProviderApiHttpClient $httpClient,
         private readonly ProviderApiConfigFromEnvService $configFromEnv,
+        private readonly ProviderApiConfigFromSettingsService $configFromSettings,
     ) {}
 
     /**
@@ -448,7 +450,7 @@ class AdminHotelLookupService
         return [
             'ok' => false,
             $key => [],
-            'error' => 'Hotel provider API is not configured. Set PROVIDER_API_BASE_URL and PROVIDER_API_TOKEN (agency hotels base, e.g. https://agency.atom.ly/agency/median/api/v1).',
+            'error' => 'Hotel provider API is not configured. Set the Agency base URL and token under Admin → Settings → Integrations.',
         ];
     }
 
@@ -1038,10 +1040,16 @@ class AdminHotelLookupService
 
     private function resolveApiConfig(): ?ProviderApiConfig
     {
+        // Prefer credentials saved in Admin → Settings (no .env required).
+        $fromSettings = $this->configFromSettings->syncHotelProvider();
+        if ($fromSettings !== null && filled($fromSettings->base_url)) {
+            return $fromSettings;
+        }
+
         $environment = strtolower((string) config('provider_api.environment', ProviderApiConfig::ENVIRONMENT_PRODUCTION));
 
-        $provider = Provider::query()->where('key', Provider::KEY_BOOKNOW_HOTELS)->first()
-            ?? Provider::query()->where('key', Provider::KEY_BOOKNOW)->first()
+        $provider = Provider::query()->where('key', Provider::KEY_BOOKNOW)->first()
+            ?? Provider::query()->where('key', Provider::KEY_BOOKNOW_HOTELS)->first()
             ?? Provider::query()->where('status', Provider::STATUS_ACTIVE)->orderBy('id')->first();
 
         if ($provider === null) {
@@ -1059,6 +1067,7 @@ class AdminHotelLookupService
             return $config;
         }
 
+        // Optional legacy bootstrap from env when Settings are empty.
         return $this->configFromEnv->syncForProvider($provider);
     }
 }

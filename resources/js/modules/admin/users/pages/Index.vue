@@ -32,20 +32,11 @@ const isTeamDirectory = computed(() => props.audience === 'team');
 const indexRouteName = computed(() => (isTeamDirectory.value ? 'admin.team.index' : 'admin.customers.index'));
 const showRouteName = computed(() => (isTeamDirectory.value ? 'admin.team.show' : 'admin.customers.show'));
 const pageTitle = computed(() => (isTeamDirectory.value ? t('Team') : t('Customers')));
-const usersCountLabel = computed(() => {
-    const total = users.value.total ?? 0;
-
-    if (isTeamDirectory.value) {
-        return `${total} ${t(total === 1 ? 'total team member' : 'total team members')}`;
-    }
-
-    return `${total} ${t(total === 1 ? 'total customer' : 'total customers')}`;
-});
+const emptyColspan = computed(() => (isTeamDirectory.value ? 4 : 5));
 
 const filterForm = reactive({
     search: props.filters.email ?? props.filters.phone ?? props.filters.name ?? '',
     status: props.filters.status ?? '',
-    country: '',
     role: props.filters.role ?? '',
     created_from: '',
     created_to: '',
@@ -57,37 +48,20 @@ const cloneUser = (user) => ({ ...user });
 
 watch(
     () => props.users.data,
-    (users) => {
-        localUsers.value = users.map(cloneUser);
+    (rows) => {
+        localUsers.value = rows.map(cloneUser);
     },
     { immediate: true },
 );
 
 const permissions = computed(() => page.props.auth.user?.permissions ?? []);
-
 const canCreateUsers = computed(() => isTeamDirectory.value && permissions.value.includes('users.create'));
 
 const roleLabelMap = computed(() =>
     Object.fromEntries(props.roles.map((role) => [role.name, role.label])),
 );
 
-const countryOptions = computed(() => {
-    return [...new Set(localUsers.value.map((user) => user.country).filter(Boolean))].sort((left, right) =>
-        left.localeCompare(right),
-    );
-});
-
-const summaryMetrics = computed(() => {
-    const total = props.users.total ?? localUsers.value.length;
-    const active = localUsers.value.filter((user) => user.is_active).length;
-    const inactive = localUsers.value.filter((user) => !user.is_active).length;
-
-    return [
-        { label: t(isTeamDirectory.value ? 'Total team members' : 'Total customers'), value: total },
-        { label: t('Active on page'), value: active },
-        { label: t('Inactive on page'), value: inactive },
-    ];
-});
+const totalCount = computed(() => props.users.total ?? localUsers.value.length);
 
 const matchesDateRange = (user) => {
     if (!filterForm.created_from && !filterForm.created_to) {
@@ -111,19 +85,9 @@ const matchesDateRange = (user) => {
     return true;
 };
 
-const displayedUsers = computed(() => {
-    return localUsers.value.filter((user) => {
-        if (filterForm.country && user.country !== filterForm.country) {
-            return false;
-        }
+const displayedUsers = computed(() => localUsers.value.filter((user) => matchesDateRange(user)));
 
-        return matchesDateRange(user);
-    });
-});
-
-const hasActiveFilters = computed(() =>
-    Object.values(filterForm).some((value) => value !== ''),
-);
+const hasActiveFilters = computed(() => Object.values(filterForm).some((value) => value !== ''));
 
 const activeFilterChips = computed(() => {
     const chips = [];
@@ -136,16 +100,12 @@ const activeFilterChips = computed(() => {
         chips.push(`${t('Status')}: ${t(filterForm.status === 'active' ? 'Active' : 'Inactive')}`);
     }
 
-    if (filterForm.country) {
-        chips.push(`${t('Country')}: ${filterForm.country}`);
-    }
-
     if (isTeamDirectory.value && filterForm.role) {
         chips.push(`${t('Role')}: ${t(filterForm.role === 'unassigned' ? 'No role' : (roleLabelMap.value[filterForm.role] ?? filterForm.role))}`);
     }
 
     if (filterForm.created_from || filterForm.created_to) {
-        chips.push(`${t('Created')}: ${filterForm.created_from || t('Any')} ${t('to')} ${filterForm.created_to || t('Any')}`);
+        chips.push(`${t('Created')}: ${filterForm.created_from || t('Any')} → ${filterForm.created_to || t('Any')}`);
     }
 
     return chips;
@@ -161,18 +121,15 @@ const smartSearchPayload = () => {
 
     if (search.includes('@')) {
         payload.email = search;
-
         return payload;
     }
 
     if (/^[+()\d\s-]{4,}$/.test(search)) {
         payload.phone = search;
-
         return payload;
     }
 
     payload.name = search;
-
     return payload;
 };
 
@@ -195,7 +152,6 @@ const applyFilters = () => {
 const resetFilters = () => {
     filterForm.search = '';
     filterForm.status = '';
-    filterForm.country = '';
     filterForm.role = '';
     filterForm.created_from = '';
     filterForm.created_to = '';
@@ -246,6 +202,15 @@ const relativeTime = (value) => {
     return formatter.format(Math.round(diff / 86400000), 'day');
 };
 
+const userInitials = (user) => String(user.full_name || user.email || '?')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase();
+
 const openUserPage = (user) => {
     router.visit(route(showRouteName.value, user.id), {
         preserveScroll: true,
@@ -261,168 +226,130 @@ const users = computed(() => props.users);
     <AdminLayout
         :title="isTeamDirectory ? 'Team' : 'Customers'"
         :description="isTeamDirectory
-            ? 'Browse Control Panel staff, open a profile to manage roles and permissions.'
-            : 'Browse app customers, then open a profile for CRM, wallet, and deposit.'"
+            ? 'Browse staff accounts and manage roles.'
+            : 'Browse customers and open a profile.'"
     >
-        <section class="space-y-6">
-            <div class="overflow-hidden rounded-[2rem] border border-slate-200 bg-white p-6 text-slate-900 shadow-sm">
-                <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-                    <div>
-                        <p class="text-xs font-semibold uppercase tracking-[0.25em] text-[#2f6db8]">
-                            {{ t('Admin Smart Grid') }}
-                        </p>
-                        <h2 class="mt-2 text-2xl font-semibold text-slate-950">
-                            {{ t(isTeamDirectory ? 'Team workspace' : 'Customers workspace') }}
-                        </h2>
-                        <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-                            {{ t(isTeamDirectory
-                                ? 'Scan staff accounts at a glance, then open a profile to manage roles and permissions.'
-                                : 'Scan customer accounts at a glance, then open a profile for CRM, wallet, and deposit.') }}
-                        </p>
-                    </div>
+        <section class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <p class="text-sm text-slate-600">
+                    <span class="font-semibold text-slate-950">{{ totalCount }}</span>
+                    {{ t(isTeamDirectory ? (totalCount === 1 ? 'total team member' : 'total team members') : (totalCount === 1 ? 'total customer' : 'total customers')) }}
+                </p>
 
-                    <div class="flex flex-wrap items-center gap-3">
-                        <div class="rounded-2xl bg-slate-950 px-4 py-3 text-sm text-white">
-                            {{ usersCountLabel }}
-                        </div>
-                        <Link
-                            v-if="canCreateUsers"
-                            :href="route('admin.team.create')"
-                            class="inline-flex items-center justify-center rounded-2xl bg-[#2f6db8] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#255991]"
-                        >
-                            {{ t('Add team member') }}
-                        </Link>
-                    </div>
-                </div>
-
-                <div class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                    <article
-                        v-for="metric in summaryMetrics"
-                        :key="metric.label"
-                        class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4"
-                    >
-                        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{{ metric.label }}</p>
-                        <p class="mt-2 text-2xl font-semibold text-slate-950">{{ metric.value }}</p>
-                    </article>
-                </div>
+                <Link
+                    v-if="canCreateUsers"
+                    :href="route('admin.team.create')"
+                    class="inline-flex items-center justify-center rounded-xl bg-[#2f6db8] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#255991]"
+                >
+                    {{ t('Add team member') }}
+                </Link>
             </div>
 
-            <div class="sticky top-0 z-20 overflow-hidden rounded-[2rem] border border-slate-200 bg-white/95 p-3 shadow-sm backdrop-blur">
-                <form class="flex items-center gap-2 overflow-x-auto pb-1" @submit.prevent="applyFilters">
-                    <label class="flex h-14 min-w-[18rem] shrink-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4">
-                        <span class="text-sm font-medium text-slate-600">{{ t('Search') }}</span>
-                        <input
-                            v-model="filterForm.search"
-                            type="text"
-                            class="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:ring-0"
-                            :placeholder="t('Name, email, or phone')"
-                        >
-                    </label>
+            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                <form class="space-y-3" @submit.prevent="applyFilters">
+                    <div class="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_repeat(2,minmax(0,0.7fr))] xl:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,0.7fr))_auto]">
+                        <label class="block">
+                            <span class="mb-1.5 block text-xs font-medium text-slate-500">{{ t('Search') }}</span>
+                            <input
+                                v-model="filterForm.search"
+                                type="search"
+                                class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#2f6db8] focus:ring-2 focus:ring-[#2f6db8]/15"
+                                :placeholder="t('Name, email, or phone')"
+                            >
+                        </label>
 
-                    <label class="flex h-14 min-w-[8.75rem] shrink-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4">
-                        <span class="text-sm font-medium text-slate-600">{{ t('Status') }}</span>
-                        <select
-                            v-model="filterForm.status"
-                            class="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-slate-900 outline-none focus:ring-0"
-                        >
-                            <option value="">{{ t('All') }}</option>
-                            <option value="active">{{ t('Active') }}</option>
-                            <option value="inactive">{{ t('Inactive') }}</option>
-                        </select>
-                    </label>
+                        <label class="block">
+                            <span class="mb-1.5 block text-xs font-medium text-slate-500">{{ t('Status') }}</span>
+                            <select
+                                v-model="filterForm.status"
+                                class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-[#2f6db8] focus:ring-2 focus:ring-[#2f6db8]/15"
+                            >
+                                <option value="">{{ t('All') }}</option>
+                                <option value="active">{{ t('Active') }}</option>
+                                <option value="inactive">{{ t('Inactive') }}</option>
+                            </select>
+                        </label>
 
-                    <label class="flex h-14 min-w-[9.5rem] shrink-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4">
-                        <span class="text-sm font-medium text-slate-600">{{ t('Country') }}</span>
-                        <select
-                            v-model="filterForm.country"
-                            class="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-slate-900 outline-none focus:ring-0"
-                        >
-                            <option value="">{{ t('All') }}</option>
-                            <option v-for="country in countryOptions" :key="country" :value="country">
-                                {{ country }}
-                            </option>
-                        </select>
-                    </label>
+                        <label v-if="isTeamDirectory" class="block">
+                            <span class="mb-1.5 block text-xs font-medium text-slate-500">{{ t('Role') }}</span>
+                            <select
+                                v-model="filterForm.role"
+                                class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-[#2f6db8] focus:ring-2 focus:ring-[#2f6db8]/15"
+                            >
+                                <option value="">{{ t('All') }}</option>
+                                <option v-for="role in roles" :key="role.name" :value="role.name">
+                                    {{ t(role.label) }}
+                                </option>
+                                <option value="unassigned">{{ t('No role') }}</option>
+                            </select>
+                        </label>
 
-                    <label
-                        v-if="isTeamDirectory"
-                        class="flex h-14 min-w-[9rem] shrink-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4"
-                    >
-                        <span class="text-sm font-medium text-slate-600">{{ t('Role') }}</span>
-                        <select
-                            v-model="filterForm.role"
-                            class="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-slate-900 outline-none focus:ring-0"
-                        >
-                            <option value="">{{ t('All') }}</option>
-                            <option v-for="role in roles" :key="role.name" :value="role.name">
-                                {{ t(role.label) }}
-                            </option>
-                            <option value="unassigned">{{ t('No role') }}</option>
-                        </select>
-                    </label>
-
-                    <div class="flex h-14 min-w-[20rem] shrink-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4">
-                        <span class="text-sm font-medium text-slate-600">{{ t('Date range') }}</span>
-                        <div class="flex min-w-0 flex-1 items-center gap-2">
+                        <label class="block">
+                            <span class="mb-1.5 block text-xs font-medium text-slate-500">{{ t('From') }}</span>
                             <input
                                 v-model="filterForm.created_from"
                                 type="date"
-                                class="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#2f6db8]"
+                                class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-[#2f6db8] focus:ring-2 focus:ring-[#2f6db8]/15"
                             >
-                            <span class="text-sm text-slate-300">-</span>
+                        </label>
+
+                        <label class="block">
+                            <span class="mb-1.5 block text-xs font-medium text-slate-500">{{ t('To') }}</span>
                             <input
                                 v-model="filterForm.created_to"
                                 type="date"
-                                class="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#2f6db8]"
+                                class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-[#2f6db8] focus:ring-2 focus:ring-[#2f6db8]/15"
                             >
+                        </label>
+
+                        <div class="flex items-end gap-2">
+                            <button
+                                type="submit"
+                                class="inline-flex h-[42px] flex-1 items-center justify-center rounded-xl bg-slate-950 px-4 text-sm font-medium text-white transition hover:bg-slate-800"
+                            >
+                                {{ t('Apply') }}
+                            </button>
+                            <button
+                                type="button"
+                                class="inline-flex h-[42px] items-center justify-center rounded-xl border border-slate-200 px-4 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                                :disabled="!hasActiveFilters"
+                                @click="resetFilters"
+                            >
+                                {{ t('Reset') }}
+                            </button>
                         </div>
                     </div>
 
-                    <button
-                        type="submit"
-                        class="inline-flex h-10 shrink-0 items-center justify-center rounded-2xl bg-slate-950 px-5 text-sm font-medium text-white transition hover:bg-slate-800"
-                    >
-                        {{ t('Apply') }}
-                    </button>
-
-                    <button
-                        type="button"
-                        class="inline-flex h-10 shrink-0 items-center justify-center rounded-2xl border border-slate-200 px-5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
-                        :disabled="!hasActiveFilters"
-                        @click="resetFilters"
-                    >
-                        {{ t('Reset') }}
-                    </button>
+                    <div v-if="activeFilterChips.length" class="flex flex-wrap gap-2">
+                        <span
+                            v-for="chip in activeFilterChips"
+                            :key="chip"
+                            class="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700"
+                        >
+                            {{ chip }}
+                        </span>
+                    </div>
                 </form>
-
-                <div v-if="activeFilterChips.length" class="mt-3 flex flex-wrap gap-2">
-                    <span
-                        v-for="chip in activeFilterChips"
-                        :key="chip"
-                        class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-slate-700"
-                    >
-                        {{ chip }}
-                    </span>
-                </div>
             </div>
 
-            <div class="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm">
+            <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <div class="hidden overflow-x-auto md:block">
-                    <table class="min-w-full divide-y divide-slate-200">
-                        <thead class="bg-slate-50">
-                            <tr class="text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">
-                                <th class="px-6 py-4">{{ t('User') }}</th>
-                                <th v-if="isTeamDirectory" class="px-6 py-4">{{ t('Role') }}</th>
-                                <th v-else class="px-6 py-4">{{ t('Country') }}</th>
-                                <th class="px-6 py-4">{{ t('Status') }}</th>
-                                <th class="px-6 py-4">{{ t('Last login') }}</th>
+                    <table class="admin-data-table min-w-full divide-y divide-slate-200 text-sm">
+                        <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                            <tr>
+                                <th class="px-4 py-3">{{ isTeamDirectory ? t('Member') : t('Customer') }}</th>
+                                <th v-if="!isTeamDirectory" class="px-4 py-3">{{ t('Phone') }}</th>
+                                <th v-if="!isTeamDirectory" class="px-4 py-3">{{ t('Email') }}</th>
+                                <th v-if="isTeamDirectory" class="px-4 py-3">{{ t('Role') }}</th>
+                                <th class="px-4 py-3">{{ t('Status') }}</th>
+                                <th class="px-4 py-3">{{ t('Last login') }}</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-slate-100 text-sm text-slate-700">
+                        <tbody class="divide-y divide-slate-100 text-slate-700">
                             <tr
                                 v-for="user in displayedUsers"
                                 :key="user.id"
-                                class="group cursor-pointer bg-white align-top transition duration-200 hover:bg-[#2f6db8]/5"
+                                class="cursor-pointer transition hover:bg-[#2f6db8]/5"
                                 role="link"
                                 :aria-label="`${t('Open profile for')} ${user.full_name || user.email}`"
                                 tabindex="0"
@@ -430,38 +357,37 @@ const users = computed(() => props.users);
                                 @keydown.enter.prevent="openUserPage(user)"
                                 @keydown.space.prevent="openUserPage(user)"
                             >
-                                <td class="px-6 py-5">
-                                    <div class="flex items-start gap-4">
-                                        <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-slate-950 text-sm font-semibold uppercase tracking-[0.18em] text-white">
-                                            {{ (user.full_name || user.email).slice(0, 2) }}
+                                <td class="px-4 py-3.5">
+                                    <div class="flex min-w-0 items-center gap-3">
+                                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-950 text-xs font-semibold text-white">
+                                            {{ userInitials(user) }}
                                         </div>
-                                        <div>
-                                            <div class="font-semibold text-slate-950">{{ user.full_name }}</div>
-                                            <div class="mt-1 text-sm text-slate-600">{{ user.email }}</div>
-                                            <div class="mt-1 text-xs uppercase tracking-[0.18em] text-slate-400">
-                                                {{ user.phone || t('No phone provided') }}
-                                            </div>
+                                        <div class="min-w-0">
+                                            <p class="truncate font-medium text-slate-950">{{ user.full_name }}</p>
+                                            <p v-if="isTeamDirectory" class="mt-0.5 truncate text-xs text-slate-500">{{ user.email }}</p>
                                         </div>
                                     </div>
                                 </td>
-                                <td v-if="isTeamDirectory" class="px-6 py-5">
+                                <td v-if="!isTeamDirectory" class="px-4 py-3.5 text-slate-700">
+                                    {{ user.phone || '—' }}
+                                </td>
+                                <td v-if="!isTeamDirectory" class="px-4 py-3.5">
+                                    <span class="block max-w-[16rem] truncate text-slate-700" :title="user.email">{{ user.email }}</span>
+                                </td>
+                                <td v-if="isTeamDirectory" class="px-4 py-3.5">
                                     <RoleBadge :role="user.role" />
                                 </td>
-                                <td v-else class="px-6 py-5 text-slate-600">{{ user.country || t('Not set') }}</td>
-                                <td class="px-6 py-5">
-                                    <div class="flex items-center gap-3">
-                                        <span class="inline-flex h-2.5 w-2.5 rounded-full" :class="user.is_active ? 'bg-emerald-500 shadow-[0_0_0_4px_rgba(16,185,129,0.12)]' : 'bg-slate-400 shadow-[0_0_0_4px_rgba(148,163,184,0.14)]'" />
-                                        <UserStatusBadge :active="user.is_active" />
-                                    </div>
+                                <td class="px-4 py-3.5">
+                                    <UserStatusBadge :active="user.is_active" />
                                 </td>
-                                <td class="px-6 py-5">
-                                    <div class="font-medium text-slate-900">{{ relativeTime(user.last_login_at) }}</div>
-                                    <div class="mt-1 text-xs text-slate-500">{{ formatDateTime(user.last_login_at) }}</div>
+                                <td class="px-4 py-3.5">
+                                    <p class="font-medium text-slate-900">{{ relativeTime(user.last_login_at) }}</p>
+                                    <p class="mt-0.5 text-xs text-slate-500">{{ formatDateTime(user.last_login_at) }}</p>
                                 </td>
                             </tr>
 
                             <tr v-if="displayedUsers.length === 0">
-                                <td colspan="4" class="px-6 py-6">
+                                <td :colspan="emptyColspan" class="px-4 py-8">
                                     <AdminEmptyState
                                         :title="isTeamDirectory ? 'No team members matched the current filter bar.' : 'No customers matched the current filter bar.'"
                                         description="Try changing the filters or search terms to find the user you need."
@@ -488,31 +414,28 @@ const users = computed(() => props.users);
                         @click="openUserPage(user)"
                     >
                         <div class="flex items-start gap-3">
-                            <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-slate-950 text-xs font-semibold uppercase tracking-[0.18em] text-white">
-                                {{ (user.full_name || user.email).slice(0, 2) }}
+                            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-950 text-xs font-semibold text-white">
+                                {{ userInitials(user) }}
                             </div>
                             <div class="min-w-0 flex-1">
-                                <p class="font-semibold text-slate-950">{{ user.full_name }}</p>
-                                <p class="mt-1 text-sm text-slate-600">{{ user.email }}</p>
-                                <p class="mt-1 text-xs text-slate-500">{{ user.phone || t('No phone provided') }}</p>
+                                <div class="flex items-start justify-between gap-2">
+                                    <p class="font-medium text-slate-950">{{ user.full_name }}</p>
+                                    <UserStatusBadge :active="user.is_active" />
+                                </div>
+                                <p class="mt-1 truncate text-sm text-slate-600">{{ user.email }}</p>
+                                <p class="mt-1 text-sm text-slate-500">{{ user.phone || '—' }}</p>
+                                <div v-if="isTeamDirectory" class="mt-2">
+                                    <RoleBadge :role="user.role" />
+                                </div>
+                                <p class="mt-2 text-xs text-slate-500">
+                                    {{ t('Last login') }}: {{ relativeTime(user.last_login_at) }}
+                                </p>
                             </div>
-                            <UserStatusBadge :active="user.is_active" />
                         </div>
-
-                        <div class="mt-3 flex flex-wrap items-center gap-2">
-                            <RoleBadge v-if="isTeamDirectory" :role="user.role" />
-                            <span v-else class="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-600">
-                                {{ user.country || t('Not set') }}
-                            </span>
-                        </div>
-
-                        <p class="mt-3 text-xs text-slate-500">
-                            {{ t('Last login') }}: {{ relativeTime(user.last_login_at) }}
-                        </p>
                     </button>
                 </div>
 
-                <div class="flex flex-col gap-4 border-t border-slate-200 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex flex-col gap-3 border-t border-slate-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                     <p class="text-sm text-slate-500">
                         {{ t('Showing') }} {{ users.from ?? 0 }} {{ t('to') }} {{ users.to ?? 0 }} {{ t('of') }} {{ users.total }} {{ t(isTeamDirectory ? 'team members.' : 'customers.') }}
                     </p>
@@ -523,7 +446,7 @@ const users = computed(() => props.users);
                             v-for="link in users.links"
                             :key="`${link.label}-${link.url}`"
                             :href="link.url"
-                            class="rounded-xl px-3 py-2 text-sm font-medium transition"
+                            class="rounded-lg px-3 py-1.5 text-sm font-medium transition"
                             :class="link.active ? 'bg-slate-950 text-white' : 'border border-slate-200 text-slate-600 hover:bg-slate-50'"
                             v-html="paginationLabel(link.label)"
                         />

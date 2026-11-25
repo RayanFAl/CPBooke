@@ -12,7 +12,7 @@ const props = defineProps({
     options: { type: Object, required: true },
 });
 
-const { t, backArrow } = useAdminLocale();
+const { t } = useAdminLocale();
 const isEdit = computed(() => Boolean(props.type?.id));
 
 const form = useForm({
@@ -71,22 +71,13 @@ const submit = () => {
 </script>
 
 <template>
-    <AdminLayout>
+    <AdminLayout
+        :title="isEdit ? 'Edit type' : 'Add type'"
+        description="Each type appears on the mobile Options and Market screens with its own image."
+    >
         <Head :title="isEdit ? t('Edit type') : t('Add type')" />
 
         <section class="mx-auto max-w-3xl space-y-6">
-            <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <Link :href="route('admin.catalog.index')" class="text-sm text-[#2f6db8] hover:underline">
-                    {{ backArrow }} {{ t('Back to Options & Market') }}
-                </Link>
-                <h2 class="mt-3 text-2xl font-semibold text-slate-950">
-                    {{ isEdit ? t('Edit type') : t('Add type') }}
-                </h2>
-                <p class="mt-2 text-sm text-slate-600">
-                    {{ t('Each type appears on the mobile Options and Market screens with its own image.') }}
-                </p>
-            </div>
-
             <form class="space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm" @submit.prevent="submit">
                 <div class="grid gap-4 md:grid-cols-2">
                     <div>

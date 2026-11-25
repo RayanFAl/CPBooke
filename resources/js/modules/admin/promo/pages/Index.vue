@@ -37,7 +37,10 @@ const onPromoSaved = (data) => {
 </script>
 
 <template>
-    <AdminLayout>
+    <AdminLayout
+        title="Promo card"
+        description="Edit the results promo card sent to the app."
+    >
         <Head :title="t('Promo card')" />
 
         <LoyaltyResultsPromoPanel

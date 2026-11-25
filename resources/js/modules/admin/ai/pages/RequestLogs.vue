@@ -66,28 +66,19 @@ const slotsText = (summary) => {
 
 <template>
     <AdminLayout
-        title="AI Request Logs"
+        title="AI request logs"
         description="Voice assistant and Gemini travel-assistant requests (message truncated, no API keys)."
     >
-        <Head :title="t('AI Request Logs')" />
+        <Head :title="t('AI request logs')" />
 
         <section class="space-y-6">
-            <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <div class="flex flex-wrap items-start justify-between gap-4">
-                    <div>
-                        <p class="text-xs font-semibold uppercase tracking-[0.25em] text-[#2f6db8]">{{ t('Platform') }}</p>
-                        <h2 class="mt-3 text-2xl font-semibold text-slate-950">{{ t('AI Request Logs') }}</h2>
-                        <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-                            {{ t('User messages sent to /api/v1/ai/travel-assistant. Conversation and offers payloads are not stored.') }}
-                        </p>
-                    </div>
-                    <Link
-                        :href="route('admin.ai.settings.index')"
-                        class="rounded-2xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                        {{ t('AI settings') }}
-                    </Link>
-                </div>
+            <div class="flex justify-end">
+                <Link
+                    :href="route('admin.ai.settings.index')"
+                    class="rounded-2xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ t('AI settings') }}
+                </Link>
             </div>
 
             <form class="grid gap-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-6" @submit.prevent="applyFilters">

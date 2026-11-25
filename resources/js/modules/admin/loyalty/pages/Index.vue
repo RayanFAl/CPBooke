@@ -407,15 +407,14 @@ const inputClass = 'block w-full rounded-lg border border-slate-200 bg-white px-
     <Head :title="t('Loyalty')" />
 
     <AdminLayout
-        :title="t('Loyalty')"
-        :description="t('Open a level to edit its details and company discounts.')"
+        title="Loyalty"
+        description="Open a level to edit its details and company discounts."
     >
         <section class="space-y-4">
             <div class="rounded-2xl border border-slate-200 bg-white px-5 py-5 shadow-sm">
                 <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                        <h2 class="text-xl font-semibold text-slate-950">{{ t('Loyalty') }}</h2>
-                        <p class="mt-1 text-sm text-slate-500">
+                        <p class="text-sm text-slate-500">
                             {{ editingEntry
                                 ? t('Editing one level only — not a general table.')
                                 : t('Level 1 starts automatically on registration or login with a permanent discount. Higher levels unlock from monthly spend and stay active for a fixed number of months.') }}

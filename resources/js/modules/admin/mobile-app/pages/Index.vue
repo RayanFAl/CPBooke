@@ -189,19 +189,12 @@ const submitReleaseSettings = () => {
 <template>
     <AdminLayout
         title="Mobile App"
-        description="Upload Android APK releases and share public download links."
+        description="Upload APK builds for Android sideloading. The latest version_code is served automatically to the mobile app update API and the public download page."
     >
         <section class="space-y-6">
-            <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <p class="text-xs font-semibold uppercase tracking-[0.25em] text-[#2f6db8]">{{ t('Platform') }}</p>
-                <h2 class="mt-3 text-2xl font-semibold text-slate-950">{{ t('Mobile App') }}</h2>
-                <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-                    {{ t('Upload APK builds for Android sideloading. The latest version_code is served automatically to the mobile app update API and the public download page.') }}
-                </p>
-                <p v-if="flashSuccess" class="mt-4 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                    {{ flashSuccess }}
-                </p>
-            </div>
+            <p v-if="flashSuccess" class="rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                {{ flashSuccess }}
+            </p>
 
             <div class="grid gap-6 xl:grid-cols-2">
                 <section class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">

@@ -47,17 +47,13 @@ const submit = () => {
 </script>
 
 <template>
-    <AdminLayout>
+    <AdminLayout
+        :title="isEdit ? 'Edit provider' : 'Add provider'"
+        description="Fill the essentials now. Contact and contract can wait."
+    >
         <Head :title="isEdit ? t('Edit provider') : t('Add provider')" />
 
         <section class="mx-auto max-w-3xl space-y-6">
-            <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <h2 class="text-2xl font-semibold text-slate-950">{{ isEdit ? t('Edit provider') : t('Add provider') }}</h2>
-                <p class="mt-2 text-sm text-slate-600">
-                    {{ t('Fill the essentials now. Contact and contract can wait.') }}
-                </p>
-            </div>
-
             <form class="space-y-6" @submit.prevent="submit">
                 <section class="space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
                     <h3 class="text-base font-semibold text-slate-950">{{ t('Essential details') }}</h3>

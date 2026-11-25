@@ -42,20 +42,16 @@ const formatTime = (value) => {
 </script>
 
 <template>
-    <AdminLayout>
+    <AdminLayout
+        title="Provider Health"
+        description="API status, wallets, settlements, approvals, and live alerts before customers notice."
+    >
         <Head :title="t('Provider Health')" />
 
         <section class="space-y-6">
-            <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <p class="text-xs font-semibold uppercase tracking-[0.25em] text-[#2f6db8]">{{ t('Operations') }}</p>
-                <h2 class="mt-3 text-2xl font-semibold text-slate-950">{{ t('Provider Health') }}</h2>
-                <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-                    {{ t('Network operations center for suppliers: API status, wallets, settlements, approvals, and live alerts before customers notice.') }}
-                </p>
-                <p class="mt-3 text-xs text-slate-500">
-                    {{ t('Updated') }}: {{ formatTime(dashboard.generated_at) }}
-                </p>
-            </div>
+            <p class="text-xs text-slate-500">
+                {{ t('Updated') }}: {{ formatTime(dashboard.generated_at) }}
+            </p>
 
             <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
                 <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">

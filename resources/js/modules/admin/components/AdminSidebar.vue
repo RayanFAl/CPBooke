@@ -22,28 +22,10 @@ const companyName = computed(() => {
     const name = String(page.props.platform?.company_name ?? '').trim();
 
     if (!name || ['BookNow', 'Booke', 'بوكي', 'CPBooke', 'Laravel'].includes(name)) {
-        return 'Booke';
+        return 'BOOKE';
     }
 
-    return name;
-});
-
-const displayName = computed(() => user.value?.full_name ?? user.value?.name ?? '');
-
-const userInitials = computed(() => {
-    const name = displayName.value.trim();
-
-    if (!name) {
-        return '?';
-    }
-
-    const parts = name.split(/\s+/).filter(Boolean);
-
-    if (parts.length >= 2) {
-        return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-    }
-
-    return name.slice(0, 2).toUpperCase();
+    return name.toUpperCase();
 });
 
 const isActive = (item) => {
@@ -62,6 +44,7 @@ const isActive = (item) => {
 
     return url === item.startsWith || url.startsWith(`${item.startsWith}/`);
 };
+
 const canAccessItem = (item) => {
     if (item.permission && !permissions.value.includes(item.permission)) {
         return false;
@@ -88,52 +71,56 @@ const visibleNavigationItems = computed(() =>
         .filter(Boolean),
 );
 
-const openGroups = ref({});
+const openGroupLabel = ref(null);
 
 const groupHasActiveChild = (group) =>
     (group.children ?? []).some((child) => isActive(child));
+
+const activeGroupLabel = computed(() => {
+    const activeGroup = visibleNavigationItems.value.find(
+        (item) => item.children && groupHasActiveChild(item),
+    );
+
+    return activeGroup?.label ?? null;
+});
 
 const isGroupOpen = (group) => {
     if (props.collapsed) {
         return false;
     }
 
-    if (openGroups.value[group.label] !== undefined) {
-        return openGroups.value[group.label];
-    }
+    return openGroupLabel.value === group.label;
+};
 
-    return groupHasActiveChild(group);
+const syncOpenGroupToRoute = () => {
+    openGroupLabel.value = activeGroupLabel.value;
 };
 
 const toggleGroup = (group) => {
     if (props.collapsed) {
         emit('toggle-collapse');
-        openGroups.value = {
-            ...openGroups.value,
-            [group.label]: true,
-        };
+        openGroupLabel.value = group.label;
         return;
     }
 
-    openGroups.value = {
-        ...openGroups.value,
-        [group.label]: !isGroupOpen(group),
-    };
+    openGroupLabel.value = openGroupLabel.value === group.label ? null : group.label;
 };
 
 watch(
     () => page.url,
     () => {
-        visibleNavigationItems.value.forEach((item) => {
-            if (item.children && groupHasActiveChild(item)) {
-                openGroups.value = {
-                    ...openGroups.value,
-                    [item.label]: true,
-                };
-            }
-        });
+        syncOpenGroupToRoute();
     },
     { immediate: true },
+);
+
+watch(
+    () => props.collapsed,
+    (collapsed) => {
+        if (!collapsed) {
+            syncOpenGroupToRoute();
+        }
+    },
 );
 
 const iconPaths = {
@@ -158,40 +145,50 @@ const iconPaths = {
 const handleNavigate = () => {
     emit('navigate');
 };
+
+const itemClass = (active) => ([
+    'group relative flex items-center rounded-lg text-[13px] font-medium transition-colors duration-150',
+    props.collapsed ? 'justify-center px-2 py-2' : 'gap-2.5 px-2.5 py-2',
+    active
+        ? 'bg-[rgb(47_109_184)] text-white shadow-[0_8px_18px_-12px_rgba(47,109,184,0.9)]'
+        : 'text-[#F8FAFC]/80 hover:bg-white/[0.06] hover:text-white',
+]);
 </script>
 
 <template>
-    <aside class="flex h-full min-h-0 w-full flex-col bg-[#0b1220] text-slate-100">
+    <aside class="flex h-full min-h-0 w-full flex-col border-e border-white/[0.08] bg-[#0B1424] text-[#F8FAFC]">
         <div
-            class="flex items-start gap-2 border-b border-white/10 px-3 py-4"
-            :class="collapsed ? 'justify-center' : 'px-4'"
+            class="flex items-center gap-2 border-b border-white/[0.08] px-3 py-3.5"
+            :class="collapsed ? 'justify-center' : 'px-3.5'"
         >
             <div
-                class="flex min-w-0 flex-1 items-center gap-3"
+                class="flex min-w-0 flex-1 items-center gap-2.5"
                 :class="collapsed ? 'justify-center' : ''"
             >
                 <img
                     src="/images/app_logo.png"
                     alt="Booke"
-                    class="h-10 w-10 shrink-0 rounded-xl object-contain shadow-sm shadow-black/30"
+                    class="h-9 w-9 shrink-0 rounded-lg object-contain"
                 >
                 <div class="min-w-0" :class="collapsed ? 'sr-only' : ''">
-                    <p class="text-[0.7rem] font-semibold uppercase tracking-[0.28em] text-[#f0b429]">
+                    <p class="text-[0.65rem] font-semibold uppercase tracking-[0.24em] text-[#F0B429]">
                         {{ companyName }}
                     </p>
-                    <h1 class="mt-1 truncate text-lg font-semibold tracking-tight">{{ t('Control Panel') }}</h1>
+                    <h1 class="mt-0.5 truncate text-sm font-semibold tracking-tight text-[#F8FAFC]">
+                        {{ t('Control Panel') }}
+                    </h1>
                 </div>
             </div>
 
             <button
                 type="button"
-                class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-white/5 hover:text-white"
+                class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#A8B5C7] transition hover:bg-white/[0.06] hover:text-white"
                 :title="collapsed ? t('Expand sidebar') : t('Collapse sidebar')"
                 :aria-label="collapsed ? t('Expand sidebar') : t('Collapse sidebar')"
                 @click="emit('toggle-collapse')"
             >
                 <svg
-                    class="h-5 w-5 transition"
+                    class="h-4 w-4 transition-transform duration-200"
                     :class="[
                         collapsed ? 'rotate-180' : '',
                         isArabic ? 'scale-x-[-1]' : '',
@@ -209,46 +206,53 @@ const handleNavigate = () => {
             </button>
         </div>
 
-        <nav class="admin-sidebar-scroll flex-1 space-y-1 overflow-y-auto px-2 py-4">
+        <nav class="admin-sidebar-scroll flex-1 space-y-0.5 overflow-y-auto px-2 py-3">
             <template v-for="item in visibleNavigationItems" :key="item.label">
                 <Link
                     v-if="!item.children"
                     :href="route(item.route)"
-                    class="flex items-center rounded-xl text-sm font-medium transition"
-                    :class="[
-                        collapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5',
-                        isActive(item)
-                            ? 'bg-[#2f6db8] text-white shadow-lg shadow-black/20'
-                            : 'text-slate-300 hover:bg-white/5 hover:text-white',
-                    ]"
+                    :class="itemClass(isActive(item))"
                     :title="collapsed ? t(item.label) : undefined"
                     @click="handleNavigate"
                 >
-                    <svg class="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                    <span
+                        v-if="isActive(item) && !collapsed"
+                        class="absolute inset-y-1 start-0 w-0.5 rounded-full bg-white/90"
+                        aria-hidden="true"
+                    />
+                    <svg class="h-[18px] w-[18px] shrink-0" :class="isActive(item) ? 'text-white' : 'text-[#A8B5C7]'" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                         <path :d="iconPaths[item.icon] ?? iconPaths.dashboard" />
                     </svg>
                     <span v-if="!collapsed" class="truncate">{{ t(item.label) }}</span>
                 </Link>
 
-                <div v-else class="space-y-1">
+                <div v-else class="space-y-0.5">
                     <button
                         type="button"
-                        class="flex w-full items-center rounded-xl text-sm font-medium text-slate-300 transition hover:bg-white/5 hover:text-white"
+                        class="flex w-full items-center rounded-lg text-[13px] font-medium transition-colors duration-150"
                         :class="[
-                            collapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5',
-                            groupHasActiveChild(item) ? 'text-white' : '',
+                            collapsed ? 'justify-center px-2 py-2' : 'gap-2.5 px-2.5 py-2',
+                            groupHasActiveChild(item)
+                                ? 'bg-white/[0.04] text-white'
+                                : 'text-[#F8FAFC]/75 hover:bg-white/[0.06] hover:text-white',
                         ]"
                         :title="collapsed ? t(item.label) : undefined"
                         :aria-expanded="isGroupOpen(item)"
                         @click="toggleGroup(item)"
                     >
-                        <svg class="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                        <svg
+                            class="h-[18px] w-[18px] shrink-0"
+                            :class="groupHasActiveChild(item) ? 'text-white' : 'text-[#A8B5C7]'"
+                            viewBox="0 0 20 20"
+                            fill="currentColor"
+                            aria-hidden="true"
+                        >
                             <path :d="iconPaths[item.icon] ?? iconPaths.dashboard" />
                         </svg>
                         <span v-if="!collapsed" class="min-w-0 flex-1 truncate text-start">{{ t(item.label) }}</span>
                         <svg
                             v-if="!collapsed"
-                            class="h-4 w-4 shrink-0 text-slate-500 transition"
+                            class="h-3.5 w-3.5 shrink-0 text-[#94A3B8] transition-transform duration-200"
                             :class="isGroupOpen(item) ? (isArabic ? '-rotate-90' : 'rotate-90') : (isArabic ? 'rotate-180' : '')"
                             viewBox="0 0 20 20"
                             fill="currentColor"
@@ -263,39 +267,55 @@ const handleNavigate = () => {
                     </button>
 
                     <div
-                        v-if="!collapsed && isGroupOpen(item)"
-                        class="ms-3 space-y-1 border-s border-white/10 ps-2"
+                        v-if="!collapsed"
+                        class="grid transition-[grid-template-rows] duration-200 ease-out"
+                        :class="isGroupOpen(item) ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'"
                     >
-                        <Link
-                            v-for="child in item.children"
-                            :key="child.route"
-                            :href="route(child.route)"
-                            class="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition"
-                            :class="isActive(child)
-                                ? 'bg-[#2f6db8]/20 text-white ring-1 ring-[#2f6db8]/40'
-                                : 'text-slate-400 hover:bg-white/5 hover:text-white'"
-                            @click="handleNavigate"
-                        >
-                            <svg class="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                                <path :d="iconPaths[child.icon] ?? iconPaths.dashboard" />
-                            </svg>
-                            <span class="truncate">{{ t(child.label) }}</span>
-                        </Link>
+                        <div class="overflow-hidden">
+                            <div class="ms-3 space-y-0.5 border-s border-white/[0.08] py-0.5 ps-2">
+                                <Link
+                                    v-for="child in item.children"
+                                    :key="child.route"
+                                    :href="route(child.route)"
+                                    class="relative flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[12.5px] font-medium transition-colors duration-150"
+                                    :class="isActive(child)
+                                        ? 'bg-[rgb(47_109_184)] text-white'
+                                        : 'text-[#94A3B8] hover:bg-white/[0.06] hover:text-[#F8FAFC]'"
+                                    @click="handleNavigate"
+                                >
+                                    <span
+                                        v-if="isActive(child)"
+                                        class="absolute inset-y-1 start-0 w-0.5 rounded-full bg-white/90"
+                                        aria-hidden="true"
+                                    />
+                                    <svg
+                                        class="h-3.5 w-3.5 shrink-0"
+                                        :class="isActive(child) ? 'text-white' : 'text-[#A8B5C7]'"
+                                        viewBox="0 0 20 20"
+                                        fill="currentColor"
+                                        aria-hidden="true"
+                                    >
+                                        <path :d="iconPaths[child.icon] ?? iconPaths.dashboard" />
+                                    </svg>
+                                    <span class="truncate">{{ t(child.label) }}</span>
+                                </Link>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </template>
         </nav>
 
-        <div class="border-t border-white/10 p-2">
+        <div class="mt-auto border-t border-white/[0.08] p-2">
             <Link
                 :href="route('logout')"
                 method="post"
                 as="button"
-                class="flex w-full items-center rounded-xl text-sm font-medium text-slate-300 transition hover:bg-white/5 hover:text-white"
-                :class="collapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'"
+                class="flex w-full items-center rounded-lg text-[13px] font-medium text-[#F8FAFC]/75 transition hover:bg-white/[0.06] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(47_109_184)]"
+                :class="collapsed ? 'justify-center px-2 py-2' : 'gap-2.5 px-2.5 py-2'"
                 :title="collapsed ? t('Logout') : undefined"
             >
-                <svg class="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <svg class="h-[18px] w-[18px] shrink-0 text-[#A8B5C7]" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                     <path
                         fill-rule="evenodd"
                         d="M3 4.25A2.25 2.25 0 015.25 2h5.5A2.25 2.25 0 0113 4.25v2a.75.75 0 01-1.5 0v-2a.75.75 0 00-.75-.75h-5.5a.75.75 0 00-.75.75v11.5c0 .414.336.75.75.75h5.5a.75.75 0 00.75-.75v-2a.75.75 0 011.5 0v2A2.25 2.25 0 0110.75 18h-5.5A2.25 2.25 0 013 15.75V4.25z"

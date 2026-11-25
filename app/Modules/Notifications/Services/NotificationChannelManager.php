@@ -72,16 +72,18 @@ class NotificationChannelManager
             [
                 'channel' => NotificationChannels::SMS,
                 'healthy' => $smsConfigured,
-                'provider' => 'sms-gateway',
+                'provider' => $this->systemSettingsService->isAdvApiConfigured() ? 'adv-api' : 'sms-gateway',
                 'configured' => $smsConfigured,
                 'enabled' => $this->systemSettingsService->isChannelEnabled(NotificationChannels::SMS),
             ],
             [
                 'channel' => NotificationChannels::WHATSAPP,
                 'healthy' => $whatsappConfigured,
-                'provider' => $whatsappConfigured && ! $whatsappEndpointConfigured
-                    ? 'whatsapp-simulated'
-                    : 'whatsapp-gateway',
+                'provider' => $this->systemSettingsService->isAdvApiConfigured()
+                    ? 'adv-api'
+                    : ($whatsappConfigured && ! $whatsappEndpointConfigured
+                        ? 'whatsapp-simulated'
+                        : 'whatsapp-gateway'),
                 'configured' => $whatsappConfigured,
                 'enabled' => $this->systemSettingsService->isChannelEnabled(NotificationChannels::WHATSAPP),
             ],

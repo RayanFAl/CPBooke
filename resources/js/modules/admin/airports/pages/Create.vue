@@ -32,10 +32,7 @@ const submit = () => {
     >
         <section class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
             <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <h2 class="text-2xl font-semibold text-slate-950">{{ t('New airport record') }}</h2>
-                <p class="mt-2 text-sm text-slate-600">{{ t('All airport fields are available for entry.') }}</p>
-
-                <form class="mt-8 space-y-6" @submit.prevent="submit">
+                <form class="space-y-6" @submit.prevent="submit">
                     <AirportFormFields :form="form" />
 
                     <div class="flex flex-wrap items-center gap-3">

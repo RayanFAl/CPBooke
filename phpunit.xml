@@ -37,5 +37,12 @@
         <env name="SEAT_ALERT_REMINDER_MINUTES" value="0" force="true"/>
         <env name="WALLET_ALLOW_NEGATIVE" value="true" force="true"/>
         <env name="WALLET_TEST_MODE" value="true" force="true"/>
+        <!-- Keep tests offline: simulate SMS unless a test configures ADV explicitly -->
+        <env name="ADV_API_URL" value="https://adv.ly/api/v2" force="true"/>
+        <env name="ADV_API_TOKEN" value="" force="true"/>
+        <env name="SMS_ENDPOINT" value="" force="true"/>
+        <env name="SMS_TOKEN" value="" force="true"/>
+        <env name="WHATSAPP_ENDPOINT" value="" force="true"/>
+        <env name="WHATSAPP_TOKEN" value="" force="true"/>
     </php>
 </phpunit>

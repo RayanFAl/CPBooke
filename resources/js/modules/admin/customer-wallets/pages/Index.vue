@@ -53,22 +53,18 @@ const openWallet = (wallet) => {
 </script>
 
 <template>
-    <AdminLayout>
+    <AdminLayout
+        title="Customer Wallets"
+        description="Search customer wallets, then open a ledger to record an admin top-up."
+    >
         <Head :title="t('Customer Wallets')" />
 
         <section class="space-y-6">
-            <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                    <div>
-                        <h2 class="text-2xl font-semibold text-slate-950">{{ t('Customer Wallets') }}</h2>
-                        <p class="mt-2 text-sm text-slate-600">
-                            {{ t('Search customer wallets, then open a ledger to record an admin top-up.') }}
-                        </p>
-                    </div>
+            <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div class="mb-4 flex justify-end">
                     <p class="text-sm font-medium text-slate-500">{{ walletsCountLabel }}</p>
                 </div>
-
-                <form class="mt-6 flex flex-col gap-3 sm:flex-row" @submit.prevent="applyFilters">
+                <form class="flex flex-col gap-3 sm:flex-row" @submit.prevent="applyFilters">
                     <input
                         v-model="filterForm.search"
                         type="search"

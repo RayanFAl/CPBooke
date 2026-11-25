@@ -4,6 +4,9 @@ namespace App\Modules\Api\User\Services;
 
 use App\Mail\PasswordResetOtpMail;
 use App\Models\User;
+use App\Modules\Notifications\Exceptions\AdvApiException;
+use App\Modules\Notifications\Services\AdvApiClient;
+use App\Modules\Notifications\Services\AdvQuotaAlertService;
 use App\Modules\Settings\Services\SystemSettingsService;
 use App\Notifications\ProfileOtpNotification;
 use App\Support\Http\HttpSsl;
@@ -29,6 +32,8 @@ class ProfileOtpService
 
     public function __construct(
         private readonly SystemSettingsService $systemSettingsService,
+        private readonly AdvApiClient $advApiClient,
+        private readonly AdvQuotaAlertService $advQuotaAlertService,
     ) {
     }
     /**
@@ -258,6 +263,21 @@ class ProfileOtpService
 
     private function sendSms(string $phone, string $otp, int $expireMinutes): void
     {
+        if ($this->advApiClient->isConfigured()) {
+            try {
+                // ADV /send-otp builds: "{message} {otp_code}"
+                $this->advApiClient->sendOtp(
+                    $phone,
+                    $otp,
+                    "Your Booke verification code (expires in {$expireMinutes} min) is",
+                );
+            } catch (AdvApiException $exception) {
+                $this->throwSmsProviderFailure($exception);
+            }
+
+            return;
+        }
+
         $message = "Your Booke verification code is {$otp}. It expires in {$expireMinutes} minutes.";
         $endpoint = $this->systemSettingsService->smsEndpoint();
 
@@ -290,6 +310,11 @@ class ProfileOtpService
                 'body' => substr($response->body(), 0, 300),
             ]);
 
+            $this->advQuotaAlertService->notifyExhausted([
+                'balance' => 0,
+                'trigger' => 'otp_send_legacy_402',
+            ]);
+
             throw ValidationException::withMessages([
                 'phone' => ['SMS provider balance is insufficient. Please top up the ADV account.'],
             ]);
@@ -320,6 +345,39 @@ class ProfileOtpService
                 'phone' => ['Unable to send the verification code. Please try again shortly.'],
             ]);
         }
+    }
+
+    private function throwSmsProviderFailure(AdvApiException $exception): never
+    {
+        Log::warning('ADV SMS OTP send failed', [
+            'status' => $exception->statusCode,
+            'code' => $exception->providerCode,
+            'message' => $exception->getMessage(),
+            'payload' => $exception->payload,
+        ]);
+
+        if ($exception->isInsufficientBalance()) {
+            $this->advQuotaAlertService->notifyExhausted([
+                'balance' => 0,
+                'trigger' => 'otp_send_402',
+            ]);
+
+            throw ValidationException::withMessages([
+                'phone' => ['SMS provider balance is insufficient. Please top up the ADV account.'],
+            ]);
+        }
+
+        if ($exception->isNoFeatures()) {
+            throw ValidationException::withMessages([
+                'phone' => [
+                    'خدمة الرسائل غير مفعّلة حالياً لأن باقة الإشعارات منتهية أو غير مفعّلة. يرجى تفعيل الباقة في ADV.ly ثم المحاولة مرة أخرى.',
+                ],
+            ]);
+        }
+
+        throw ValidationException::withMessages([
+            'phone' => ['Unable to send the verification code. Please try again shortly.'],
+        ]);
     }
 
     private function generateOtp(): string

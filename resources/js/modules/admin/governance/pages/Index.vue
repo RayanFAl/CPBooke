@@ -253,26 +253,16 @@ const statusClass = (status) => {
 </script>
 
 <template>
-    <AdminLayout title="Governance" description="Centralized control center for access oversight, finance integrity, delivery health, and loyalty movement.">
+    <AdminLayout title="Governance" description="Review access, finance integrity, delivery health, and loyalty changes in one place.">
         <section class="space-y-6">
-            <section class="grid gap-4 xl:grid-cols-[1.25fr,0.75fr]">
-                <article class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                    <p class="text-xs font-semibold uppercase tracking-[0.25em] text-[#2f6db8]">{{ t('Governance overview') }}</p>
-                    <h2 class="mt-3 text-2xl font-semibold text-slate-950">{{ t('One screen for risk and control') }}</h2>
-                    <p class="mt-3 max-w-3xl text-sm leading-6 text-slate-600">
-                        {{ t('Track permissions, financial anomalies, notification delivery, and loyalty changes without jumping between modules.') }}
-                    </p>
-                </article>
-
-                <article class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                    <h3 class="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('How to use this page') }}</h3>
-                    <div class="mt-4 space-y-3 text-sm text-slate-600">
-                        <p>{{ t('Choose a date range and module to narrow the signal.') }}</p>
-                        <p>{{ t('Read the summary first to understand the health of the selected area.') }}</p>
-                        <p>{{ t('Use the event list to inspect who, what, and when.') }}</p>
-                    </div>
-                </article>
-            </section>
+            <article class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+                <h3 class="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('How to use this page') }}</h3>
+                <div class="mt-4 space-y-3 text-sm text-slate-600">
+                    <p>{{ t('Choose a date range and module to narrow the signal.') }}</p>
+                    <p>{{ t('Read the summary first to understand the health of the selected area.') }}</p>
+                    <p>{{ t('Use the event list to inspect who, what, and when.') }}</p>
+                </div>
+            </article>
 
             <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div class="mb-4">

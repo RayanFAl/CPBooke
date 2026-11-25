@@ -29,13 +29,16 @@ class TravelMarketingApiController extends Controller
         return ApiResponse::success(
             [
                 'id' => (string) $intent->id,
+                'product_type' => $intent->product_type ?: 'flight',
                 'origin' => $intent->origin,
                 'destination' => $intent->destination,
+                'summary' => $intent->summaryLabel(),
                 'departure_date' => $intent->departure_date?->toDateString(),
                 'return_date' => $intent->return_date?->toDateString(),
                 'flight_number' => $intent->flight_number,
                 'offer_id' => $intent->offer_id,
                 'cabin' => $intent->cabin,
+                'criteria' => $intent->criteria_json ?: new \stdClass,
                 'last_seen_price' => $intent->last_seen_price !== null ? (float) $intent->last_seen_price : null,
                 'last_seen_seats' => $intent->last_seen_seats !== null ? (int) $intent->last_seen_seats : null,
                 'currency' => $intent->currency,

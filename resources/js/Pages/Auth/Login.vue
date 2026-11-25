@@ -1,7 +1,6 @@
 <script setup>
 import Checkbox from '@/Components/Checkbox.vue';
 import GuestLayout from '@/Layouts/GuestLayout.vue';
-import AdminButton from '../../modules/admin/components/AdminButton.vue';
 import AdminInput from '../../modules/admin/components/AdminInput.vue';
 import { useAdminLocale } from '../../modules/admin/composables/useAdminLocale';
 import { Head, Link, useForm } from '@inertiajs/vue3';
@@ -34,26 +33,26 @@ const submit = () => {
     <GuestLayout>
         <Head :title="t('Admin Login')" />
 
-        <div class="mb-7">
-            <p class="text-xs font-semibold uppercase tracking-[0.28em] text-[#2f6db8]">
+        <div class="mb-6">
+            <p class="text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-[#2f6db8]">
                 {{ t('Staff access') }}
             </p>
-            <h1 class="mt-2 text-[1.65rem] font-semibold tracking-tight text-slate-950">
-                {{ t('Admin Login') }}
+            <h1 class="mt-2 text-2xl font-semibold tracking-tight text-slate-950">
+                {{ t('Log in') }}
             </h1>
-            <p class="mt-1.5 text-sm text-slate-500">
+            <p class="mt-1.5 text-sm leading-6 text-slate-500">
                 {{ t('Sign in with an administrator account to access the Booke control panel.') }}
             </p>
         </div>
 
         <div
             v-if="status"
-            class="mb-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
+            class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
         >
             {{ status }}
         </div>
 
-        <form class="space-y-5" @submit.prevent="submit">
+        <form class="space-y-4" @submit.prevent="submit">
             <AdminInput
                 id="email"
                 v-model="form.email"
@@ -67,7 +66,9 @@ const submit = () => {
 
             <div class="space-y-2">
                 <div class="flex items-center justify-between gap-3">
-                    <span class="text-sm font-medium text-slate-700">{{ t('Password') }}</span>
+                    <label for="password" class="text-sm font-medium text-slate-700">
+                        {{ t('Password') }}
+                    </label>
                     <Link
                         v-if="canResetPassword"
                         :href="route('password.request')"
@@ -86,14 +87,14 @@ const submit = () => {
                 />
             </div>
 
-            <label class="flex items-center gap-2.5 text-sm text-slate-600">
+            <label class="flex items-center gap-2.5 pt-1 text-sm text-slate-600">
                 <Checkbox name="remember" v-model:checked="form.remember" />
                 <span>{{ t('Remember me') }}</span>
             </label>
 
             <button
                 type="submit"
-                class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#2f6db8] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#255991] focus:outline-none focus:ring-2 focus:ring-[#2f6db8]/40 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#2f6db8] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#255991] focus:outline-none focus:ring-2 focus:ring-[#2f6db8]/35 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
                 :disabled="form.processing"
                 :aria-busy="form.processing || undefined"
             >

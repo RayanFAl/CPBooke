@@ -77,10 +77,7 @@ const destroyAirport = async () => {
     >
         <section class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
             <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <h2 class="text-2xl font-semibold text-slate-950">{{ t('Edit airport record') }}</h2>
-                <p class="mt-2 text-sm text-slate-600">{{ t('All airport details are shown below and can be edited.') }}</p>
-
-                <form class="mt-8 space-y-6" @submit.prevent="submit">
+                <form class="space-y-6" @submit.prevent="submit">
                     <AirportFormFields v-if="usesFullSchema" :form="form" />
 
                     <template v-else>

@@ -165,7 +165,7 @@ class CustomerCrmActivityService
             $events->push($this->event(
                 key: 'search.'.$search['id'],
                 category: 'search',
-                label: 'Flight search',
+                label: $this->searchTimelineLabel($search),
                 description: $this->searchDescription($search),
                 occurredAt: $search['last_searched_at'],
                 actor: 'Customer',
@@ -331,24 +331,38 @@ class CustomerCrmActivityService
             ->orderByDesc('id')
             ->limit(self::LIST_LIMIT)
             ->get()
-            ->map(fn (TravelSearchIntent $intent): array => [
-                'id' => $intent->id,
-                'origin' => $intent->origin,
-                'destination' => $intent->destination,
-                'route' => $intent->origin.' → '.$intent->destination,
-                'departure_date' => $intent->departure_date?->toDateString(),
-                'return_date' => $intent->return_date?->toDateString(),
-                'last_seen_price' => $intent->last_seen_price !== null ? number_format((float) $intent->last_seen_price, 2, '.', '') : null,
-                'previous_seen_price' => $intent->previous_seen_price !== null ? number_format((float) $intent->previous_seen_price, 2, '.', '') : null,
-                'currency' => $intent->currency,
-                'last_searched_at' => $intent->last_searched_at?->toIso8601String(),
-                'abandoned_notified_at' => $intent->abandoned_notified_at?->toIso8601String(),
-                'price_drop_notified_at' => $intent->price_drop_notified_at?->toIso8601String(),
-                'converted_at' => $intent->converted_at?->toIso8601String(),
-                'status' => $intent->converted_at
-                    ? 'converted'
-                    : ($intent->abandoned_notified_at ? 'abandoned' : 'active'),
-            ])
+            ->map(function (TravelSearchIntent $intent): array {
+                $productType = (string) ($intent->product_type ?: TravelSearchIntent::PRODUCT_FLIGHT);
+                $criteria = is_array($intent->criteria_json) ? $intent->criteria_json : [];
+                $summary = $intent->summaryLabel();
+                $dateStart = $intent->departure_date?->toDateString()
+                    ?? ($criteria['check_in'] ?? $criteria['start_date'] ?? null);
+                $dateEnd = $intent->return_date?->toDateString()
+                    ?? ($criteria['check_out'] ?? $criteria['end_date'] ?? null);
+
+                return [
+                    'id' => $intent->id,
+                    'product_type' => $productType,
+                    'origin' => $intent->origin,
+                    'destination' => $intent->destination,
+                    'route' => $summary,
+                    'summary' => $summary,
+                    'criteria' => $criteria,
+                    'departure_date' => $dateStart,
+                    'return_date' => $dateEnd,
+                    'last_seen_price' => $intent->last_seen_price !== null ? number_format((float) $intent->last_seen_price, 2, '.', '') : null,
+                    'previous_seen_price' => $intent->previous_seen_price !== null ? number_format((float) $intent->previous_seen_price, 2, '.', '') : null,
+                    'currency' => $intent->currency,
+                    'search_count' => (int) ($intent->search_count ?: 0),
+                    'last_searched_at' => $intent->last_searched_at?->toIso8601String(),
+                    'abandoned_notified_at' => $intent->abandoned_notified_at?->toIso8601String(),
+                    'price_drop_notified_at' => $intent->price_drop_notified_at?->toIso8601String(),
+                    'converted_at' => $intent->converted_at?->toIso8601String(),
+                    'status' => $intent->converted_at
+                        ? 'converted'
+                        : ($intent->abandoned_notified_at ? 'abandoned' : 'active'),
+                ];
+            })
             ->values()
             ->all();
     }
@@ -1075,10 +1089,23 @@ class CustomerCrmActivityService
     /**
      * @param  array<string, mixed>  $search
      */
+    private function searchTimelineLabel(array $search): string
+    {
+        return match ((string) ($search['product_type'] ?? TravelSearchIntent::PRODUCT_FLIGHT)) {
+            TravelSearchIntent::PRODUCT_HOTEL => 'Hotel search',
+            TravelSearchIntent::PRODUCT_INSURANCE => 'Insurance search',
+            TravelSearchIntent::PRODUCT_ESIM => 'eSIM search',
+            default => 'Flight search',
+        };
+    }
+
+    /**
+     * @param  array<string, mixed>  $search
+     */
     private function searchDescription(array $search): string
     {
         $parts = [
-            $search['route'] ?? '',
+            $search['summary'] ?? $search['route'] ?? '',
             $search['departure_date'] ?? null,
             isset($search['last_seen_price']) ? ($search['last_seen_price'].' '.($search['currency'] ?? '')) : null,
             $search['status'] ?? null,

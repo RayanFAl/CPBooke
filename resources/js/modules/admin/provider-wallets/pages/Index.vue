@@ -55,34 +55,22 @@ const openWallet = (wallet) => {
 </script>
 
 <template>
-    <AdminLayout>
+    <AdminLayout
+        title="Provider ledger"
+        description="Track internal prepaid balances: manual deposits and booking debits recorded in Booke. Not the supplier portal balance — that appears on settlement pages for reference only."
+    >
         <Head :title="t('Provider ledger')" />
 
         <section class="space-y-6">
-            <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                    <div>
-                        <p class="text-xs font-semibold uppercase tracking-[0.25em] text-[#2f6db8]">
-                            {{ t('Step 2') }}
-                        </p>
-                        <h2 class="mt-3 text-2xl font-semibold text-slate-950">{{ t('Provider ledger') }}</h2>
-                        <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-                            {{ t('Track internal prepaid balances: manual deposits and booking debits recorded in Booke.') }}
-                        </p>
-                        <p class="mt-2 max-w-2xl text-sm text-slate-500">
-                            {{ t('Not the supplier portal balance — that appears on settlement pages for reference only.') }}
-                        </p>
-                        <p class="mt-3 text-sm text-slate-500">{{ walletsCountLabel }}</p>
-                    </div>
-
-                    <Link
-                        v-if="can_manage"
-                        :href="route('admin.suppliers.index')"
-                        class="inline-flex items-center justify-center rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                        {{ t('Add from provider profile') }}
-                    </Link>
-                </div>
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <p class="text-sm text-slate-500">{{ walletsCountLabel }}</p>
+                <Link
+                    v-if="can_manage"
+                    :href="route('admin.suppliers.index')"
+                    class="inline-flex items-center justify-center rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                    {{ t('Add from provider profile') }}
+                </Link>
             </div>
 
             <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">

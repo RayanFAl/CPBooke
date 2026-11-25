@@ -12,6 +12,7 @@ use App\Modules\Api\SavedPassengers\Services\SavedPassengerService;
 use App\Modules\Api\Support\Http\Responses\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SavedPassengerController extends Controller
 {
@@ -107,6 +108,16 @@ class SavedPassengerController extends Controller
             [],
             'Passenger deleted successfully.',
         );
+    }
+
+    /**
+     * Stream the private passport scan image for a saved passenger (binary, not JSON).
+     */
+    public function showPassportImage(SavedPassenger $savedPassenger): StreamedResponse
+    {
+        $this->authorize('view', $savedPassenger);
+
+        return $this->savedPassengerService->streamPassportImage($savedPassenger);
     }
 
     /**

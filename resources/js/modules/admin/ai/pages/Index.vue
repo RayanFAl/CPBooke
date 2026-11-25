@@ -89,20 +89,13 @@ const testConnection = async () => {
 
 <template>
     <AdminLayout
-        title="AI Travel Assistant"
-        description="Control Gemini NLU and recommendation settings for Booke Voice Assistant."
+        title="AI Assistant"
+        description="Runtime toggles are saved here. GEMINI_API_KEY stays in .env only — never in the database or mobile app."
     >
         <section class="space-y-6">
-            <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <p class="text-xs font-semibold uppercase tracking-[0.25em] text-[#2f6db8]">{{ t('Platform') }}</p>
-                <h2 class="mt-3 text-2xl font-semibold text-slate-950">{{ t('AI Travel Assistant') }}</h2>
-                <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-                    {{ t('Runtime toggles are saved here. GEMINI_API_KEY stays in .env only — never in the database or mobile app.') }}
-                </p>
-                <p v-if="flashSuccess" class="mt-4 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                    {{ flashSuccess }}
-                </p>
-            </div>
+            <p v-if="flashSuccess" class="rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                {{ flashSuccess }}
+            </p>
 
             <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
                 <div class="flex flex-wrap items-center justify-between gap-3">

@@ -4,6 +4,8 @@ namespace App\Modules\Admin\Settings\Http\Controllers;
 
 use App\Modules\Admin\Settings\Http\Requests\UpdateSystemSettingsRequest;
 use App\Modules\Admin\Settings\Services\SystemSettingsAdminService;
+use App\Modules\Notifications\Exceptions\AdvApiException;
+use App\Modules\Notifications\Services\AdvApiClient;
 use App\Modules\Notifications\Services\NotificationChannelManager;
 use App\Modules\Settings\Services\SystemSettingsService;
 use Illuminate\Http\RedirectResponse;
@@ -19,6 +21,7 @@ class SettingsController
         private readonly SystemSettingsAdminService $adminService,
         private readonly SystemSettingsService $systemSettingsService,
         private readonly NotificationChannelManager $channelManager,
+        private readonly AdvApiClient $advApiClient,
     ) {
     }
 
@@ -58,6 +61,9 @@ class SettingsController
                 'whatsapp_sender_name' => $settings->whatsapp_sender_name,
                 'whatsapp_endpoint' => $settings->whatsapp_endpoint ?: $this->systemSettingsService->whatsappEndpoint(),
                 'whatsapp_token_set' => $this->systemSettingsService->whatsappToken() !== null,
+                'hotel_provider_base_url' => $this->systemSettingsService->hotelProviderBaseUrl(),
+                'hotel_provider_token_set' => $this->systemSettingsService->hotelProviderToken() !== null,
+                'hotel_provider_configured' => $this->systemSettingsService->isHotelProviderConfigured(),
                 'feature_maintenance_mode' => (bool) $settings->feature_maintenance_mode,
                 'feature_chat_enabled' => (bool) $settings->feature_chat_enabled,
                 'feature_legacy_order_create' => (bool) $settings->feature_legacy_order_create,
@@ -65,6 +71,7 @@ class SettingsController
                 'updated_at' => $settings->updated_at?->toDateTimeString(),
             ],
             'channel_statuses' => $this->integrationStatuses(),
+            'adv_wallet' => $this->advWalletPayload(),
             'can_manage_sensitive_flags' => $request->user()?->hasRole('super_admin') ?? false,
             'update_url' => route('admin.settings.update', absolute: false),
             'test_mail_url' => route('admin.settings.test-mail', absolute: false),
@@ -147,5 +154,77 @@ class SettingsController
                 'enabled' => $this->systemSettingsService->isChannelEnabled((string) $status['channel']),
             ];
         }, $statuses);
+    }
+
+    /**
+     * @return array{
+     *     configured: bool,
+     *     available: bool,
+     *     balance: float|int|null,
+     *     name: string|null,
+     *     slug: string|null,
+     *     team_id: int|null,
+     *     exhausted: bool,
+     *     error: string|null
+     * }
+     */
+    private function advWalletPayload(): array
+    {
+        if (! $this->advApiClient->isConfigured()) {
+            return [
+                'configured' => false,
+                'available' => false,
+                'balance' => null,
+                'name' => null,
+                'slug' => null,
+                'team_id' => null,
+                'exhausted' => false,
+                'error' => null,
+            ];
+        }
+
+        try {
+            $wallet = $this->advApiClient->getWallet();
+            $data = is_array($wallet['data'] ?? null) ? $wallet['data'] : [];
+            $balance = $data['balance'] ?? null;
+            $numericBalance = is_numeric($balance) ? $balance + 0 : null;
+            $exhausted = $numericBalance !== null && $numericBalance <= 0;
+
+            // Display-only: never send SMTP alerts during Settings GET (can hang the page).
+            return [
+                'configured' => true,
+                'available' => true,
+                'balance' => $numericBalance,
+                'name' => is_string($data['name'] ?? null) ? (string) $data['name'] : null,
+                'slug' => is_string($data['slug'] ?? null) ? (string) $data['slug'] : null,
+                'team_id' => isset($data['team_id']) && is_numeric($data['team_id']) ? (int) $data['team_id'] : null,
+                'exhausted' => $exhausted,
+                'error' => null,
+            ];
+        } catch (AdvApiException $exception) {
+            return [
+                'configured' => true,
+                'available' => false,
+                'balance' => null,
+                'name' => null,
+                'slug' => null,
+                'team_id' => null,
+                'exhausted' => false,
+                'error' => $exception->getMessage(),
+            ];
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return [
+                'configured' => true,
+                'available' => false,
+                'balance' => null,
+                'name' => null,
+                'slug' => null,
+                'team_id' => null,
+                'exhausted' => false,
+                'error' => 'Unable to load ADV wallet balance.',
+            ];
+        }
     }
 }

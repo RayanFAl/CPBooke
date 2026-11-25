@@ -16,6 +16,10 @@ const props = defineProps({
         type: Boolean,
         default: false,
     },
+    embedded: {
+        type: Boolean,
+        default: false,
+    },
     searchUrl: {
         type: String,
         required: true,
@@ -28,7 +32,7 @@ const props = defineProps({
 
 const { t } = useAdminLocale();
 
-const isOpen = ref(false);
+const isOpen = ref(props.embedded);
 const featuredItems = ref(props.initialFeatured.map((airport) => ({ ...airport })));
 const searchQuery = ref('');
 const searchResults = ref([]);
@@ -158,9 +162,32 @@ const togglePanel = () => {
 <template>
     <div
         v-if="enabled"
-        class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm"
+        class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
     >
+        <div
+            v-if="embedded"
+            class="flex flex-col gap-3 border-b border-slate-200 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+        >
+            <div class="min-w-0">
+                <h2 class="text-base font-semibold text-slate-950">{{ t('Featured Airports') }}</h2>
+                <p class="mt-1 text-sm text-slate-500">{{ t('Top airports shown first in the mobile app') }}</p>
+            </div>
+
+            <div class="flex shrink-0 flex-wrap items-center gap-2">
+                <span
+                    v-if="hasUnsavedChanges"
+                    class="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700"
+                >
+                    {{ t('Unsaved') }}
+                </span>
+                <span class="rounded-xl bg-slate-950 px-3 py-1.5 text-xs font-semibold text-white">
+                    {{ featuredCountLabel }}
+                </span>
+            </div>
+        </div>
+
         <button
+            v-else
             type="button"
             class="flex w-full items-center justify-between gap-4 px-6 py-4 text-start transition hover:bg-slate-50/80"
             :aria-expanded="isOpen"
@@ -194,12 +221,17 @@ const togglePanel = () => {
             </div>
         </button>
 
-        <form v-show="isOpen" class="border-t border-slate-200 px-6 py-5" @submit.prevent="submitFeatured">
+        <form
+            v-show="embedded || isOpen"
+            class="px-4 py-4 sm:px-5 sm:py-5"
+            :class="embedded ? '' : 'border-t border-slate-200'"
+            @submit.prevent="submitFeatured"
+        >
             <div class="relative">
                 <input
                     v-model="searchQuery"
                     type="text"
-                    class="w-full rounded-2xl border border-slate-200 px-4 py-3 pe-10 text-sm outline-none transition focus:border-[#2f6db8]"
+                    class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 pe-10 text-sm outline-none transition focus:border-[#2f6db8]"
                     :placeholder="t('Search airport to add...')"
                     :disabled="!canAddMore || form.processing"
                 >
@@ -218,7 +250,7 @@ const togglePanel = () => {
                 <li v-for="airport in searchResults" :key="airport.airport_key">
                     <button
                         type="button"
-                        class="flex w-full items-center gap-3 rounded-2xl border border-slate-200 px-3 py-2.5 text-start transition hover:border-[#2f6db8]/20 hover:bg-[#2f6db8]/5"
+                        class="flex w-full items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5 text-start transition hover:border-[#2f6db8]/20 hover:bg-[#2f6db8]/5"
                         @click="addAirport(airport)"
                     >
                         <span class="rounded-lg bg-slate-950 px-2 py-1 text-xs font-semibold text-white">{{ displayCode(airport) }}</span>
@@ -235,7 +267,7 @@ const togglePanel = () => {
                 <li
                     v-for="(airport, index) in featuredItems"
                     :key="airport.airport_key"
-                    class="flex items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50/50 px-3 py-2.5"
+                    class="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5"
                 >
                     <span class="inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-[#255991] text-xs font-semibold text-white">
                         {{ index + 1 }}
@@ -279,14 +311,14 @@ const togglePanel = () => {
                 </li>
             </ul>
 
-            <p v-else class="mt-4 rounded-2xl border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-500">
+            <p v-else class="mt-4 rounded-xl border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-500">
                 {{ t('No best locations yet. Search above to add one.') }}
             </p>
 
             <div class="mt-4 flex justify-end">
                 <button
                     type="submit"
-                    class="rounded-2xl bg-[#255991] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#2f6db8] disabled:opacity-50"
+                    class="rounded-xl bg-[#255991] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#2f6db8] disabled:opacity-50"
                     :disabled="form.processing || !hasUnsavedChanges"
                 >
                     {{ form.processing ? t('Saving...') : t('Save') }}

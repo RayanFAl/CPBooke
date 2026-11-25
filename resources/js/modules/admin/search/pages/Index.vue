@@ -32,18 +32,15 @@ const search = () => {
 </script>
 
 <template>
-    <AdminLayout>
+    <AdminLayout
+        title="Global Search"
+        description="Search booking references, PNRs, orders, customers, tickets, wallets, and settlements in one place."
+    >
         <Head :title="t('Global Search')" />
 
         <section class="space-y-6">
             <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <p class="text-xs font-semibold uppercase tracking-[0.25em] text-[#2f6db8]">{{ t('Operations') }}</p>
-                <h2 class="mt-3 text-2xl font-semibold text-slate-950">{{ t('Global Search') }}</h2>
-                <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-                    {{ t('Search booking references, PNRs, orders, customers, tickets, wallets, and settlements in one place.') }}
-                </p>
-
-                <form class="mt-6 flex flex-col gap-3 sm:flex-row sm:items-end" @submit.prevent="search">
+                <form class="flex flex-col gap-3 sm:flex-row sm:items-end" @submit.prevent="search">
                     <AdminInput
                         v-model="query"
                         type="search"

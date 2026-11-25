@@ -90,7 +90,8 @@ const activeWorkspaceTab = ref('conversation');
 const activityQuery = ref('');
 const activityScope = ref('all');
 const notificationFilter = ref('all');
-const internalNotesExpanded = ref(true);
+const showInboxSwitcher = ref(false);
+const internalNotesExpanded = ref(false);
 const customerDrawerOpen = ref(false);
 const customerContextLoading = ref(false);
 const customerContextLoaded = ref(false);
@@ -933,14 +934,24 @@ const closeCustomerDrawer = () => {
         description=""
     >
         <section class="space-y-4">
-            <div class="grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)]">
-                <aside class="space-y-3 xl:sticky xl:top-4 xl:self-start">
+            <div
+                class="grid gap-4"
+                :class="showInboxSwitcher ? 'xl:grid-cols-[260px_minmax(0,1fr)]' : ''"
+            >
+                <aside
+                    v-if="showInboxSwitcher"
+                    class="space-y-3 xl:sticky xl:top-4 xl:self-start"
+                >
                     <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                         <div class="flex items-center justify-between gap-3">
-                            <h3 class="text-sm font-semibold text-slate-950">{{ t('Inbox') }}</h3>
-                            <span v-if="inboxUnreadCount" class="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700">
-                                {{ inboxUnreadCount }}
-                            </span>
+                            <h3 class="text-sm font-semibold text-slate-950">{{ t('Switch ticket') }}</h3>
+                            <button
+                                type="button"
+                                class="text-xs font-medium text-slate-500 hover:text-slate-800"
+                                @click="showInboxSwitcher = false"
+                            >
+                                {{ t('Hide') }}
+                            </button>
                         </div>
 
                         <form class="mt-3 space-y-2" @submit.prevent="submitInboxFilters">
@@ -1001,12 +1012,27 @@ const closeCustomerDrawer = () => {
                 <div class="min-w-0 space-y-4">
                     <div class="overflow-visible rounded-xl border border-slate-200 bg-white shadow-sm">
                         <div class="border-b border-slate-200 px-4 py-4 sm:px-5">
-                            <Link
-                                :href="route('admin.support.index')"
-                                class="text-sm font-medium text-slate-500 transition hover:text-slate-800"
-                            >
-                                {{ backArrow }} {{ t('Back to support') }}
-                            </Link>
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <Link
+                                    :href="route('admin.support.index')"
+                                    class="text-sm font-medium text-slate-500 transition hover:text-slate-800"
+                                >
+                                    {{ backArrow }} {{ t('Back to support') }}
+                                </Link>
+                                <button
+                                    type="button"
+                                    class="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                                    @click="showInboxSwitcher = !showInboxSwitcher"
+                                >
+                                    {{ showInboxSwitcher ? t('Hide inbox') : t('Switch ticket') }}
+                                    <span
+                                        v-if="inboxUnreadCount"
+                                        class="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700"
+                                    >
+                                        {{ inboxUnreadCount }}
+                                    </span>
+                                </button>
+                            </div>
 
                             <div
                                 v-if="ticketHealth.show"
@@ -1481,6 +1507,25 @@ const closeCustomerDrawer = () => {
                             </div>
 
                             <div v-else-if="activeWorkspaceTab === 'details'" class="space-y-4">
+                                <div
+                                    v-if="ticket.order && canManageOrderActions && availableOrderActions.length"
+                                    class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+                                >
+                                    <h3 class="text-sm font-semibold text-slate-950">{{ t('Order actions') }}</h3>
+                                    <div class="mt-3 flex flex-wrap gap-2">
+                                        <button
+                                            v-for="action in availableOrderActions"
+                                            :key="action.name"
+                                            type="button"
+                                            class="inline-flex items-center justify-center rounded-lg border px-3 py-2 text-xs font-medium transition"
+                                            :class="actionVariantClass(action.variant)"
+                                            @click="openOrderActionModal(action.name)"
+                                        >
+                                            {{ t(action.label) }}
+                                        </button>
+                                    </div>
+                                </div>
+
                                 <OrderTicketPanel
                                     v-if="ticket.order_ticket"
                                     :ticket="ticket.order_ticket"
@@ -1600,6 +1645,44 @@ const closeCustomerDrawer = () => {
                                 </form>
                             </div>
 
+                            <button
+                                type="button"
+                                class="w-full rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-slate-300 hover:bg-slate-50"
+                                @click="openCustomerDrawer"
+                            >
+                                <div class="flex items-start justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <h3 class="text-sm font-semibold text-slate-950">{{ t('Customer') }}</h3>
+                                        <p class="mt-2 text-sm font-medium text-slate-900">{{ ticket.user.name || t('Unknown user') }}</p>
+                                        <p class="mt-1 truncate text-xs text-slate-500">{{ ticket.user.email || t('No email') }}</p>
+                                        <p v-if="ticket.user.phone" class="mt-1 text-xs text-slate-500" dir="ltr">{{ ticket.user.phone }}</p>
+                                    </div>
+                                    <span class="shrink-0 text-xs font-medium text-slate-500">{{ t('Open') }}</span>
+                                </div>
+                            </button>
+
+                            <div
+                                v-if="ticket.order"
+                                class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                            >
+                                <div class="flex items-start justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <h3 class="text-sm font-semibold text-slate-950">{{ t('Order') }}</h3>
+                                        <p class="mt-2 text-sm font-medium text-slate-900">{{ ticket.order.reference }}</p>
+                                        <p class="mt-1 text-xs text-slate-500">
+                                            {{ formatLabel(ticket.order.status) }} · {{ formatLabel(ticket.order.payment_status) }}
+                                        </p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        class="shrink-0 text-xs font-medium text-[#2f6db8] hover:underline"
+                                        @click="changeTab('details')"
+                                    >
+                                        {{ t('Details') }}
+                                    </button>
+                                </div>
+                            </div>
+
                             <div class="rounded-xl border border-amber-200 bg-amber-50/60 p-4 shadow-sm">
                                 <button
                                     type="button"
@@ -1634,64 +1717,6 @@ const closeCustomerDrawer = () => {
                                         </article>
                                     </div>
                                 </div>
-                            </div>
-
-                            <button
-                                type="button"
-                                class="w-full rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-slate-300 hover:bg-slate-50"
-                                @click="openCustomerDrawer"
-                            >
-                                <div class="flex items-start justify-between gap-3">
-                                    <div class="min-w-0">
-                                        <h3 class="text-sm font-semibold text-slate-950">{{ t('Customer') }}</h3>
-                                        <p class="mt-2 text-sm font-medium text-slate-900">{{ ticket.user.name || t('Unknown user') }}</p>
-                                        <p class="mt-1 truncate text-xs text-slate-500">{{ ticket.user.email || t('No email') }}</p>
-                                        <p v-if="ticket.user.phone" class="mt-1 text-xs text-slate-500" dir="ltr">{{ ticket.user.phone }}</p>
-                                    </div>
-                                    <span class="shrink-0 text-xs font-medium text-slate-500">{{ t('Open') }}</span>
-                                </div>
-                            </button>
-
-                            <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                                <h3 class="text-sm font-semibold text-slate-950">{{ t('Order') }}</h3>
-
-                                <div v-if="!ticket.order" class="mt-3 rounded-lg bg-slate-50 px-3 py-3 text-sm text-slate-600">
-                                    {{ t('This ticket is not linked to an order.') }}
-                                </div>
-
-                                <template v-else>
-                                    <dl class="mt-3 space-y-3">
-                                        <div>
-                                            <dt class="text-xs font-medium text-slate-500">{{ t('Reference') }}</dt>
-                                            <dd class="mt-0.5 text-sm text-slate-900">{{ ticket.order.reference }}</dd>
-                                        </div>
-                                        <div>
-                                            <dt class="text-xs font-medium text-slate-500">{{ t('Status') }}</dt>
-                                            <dd class="mt-0.5 text-sm text-slate-900">
-                                                {{ formatLabel(ticket.order.status) }} · {{ formatLabel(ticket.order.payment_status) }}
-                                            </dd>
-                                        </div>
-                                        <div v-if="orderSnapshot">
-                                            <dt class="text-xs font-medium text-slate-500">{{ t('Total') }}</dt>
-                                            <dd class="mt-0.5 text-sm font-medium text-slate-900">
-                                                {{ formatMoney(orderSnapshot.order_total, orderSnapshot.currency) }}
-                                            </dd>
-                                        </div>
-                                    </dl>
-
-                                    <div v-if="canManageOrderActions && availableOrderActions.length" class="mt-4 flex flex-wrap gap-2">
-                                        <button
-                                            v-for="action in availableOrderActions"
-                                            :key="action.name"
-                                            type="button"
-                                            class="inline-flex items-center justify-center rounded-lg border px-3 py-2 text-xs font-medium transition"
-                                            :class="actionVariantClass(action.variant)"
-                                            @click="openOrderActionModal(action.name)"
-                                        >
-                                            {{ t(action.label) }}
-                                        </button>
-                                    </div>
-                                </template>
                             </div>
                         </aside>
                     </div>

@@ -85,17 +85,7 @@ const submit = () => {
     >
         <section class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
             <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <div>
-                    <p class="text-xs font-semibold uppercase tracking-[0.25em] text-[#2f6db8]">
-                        {{ t('Ticket Intake') }}
-                    </p>
-                    <h2 class="mt-2 text-2xl font-semibold text-slate-950">{{ t('New support case') }}</h2>
-                    <p class="mt-2 text-sm leading-6 text-slate-600">
-                        {{ t('Capture the customer context, optional order context, and the opening issue summary without introducing automation yet.') }}
-                    </p>
-                </div>
-
-                <form class="mt-8 space-y-6" @submit.prevent="submit">
+                <form class="space-y-6" @submit.prevent="submit">
                     <div>
                         <InputLabel for="user_id" :value="t('Customer')" />
                         <select

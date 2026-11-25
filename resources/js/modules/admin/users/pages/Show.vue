@@ -129,10 +129,11 @@ const activityFilters = computed(() => {
 });
 const directoryRoute = computed(() => (isCustomerProfile.value ? 'admin.customers.index' : 'admin.team.index'));
 const directoryLabel = computed(() => (isCustomerProfile.value ? t('Back to customers') : t('Back to team')));
-const profileTitle = computed(() => (isCustomerProfile.value ? 'Customer profile' : 'Team member'));
+const profileTitle = computed(() => props.user.full_name);
 const profileDescription = computed(() => (isCustomerProfile.value
-    ? 'CRM snapshot with wallet, bookings, and support in one place.'
-    : 'Control Panel staff profile with roles and permissions. No customer wallet.'));
+    ? 'Wallet, bookings, and support in one place.'
+    : 'Roles and permissions for this staff account.'));
+const profileEyebrow = computed(() => (isCustomerProfile.value ? 'Customer' : 'Team member'));
 const canDepositToWallet = computed(() => isCustomerProfile.value && canManageCustomerWallets.value);
 const primaryWallet = computed(() => {
     const wallets = crm.value.wallets ?? [];
@@ -217,31 +218,50 @@ const activeSupportTicketLink = computed(() => activeSupportTicket.value
     ? route('admin.support.show', activeSupportTicket.value.id)
     : supportIndexLink.value);
 const activeTab = ref('overview');
+const showMoreTabs = ref(false);
+const showAccountMenu = ref(false);
 
-const workspaceTabs = computed(() => {
+const primaryWorkspaceTabs = computed(() => {
     if (!isCustomerProfile.value) {
         return [
             { id: 'overview', label: t('Overview'), count: 0 },
             { id: 'activity', label: t('Activity'), count: crm.value.stats.timeline_count },
-            { id: 'sessions', label: t('Sessions'), count: crm.value.stats.login_count },
             { id: 'access', label: t('Access'), count: props.user.permissions.length },
         ];
     }
 
     const tabs = [
         { id: 'overview', label: t('Overview'), count: 0 },
-        { id: 'activity', label: t('Activity'), count: crm.value.stats.timeline_count },
-        { id: 'searches', label: t('Searches'), count: crm.value.stats.search_count + crm.value.stats.price_alert_count },
-        { id: 'notifications', label: t('Notifications'), count: crm.value.stats.notification_count },
-        { id: 'sessions', label: t('Sessions'), count: crm.value.stats.login_count },
         { id: 'orders', label: t('Orders'), count: props.user.recent_orders.length },
-        { id: 'finance', label: t('Finance'), count: props.user.financial_transactions.length + crm.value.wallets.length },
-        { id: 'profile', label: t('Travel profile'), count: crm.value.stats.saved_passenger_count + crm.value.stats.favorite_count },
+        {
+            id: 'finance',
+            label: t('Finance'),
+            count: props.user.financial_transactions.length + crm.value.wallets.length,
+        },
     ];
 
     if (canViewSupport.value) {
         tabs.push({ id: 'support', label: t('Support'), count: activeSupportTicketCount.value });
     }
+
+    tabs.push({ id: 'activity', label: t('Activity'), count: crm.value.stats.timeline_count });
+
+    return tabs;
+});
+
+const moreWorkspaceTabs = computed(() => {
+    if (!isCustomerProfile.value) {
+        return [
+            { id: 'sessions', label: t('Sessions'), count: crm.value.stats.login_count },
+        ];
+    }
+
+    const tabs = [
+        { id: 'searches', label: t('Searches'), count: crm.value.stats.search_count + crm.value.stats.price_alert_count },
+        { id: 'notifications', label: t('Notifications'), count: crm.value.stats.notification_count },
+        { id: 'sessions', label: t('Sessions'), count: crm.value.stats.login_count },
+        { id: 'profile', label: t('Travel profile'), count: crm.value.stats.saved_passenger_count + crm.value.stats.favorite_count },
+    ];
 
     if (canViewLoyalty.value) {
         tabs.push({ id: 'loyalty', label: t('Loyalty'), count: loyalty.value.history.length });
@@ -250,7 +270,56 @@ const workspaceTabs = computed(() => {
     return tabs;
 });
 
+const workspaceTabs = computed(() => [...primaryWorkspaceTabs.value, ...moreWorkspaceTabs.value]);
+
 const validTabIds = computed(() => workspaceTabs.value.map((tab) => tab.id));
+
+const isMoreTabActive = computed(() => moreWorkspaceTabs.value.some((tab) => tab.id === activeTab.value));
+
+const summaryMetricCards = computed(() => {
+    if (!isCustomerProfile.value) {
+        return [
+            {
+                id: 'sessions',
+                label: t('Logins'),
+                value: crm.value.stats.login_count,
+            },
+            {
+                id: 'activity',
+                label: t('Activity'),
+                value: crm.value.stats.timeline_count,
+            },
+            {
+                id: 'access',
+                label: t('Access'),
+                value: props.user.permissions.length,
+            },
+        ];
+    }
+
+    return [
+        {
+            id: 'orders',
+            label: t('Orders'),
+            value: props.user.recent_orders.length,
+        },
+        {
+            id: 'support',
+            label: t('Support'),
+            value: crm.value.stats.ticket_count || activeSupportTicketCount.value,
+        },
+        {
+            id: 'finance',
+            label: t('Wallet'),
+            value: primaryWalletBalanceLabel.value,
+        },
+        {
+            id: 'activity',
+            label: t('Activity'),
+            value: crm.value.stats.timeline_count,
+        },
+    ].filter((metric) => metric.id !== 'support' || canViewSupport.value);
+});
 
 const normalizeTab = (value) => {
     if (value && validTabIds.value.includes(value)) {
@@ -465,6 +534,8 @@ const deleteTeamMember = async () => {
 const changeTab = (tabId) => {
     activeTab.value = normalizeTab(tabId);
     replaceHash(activeTab.value);
+    showMoreTabs.value = isMoreTabActive.value;
+    showAccountMenu.value = false;
 };
 
 onMounted(() => {
@@ -502,454 +573,473 @@ onBeforeUnmount(() => {
     <AdminLayout
         :title="profileTitle"
         :description="profileDescription"
+        :eyebrow="profileEyebrow"
     >
-        <section class="space-y-6">
-            <div class="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm">
-                <div class="border-b border-slate-200 bg-[radial-gradient(circle_at_top_left,_rgba(6,182,212,0.10),_transparent_38%),linear-gradient(180deg,_#ffffff,_#f8fafc)] px-6 py-6">
-                    <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                        <div>
-                            <p class="text-xs font-semibold uppercase tracking-[0.25em] text-[#2f6db8]">
-                                {{ t(isCustomerProfile ? 'Customer Workspace' : 'Team Workspace') }}
-                            </p>
-                            <h2 class="mt-2 text-3xl font-semibold text-slate-950">{{ user.full_name }}</h2>
-                            <div class="mt-3 flex flex-wrap items-center gap-3">
-                                <UserStatusBadge :active="user.is_active" />
-                                <AccountTypeBadge :account-type="user.account_type" />
-                                <RoleBadge v-if="!isCustomerProfile" :role="user.role" />
-                            </div>
-                            <p class="mt-4 max-w-2xl text-sm leading-6 text-slate-600">
-                                {{ t(isCustomerProfile
-                                    ? 'Every search, login, notification, booking, and profile action for this customer is collected in one CRM workspace.'
-                                    : 'Roles and permissions for this Control Panel account. Customer wallet and travel CRM are not used here.') }}
-                            </p>
+        <section class="space-y-5">
+            <div class="relative z-20 rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div class="border-b border-slate-200 px-5 py-4">
+                    <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <UserStatusBadge :active="user.is_active" />
+                            <AccountTypeBadge :account-type="user.account_type" />
+                            <RoleBadge v-if="!isCustomerProfile" :role="user.role" />
+                            <span class="text-sm text-slate-500">{{ user.email }}</span>
                         </div>
 
-                        <div class="flex flex-wrap gap-3">
+                        <div class="flex flex-wrap items-center gap-2">
                             <Link
                                 :href="route(directoryRoute)"
-                                class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                                class="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
                             >
                                 {{ backArrow }} {{ directoryLabel }}
                             </Link>
                             <Link
                                 v-if="canUpdateUsers && !isCustomerProfile"
                                 :href="route('admin.users.edit', user.id)"
-                                class="rounded-2xl border border-[#2f6db8]/20 bg-[#2f6db8]/5 px-4 py-3 text-sm font-medium text-[#2f6db8] transition hover:bg-[#2f6db8]/10"
+                                class="rounded-xl bg-slate-950 px-3.5 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800"
                             >
                                 {{ t('Edit user') }}
                             </Link>
                             <Link
                                 v-if="canUpdateUsers && isCustomerProfile"
                                 :href="route('admin.customers.edit', user.id)"
-                                class="rounded-2xl border border-[#2f6db8]/20 bg-[#2f6db8]/5 px-4 py-3 text-sm font-medium text-[#2f6db8] transition hover:bg-[#2f6db8]/10"
+                                class="rounded-xl bg-slate-950 px-3.5 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800"
                             >
                                 {{ t('Edit identity') }}
                             </Link>
-                            <button
-                                v-if="canUpdateUsers"
-                                type="button"
-                                class="rounded-2xl bg-slate-950 px-4 py-3 text-sm font-medium text-white transition hover:bg-slate-800"
-                                @click="toggleStatus"
-                            >
-                                {{ user.is_active ? t('Deactivate account') : t('Activate account') }}
-                            </button>
-                            <button
-                                v-if="canDeleteTeamMember"
-                                type="button"
-                                class="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700 transition hover:bg-rose-100"
-                                @click="deleteTeamMember"
-                            >
-                                {{ t('Delete team member') }}
-                            </button>
+                            <div v-if="canUpdateUsers" class="relative z-40">
+                                <button
+                                    type="button"
+                                    class="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                                    @click="showAccountMenu = !showAccountMenu; showMoreTabs = false"
+                                >
+                                    {{ t('Account') }}
+                                </button>
+                                <div
+                                    v-if="showAccountMenu"
+                                    class="absolute end-0 z-50 mt-2 w-56 rounded-xl border border-slate-200 bg-white py-1 shadow-xl"
+                                >
+                                    <button
+                                        type="button"
+                                        class="block w-full px-4 py-2.5 text-start text-sm text-slate-700 transition hover:bg-slate-50"
+                                        @click="toggleStatus(); showAccountMenu = false"
+                                    >
+                                        {{ user.is_active ? t('Deactivate account') : t('Activate account') }}
+                                    </button>
+                                    <button
+                                        v-if="canDeleteTeamMember"
+                                        type="button"
+                                        class="block w-full px-4 py-2.5 text-start text-sm text-rose-700 transition hover:bg-rose-50"
+                                        @click="deleteTeamMember(); showAccountMenu = false"
+                                    >
+                                        {{ t('Delete team member') }}
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
-                    <div class="mt-5 grid gap-3 sm:grid-cols-2" :class="isCustomerProfile ? 'xl:grid-cols-6' : 'xl:grid-cols-3'">
-                        <div class="rounded-[1.6rem] border border-slate-200 bg-white px-4 py-4 shadow-sm">
-                            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{{ t('Logins') }}</p>
-                            <p class="mt-2 text-2xl font-semibold text-slate-950">{{ crm.stats.login_count }}</p>
-                            <p class="mt-2 text-sm text-slate-600">{{ t('Recorded sign-ins and issued sessions.') }}</p>
-                        </div>
-                        <div v-if="isCustomerProfile" class="rounded-[1.6rem] border border-slate-200 bg-white px-4 py-4 shadow-sm">
-                            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{{ t('Searches') }}</p>
-                            <p class="mt-2 text-2xl font-semibold text-slate-950">{{ crm.stats.search_count }}</p>
-                            <p class="mt-2 text-sm text-slate-600">{{ t('Flight searches and AI travel lookups.') }}</p>
-                        </div>
-                        <div v-if="isCustomerProfile" class="rounded-[1.6rem] border border-slate-200 bg-white px-4 py-4 shadow-sm">
-                            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{{ t('Notifications') }}</p>
-                            <p class="mt-2 text-2xl font-semibold text-slate-950">{{ crm.stats.notification_count }}</p>
-                            <p class="mt-2 text-sm text-slate-600">{{ t(':count unread in the passenger inbox.', { count: crm.stats.unread_notification_count }) }}</p>
-                        </div>
-                        <div v-if="isCustomerProfile" class="rounded-[1.6rem] border border-slate-200 bg-white px-4 py-4 shadow-sm">
-                            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{{ t('Orders') }}</p>
-                            <p class="mt-2 text-2xl font-semibold text-slate-950">{{ user.recent_orders.length }}</p>
-                            <p class="mt-2 text-sm text-slate-600">{{ t('Latest bookings on this customer profile.') }}</p>
-                        </div>
-                        <div class="rounded-[1.6rem] border border-slate-200 bg-white px-4 py-4 shadow-sm">
-                            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{{ t('Activity') }}</p>
-                            <p class="mt-2 text-2xl font-semibold text-slate-950">{{ crm.stats.timeline_count }}</p>
-                            <p class="mt-2 text-sm text-slate-600">{{ t(isCustomerProfile ? 'Unified timeline of every tracked customer action.' : 'Sign-in history and staff activity for this account.') }}</p>
-                        </div>
-                        <div v-if="isCustomerProfile" class="rounded-[1.6rem] border border-slate-200 bg-white px-4 py-4 shadow-sm">
-                            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{{ t('Support') }}</p>
-                            <p class="mt-2 text-2xl font-semibold text-slate-950">{{ crm.stats.ticket_count || activeSupportTicketCount }}</p>
-                            <p class="mt-2 text-sm text-slate-600">{{ t('All support tickets opened by this customer.') }}</p>
-                        </div>
-                        <div v-else class="rounded-[1.6rem] border border-slate-200 bg-white px-4 py-4 shadow-sm">
-                            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{{ t('Access') }}</p>
-                            <p class="mt-2 text-2xl font-semibold text-slate-950">{{ user.permissions.length }}</p>
-                            <p class="mt-2 text-sm text-slate-600">{{ t('Resolved permissions for this Control Panel account.') }}</p>
-                        </div>
+                    <div
+                        class="mt-4 grid gap-2 sm:grid-cols-2"
+                        :class="summaryMetricCards.length >= 4 ? 'xl:grid-cols-4' : 'xl:grid-cols-3'"
+                    >
+                        <button
+                            v-for="metric in summaryMetricCards"
+                            :key="metric.id"
+                            type="button"
+                            class="rounded-xl border px-3.5 py-3 text-start transition"
+                            :class="activeTab === metric.id
+                                ? 'border-[#2f6db8]/35 bg-[#2f6db8]/5'
+                                : 'border-slate-200 bg-slate-50 hover:bg-white'"
+                            @click="changeTab(metric.id)"
+                        >
+                            <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">{{ metric.label }}</p>
+                            <p class="mt-1 text-xl font-semibold tabular-nums text-slate-950">{{ metric.value }}</p>
+                        </button>
                     </div>
                 </div>
 
-                <div class="px-3 py-3">
-                    <nav class="flex gap-2 overflow-x-auto">
+                <div class="relative z-30 px-3 py-3">
+                    <nav class="flex flex-wrap items-center gap-1.5">
                         <button
-                            v-for="tab in workspaceTabs"
+                            v-for="tab in primaryWorkspaceTabs"
                             :key="tab.id"
                             type="button"
-                            class="inline-flex shrink-0 items-center gap-2 rounded-2xl px-4 py-3 text-sm font-medium transition"
+                            class="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-medium transition"
                             :class="activeTab === tab.id ? 'bg-slate-950 text-white shadow-sm' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'"
                             @click="changeTab(tab.id)"
                         >
                             <span>{{ tab.label }}</span>
                             <span
+                                v-if="tab.count"
                                 class="rounded-full px-2 py-0.5 text-xs"
                                 :class="activeTab === tab.id ? 'bg-white/10 text-white' : 'bg-white text-slate-500'"
                             >
                                 {{ tab.count }}
                             </span>
                         </button>
+
+                        <div v-if="moreWorkspaceTabs.length" class="relative">
+                            <button
+                                type="button"
+                                class="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-medium transition"
+                                :class="isMoreTabActive || showMoreTabs ? 'bg-slate-950 text-white shadow-sm' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'"
+                                @click="showMoreTabs = !showMoreTabs; showAccountMenu = false"
+                            >
+                                {{ t('More') }}
+                            </button>
+                            <div
+                                v-if="showMoreTabs"
+                                class="absolute start-0 top-full z-50 mt-1 w-56 rounded-xl border border-slate-200 bg-white py-1 shadow-xl"
+                            >
+                                <button
+                                    v-for="tab in moreWorkspaceTabs"
+                                    :key="tab.id"
+                                    type="button"
+                                    class="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-start text-sm transition hover:bg-slate-50"
+                                    :class="activeTab === tab.id ? 'bg-slate-50 font-medium text-slate-950' : 'text-slate-700'"
+                                    @click="changeTab(tab.id)"
+                                >
+                                    <span>{{ tab.label }}</span>
+                                    <span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">{{ tab.count }}</span>
+                                </button>
+                            </div>
+                        </div>
                     </nav>
                 </div>
             </div>
 
-            <div v-if="activeTab === 'overview'" class="grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
-                <div class="space-y-6">
-                    <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                        <div class="flex items-start justify-between gap-3">
-                            <h3 class="text-lg font-semibold text-slate-950">{{ t('Personal details') }}</h3>
-                            <Link
-                                v-if="canUpdateUsers && isCustomerProfile"
-                                :href="route('admin.customers.edit', user.id)"
-                                class="text-sm font-medium text-[#2f6db8] hover:text-[#255991]"
-                            >
-                                {{ t('Edit identity') }}
-                            </Link>
-                        </div>
-                        <dl class="mt-5 grid gap-5 sm:grid-cols-2">
-                            <div>
-                                <dt class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Full name') }}</dt>
-                                <dd class="mt-2 text-sm text-slate-900">{{ user.full_name }}</dd>
-                            </div>
-                            <div>
-                                <dt class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Email') }}</dt>
-                                <dd class="mt-2 text-sm text-slate-900">{{ user.email }}</dd>
-                            </div>
-                            <div>
-                                <dt class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Phone') }}</dt>
-                                <dd class="mt-2 text-sm text-slate-900">{{ user.phone || t('Not provided') }}</dd>
-                            </div>
-                            <div>
-                                <dt class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Country') }}</dt>
-                                <dd class="mt-2 text-sm text-slate-900">{{ user.country || t('Not provided') }}</dd>
-                            </div>
-                            <div>
-                                <dt class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Account type') }}</dt>
-                                <dd class="mt-2 text-sm text-slate-900">{{ user.account_type === 'admin' ? t('Admin') : t('Customer') }}</dd>
-                            </div>
-                            <div v-if="!isCustomerProfile">
-                                <dt class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Role') }}</dt>
-                                <dd class="mt-2 text-sm text-slate-900">{{ user.role?.label ? t(user.role.label) : t('No role assigned') }}</dd>
-                            </div>
-                            <div>
-                                <dt class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Created at') }}</dt>
-                                <dd class="mt-2 text-sm text-slate-900">{{ formatDateTime(user.created_at) }}</dd>
-                            </div>
-                            <div>
-                                <dt class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Last login') }}</dt>
-                                <dd class="mt-2 text-sm text-slate-900">{{ formatDateTime(user.last_login_at) }}</dd>
-                            </div>
-                            <div>
-                                <dt class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Login count') }}</dt>
-                                <dd class="mt-2 text-sm text-slate-900">{{ crm.stats.login_count }}</dd>
-                            </div>
-                            <div>
-                                <dt class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Preferred language') }}</dt>
-                                <dd class="mt-2 text-sm text-slate-900">{{ user.preferred_locale ? formatValueLabel(user.preferred_locale) : t('Not provided') }}</dd>
-                            </div>
-                            <div>
-                                <dt class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Phone verification') }}</dt>
-                                <dd class="mt-2 text-sm text-slate-900">{{ user.phone_verified_at ? formatDateTime(user.phone_verified_at) : t('Not verified') }}</dd>
-                            </div>
-                        </dl>
+            <div v-if="activeTab === 'overview'" class="relative z-0 grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,0.85fr)]">
+                <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <div class="flex items-center justify-between gap-3">
+                        <h3 class="text-base font-semibold text-slate-950">{{ t('Personal details') }}</h3>
+                        <Link
+                            v-if="canUpdateUsers && isCustomerProfile"
+                            :href="route('admin.customers.edit', user.id)"
+                            class="text-sm font-medium text-[#2f6db8] hover:text-[#255991]"
+                        >
+                            {{ t('Edit identity') }}
+                        </Link>
                     </div>
 
-                    <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                        <h3 class="text-lg font-semibold text-slate-950">{{ t('Workspace shortcuts') }}</h3>
-                        <div class="mt-5 grid gap-3 sm:grid-cols-2">
+                    <dl class="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2">
+                        <div>
+                            <dt class="text-xs font-medium text-slate-500">{{ t('Full name') }}</dt>
+                            <dd class="mt-1 text-sm font-medium text-slate-900">{{ user.full_name }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs font-medium text-slate-500">{{ t('Email') }}</dt>
+                            <dd class="mt-1 break-all text-sm text-slate-900">{{ user.email }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs font-medium text-slate-500">{{ t('Phone') }}</dt>
+                            <dd class="mt-1 text-sm text-slate-900">{{ user.phone || '—' }}</dd>
+                        </div>
+                        <div v-if="!isCustomerProfile">
+                            <dt class="text-xs font-medium text-slate-500">{{ t('Role') }}</dt>
+                            <dd class="mt-1 text-sm text-slate-900">{{ user.role?.label ? t(user.role.label) : t('No role assigned') }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs font-medium text-slate-500">{{ t('Created at') }}</dt>
+                            <dd class="mt-1 text-sm text-slate-900">{{ formatDateTime(user.created_at) }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs font-medium text-slate-500">{{ t('Last login') }}</dt>
+                            <dd class="mt-1 text-sm text-slate-900">{{ formatDateTime(user.last_login_at) }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs font-medium text-slate-500">{{ t('Preferred language') }}</dt>
+                            <dd class="mt-1 text-sm text-slate-900">{{ user.preferred_locale ? formatValueLabel(user.preferred_locale) : '—' }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs font-medium text-slate-500">{{ t('Phone verification') }}</dt>
+                            <dd class="mt-1 text-sm text-slate-900">{{ user.phone_verified_at ? formatDateTime(user.phone_verified_at) : t('Not verified') }}</dd>
+                        </div>
+                    </dl>
+
+                    <div class="mt-5 grid gap-2 border-t border-slate-100 pt-4 sm:grid-cols-2">
+                        <div class="rounded-xl bg-slate-50 px-3.5 py-3">
+                            <p class="text-xs font-medium text-slate-500">{{ t('Email') }}</p>
+                            <p class="mt-1 text-sm font-medium text-slate-900">
+                                {{ user.email_verified_at ? t('Verified') : t('Email not verified') }}
+                            </p>
+                        </div>
+                        <div class="rounded-xl bg-slate-50 px-3.5 py-3">
+                            <p class="text-xs font-medium text-slate-500">{{ t('Logins') }}</p>
+                            <p class="mt-1 text-sm font-medium text-slate-900">{{ crm.stats.login_count }}</p>
+                        </div>
+                        <div v-if="isCustomerProfile && canViewLoyalty" class="rounded-xl bg-slate-50 px-3.5 py-3 sm:col-span-2">
+                            <p class="text-xs font-medium text-slate-500">{{ t('Loyalty') }}</p>
+                            <p class="mt-1 text-sm font-medium text-slate-900">
+                                {{ loyalty.current_tier ? `${loyalty.current_tier.name} · ${t('Level')} ${loyalty.current_level}` : t('No loyalty tier assigned yet.') }}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-4">
+                    <div
+                        v-if="isCustomerProfile && (canDepositToWallet || canViewCustomerWallets)"
+                        class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                    >
+                        <div class="flex items-center justify-between gap-3">
+                            <h3 class="text-base font-semibold text-slate-950">{{ t('Wallet') }}</h3>
+                            <div class="flex items-center gap-1.5">
+                                <button
+                                    v-if="canDepositToWallet"
+                                    type="button"
+                                    class="group relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 transition hover:bg-emerald-100"
+                                    :aria-label="t('Deposit')"
+                                    @click="startAddMoney(selectedWallet?.id)"
+                                >
+                                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12M6 12h12" />
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <span class="pointer-events-none absolute -bottom-9 start-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-950 px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition group-hover:opacity-100 rtl:translate-x-1/2">
+                                        {{ t('Deposit') }}{{ selectedWallet ? ` (${selectedWallet.currency})` : '' }}
+                                    </span>
+                                </button>
+                                <Link
+                                    v-if="canViewCustomerWallets && selectedWallet"
+                                    :href="route('admin.customer-wallets.show', selectedWallet.id)"
+                                    class="group relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50"
+                                    :aria-label="t('View ledger')"
+                                >
+                                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10" />
+                                    </svg>
+                                    <span class="pointer-events-none absolute -bottom-9 start-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-950 px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition group-hover:opacity-100 rtl:translate-x-1/2">
+                                        {{ t('View ledger') }}
+                                    </span>
+                                </Link>
+                            </div>
+                        </div>
+
+                        <div v-if="crm.wallets.length" class="mt-3 flex flex-wrap gap-1.5">
                             <button
+                                v-for="wallet in crm.wallets"
+                                :key="wallet.id"
                                 type="button"
-                                class="flex items-center justify-between rounded-2xl border border-slate-200 px-4 py-3 text-left text-sm text-slate-700 transition hover:bg-slate-50"
-                                @click="changeTab('activity')"
+                                class="rounded-lg px-2.5 py-1 text-xs font-semibold transition"
+                                :class="selectedWallet?.id === wallet.id
+                                    ? 'bg-slate-950 text-white'
+                                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'"
+                                @click="selectedWalletCurrency = wallet.currency"
                             >
-                                <span>{{ t('Open activity feed') }}</span>
-                                <span class="font-medium text-slate-950">{{ crm.stats.timeline_count }}</span>
+                                {{ wallet.currency }}
                             </button>
+                        </div>
+
+                        <p class="mt-3 text-2xl font-semibold tabular-nums text-slate-950">
+                            {{ primaryWalletBalanceLabel }}
+                        </p>
+                        <p class="mt-1 text-sm text-slate-500">
+                            <template v-if="selectedWallet">
+                                {{ selectedWallet.wallet_number }} · {{ formatValueLabel(selectedWallet.status) }}
+                            </template>
+                            <template v-else>
+                                {{ t('No wallet yet') }}
+                            </template>
+                        </p>
+                    </div>
+
+                    <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                        <h3 class="text-base font-semibold text-slate-950">{{ t('Quick links') }}</h3>
+                        <div class="mt-3 space-y-1.5">
                             <button
                                 v-if="isCustomerProfile"
                                 type="button"
-                                class="flex items-center justify-between rounded-2xl border border-slate-200 px-4 py-3 text-left text-sm text-slate-700 transition hover:bg-slate-50"
-                                @click="changeTab('searches')"
-                            >
-                                <span>{{ t('Open searches workspace') }}</span>
-                                <span class="font-medium text-slate-950">{{ crm.stats.search_count }}</span>
-                            </button>
-                            <button
-                                v-if="isCustomerProfile"
-                                type="button"
-                                class="flex items-center justify-between rounded-2xl border border-slate-200 px-4 py-3 text-left text-sm text-slate-700 transition hover:bg-slate-50"
-                                @click="changeTab('notifications')"
-                            >
-                                <span>{{ t('Open notifications workspace') }}</span>
-                                <span class="font-medium text-slate-950">{{ crm.stats.notification_count }}</span>
-                            </button>
-                            <button
-                                type="button"
-                                class="flex items-center justify-between rounded-2xl border border-slate-200 px-4 py-3 text-left text-sm text-slate-700 transition hover:bg-slate-50"
-                                @click="changeTab('sessions')"
-                            >
-                                <span>{{ t('Open sessions workspace') }}</span>
-                                <span class="font-medium text-slate-950">{{ crm.stats.login_count }}</span>
-                            </button>
-                            <button
-                                v-if="isCustomerProfile"
-                                type="button"
-                                class="flex items-center justify-between rounded-2xl border border-slate-200 px-4 py-3 text-left text-sm text-slate-700 transition hover:bg-slate-50"
+                                class="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm text-slate-700 transition hover:bg-slate-50"
                                 @click="changeTab('orders')"
                             >
-                                <span>{{ t('Open orders workspace') }}</span>
+                                <span>{{ t('Orders') }}</span>
                                 <span class="font-medium text-slate-950">{{ user.recent_orders.length }}</span>
                             </button>
                             <button
                                 v-if="isCustomerProfile"
                                 type="button"
-                                class="flex items-center justify-between rounded-2xl border border-slate-200 px-4 py-3 text-left text-sm text-slate-700 transition hover:bg-slate-50"
+                                class="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm text-slate-700 transition hover:bg-slate-50"
                                 @click="changeTab('finance')"
                             >
-                                <span>{{ t('Open finance workspace') }}</span>
+                                <span>{{ t('Finance') }}</span>
                                 <span class="font-medium text-slate-950">{{ walletBalanceLabel }}</span>
+                            </button>
+                            <button
+                                v-if="isCustomerProfile && canViewSupport"
+                                type="button"
+                                class="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm text-slate-700 transition hover:bg-slate-50"
+                                @click="changeTab('support')"
+                            >
+                                <span>{{ t('Support') }}</span>
+                                <span class="font-medium text-slate-950">{{ crm.stats.ticket_count || activeSupportTicketCount }}</span>
+                            </button>
+                            <button
+                                type="button"
+                                class="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm text-slate-700 transition hover:bg-slate-50"
+                                @click="changeTab('activity')"
+                            >
+                                <span>{{ t('Activity') }}</span>
+                                <span class="font-medium text-slate-950">{{ crm.stats.timeline_count }}</span>
                             </button>
                             <button
                                 v-if="!isCustomerProfile"
                                 type="button"
-                                class="flex items-center justify-between rounded-2xl border border-slate-200 px-4 py-3 text-left text-sm text-slate-700 transition hover:bg-slate-50"
+                                class="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm text-slate-700 transition hover:bg-slate-50"
                                 @click="changeTab('access')"
                             >
-                                <span>{{ t('Open access workspace') }}</span>
+                                <span>{{ t('Access') }}</span>
                                 <span class="font-medium text-slate-950">{{ user.permissions.length }}</span>
                             </button>
                         </div>
                     </div>
                 </div>
-
-                <div class="space-y-6">
-                    <div
-                        v-if="isCustomerProfile && (canDepositToWallet || canViewCustomerWallets)"
-                        class="overflow-hidden rounded-3xl border border-emerald-100 bg-white shadow-sm"
-                    >
-                        <div class="bg-gradient-to-br from-emerald-50 via-white to-slate-50 px-6 py-6">
-                            <p class="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700">{{ t('Wallet') }}</p>
-
-                            <div v-if="crm.wallets.length" class="mt-4 flex flex-wrap gap-2">
-                                <button
-                                    v-for="wallet in crm.wallets"
-                                    :key="wallet.id"
-                                    type="button"
-                                    class="rounded-2xl px-3 py-1.5 text-xs font-semibold transition"
-                                    :class="selectedWallet?.id === wallet.id
-                                        ? 'bg-slate-950 text-white'
-                                        : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50'"
-                                    @click="selectedWalletCurrency = wallet.currency"
-                                >
-                                    {{ wallet.currency }}
-                                </button>
-                            </div>
-
-                            <p class="mt-3 text-3xl font-semibold tracking-tight text-slate-950">
-                                {{ primaryWalletBalanceLabel }}
-                            </p>
-                            <p class="mt-2 text-sm text-slate-500">
-                                <template v-if="selectedWallet">
-                                    {{ selectedWallet.currency }} · {{ selectedWallet.wallet_number }} · {{ formatValueLabel(selectedWallet.status) }}
-                                </template>
-                                <template v-else>
-                                    {{ t('No wallet yet') }}
-                                </template>
-                            </p>
-                            <div class="mt-5 flex flex-col gap-2">
-                                <button
-                                    v-if="canDepositToWallet"
-                                    type="button"
-                                    class="inline-flex items-center justify-center rounded-2xl bg-emerald-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800"
-                                    @click="startAddMoney(selectedWallet?.id)"
-                                >
-                                    {{ t('Deposit') }} {{ selectedWallet ? `(${selectedWallet.currency})` : '' }}
-                                </button>
-                                <Link
-                                    v-if="canViewCustomerWallets && selectedWallet"
-                                    :href="route('admin.customer-wallets.show', selectedWallet.id)"
-                                    class="inline-flex items-center justify-center rounded-2xl px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-white hover:text-slate-950"
-                                >
-                                    {{ t('View ledger') }}
-                                </Link>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                        <h3 class="text-lg font-semibold text-slate-950">{{ t('Account health') }}</h3>
-                        <div class="mt-5 space-y-4">
-                            <div class="rounded-2xl bg-slate-50 p-4">
-                                <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Verification') }}</p>
-                                <p class="mt-2 text-sm text-slate-900">
-                                    {{ user.email_verified_at ? t('Verified :date', { date: formatDateTime(user.email_verified_at) }) : t('Email not verified') }}
-                                </p>
-                            </div>
-                            <div class="rounded-2xl bg-slate-50 p-4">
-                                <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Status') }}</p>
-                                <p class="mt-2 text-sm text-slate-900">
-                                    {{ user.is_active ? t('Account is currently active and can sign in.') : t('Account is currently disabled and cannot sign in.') }}
-                                </p>
-                            </div>
-                            <div class="rounded-2xl bg-slate-50 p-4">
-                                <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Administrative access') }}</p>
-                                <p class="mt-2 text-sm text-slate-900">
-                                    {{ user.account_type === 'admin' ? t('This account can access the admin panel according to its resolved permissions.') : t('This account is classified as a customer-facing user profile.') }}
-                                </p>
-                            </div>
-                            <div v-if="isCustomerProfile && canViewLoyalty" class="rounded-2xl bg-slate-50 p-4">
-                                <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Loyalty tier') }}</p>
-                                <p class="mt-2 text-sm text-slate-900">
-                                    {{ loyalty.current_tier ? `${loyalty.current_tier.name} / ${t('Level')} ${loyalty.current_level}` : t('No loyalty tier assigned yet.') }}
-                                </p>
-                                <p class="mt-2 text-sm text-slate-600">{{ t('Progress to next level: :percentage%', { percentage: loyalty.progress_to_next_level.percentage }) }}</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
             </div>
 
-            <div v-else-if="activeTab === 'orders'" class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div>
-                        <h3 class="text-lg font-semibold text-slate-950">{{ t('Latest orders') }}</h3>
-                        <p class="mt-2 text-sm leading-6 text-slate-600">{{ t('Recent bookings are separated into their own workspace so order cards no longer compete with support, finance, and access cards.') }}</p>
-                    </div>
+            <div v-else-if="activeTab === 'orders'" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+                    <h3 class="text-base font-semibold text-slate-950">{{ t('Latest orders') }}</h3>
                     <Link
                         v-if="canViewOrders"
                         :href="route('admin.orders.index', user.email ? { search: user.email } : {})"
-                        class="rounded-2xl border border-slate-200 px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                        class="rounded-xl border border-slate-200 px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
                     >
                         {{ t('Open orders desk') }}
                     </Link>
                 </div>
 
-                <div class="mt-5 space-y-4">
+                <div class="hidden overflow-x-auto md:block">
+                    <table class="admin-data-table min-w-full divide-y divide-slate-200 text-sm">
+                        <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                            <tr>
+                                <th class="px-4 py-3">{{ t('Reference') }}</th>
+                                <th class="px-4 py-3">{{ t('Service') }}</th>
+                                <th class="px-4 py-3">{{ t('Status') }}</th>
+                                <th class="px-4 py-3">{{ t('Payment') }}</th>
+                                <th class="px-4 py-3">{{ t('Amount') }}</th>
+                                <th class="px-4 py-3">{{ t('Date') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 text-slate-700">
+                            <tr
+                                v-for="order in user.recent_orders"
+                                :key="order.id"
+                                class="transition"
+                                :class="canViewOrders ? 'cursor-pointer hover:bg-[#2f6db8]/5' : ''"
+                                @click="canViewOrders && router.visit(route('admin.orders.show', order.id))"
+                            >
+                                <td class="px-4 py-3 font-medium text-slate-950">{{ order.booking_reference }}</td>
+                                <td class="px-4 py-3">{{ formatValueLabel(order.service_type) }}</td>
+                                <td class="px-4 py-3">{{ formatValueLabel(order.status) }}</td>
+                                <td class="px-4 py-3">{{ formatValueLabel(order.payment_status) }}</td>
+                                <td class="px-4 py-3 tabular-nums">{{ order.amount }} {{ order.currency }}</td>
+                                <td class="px-4 py-3 text-slate-500">{{ formatDateTime(order.created_at) }}</td>
+                            </tr>
+                            <tr v-if="user.recent_orders.length === 0">
+                                <td colspan="6" class="px-4 py-8 text-center text-sm text-slate-500">
+                                    {{ t('No orders recorded for this user yet.') }}
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="divide-y divide-slate-100 md:hidden">
                     <component
                         :is="canViewOrders ? Link : 'div'"
                         v-for="order in user.recent_orders"
-                        :key="order.id"
+                        :key="`mobile-order-${order.id}`"
                         :href="canViewOrders ? route('admin.orders.show', order.id) : undefined"
-                        class="block rounded-2xl border border-slate-200 p-4 transition"
-                        :class="canViewOrders ? 'hover:border-[#2f6db8]/30 hover:bg-[#2f6db8]/5' : ''"
+                        class="block px-4 py-4"
                     >
-                        <div class="flex flex-wrap items-start justify-between gap-4">
+                        <div class="flex items-start justify-between gap-3">
                             <div>
-                                <p class="font-medium text-slate-900">{{ order.booking_reference }}</p>
-                                <p class="mt-2 text-sm text-slate-600">{{ formatValueLabel(order.service_type) }} / {{ formatValueLabel(order.status) }} / {{ formatValueLabel(order.payment_status) }}</p>
+                                <p class="font-medium text-slate-950">{{ order.booking_reference }}</p>
+                                <p class="mt-1 text-sm text-slate-600">{{ formatValueLabel(order.service_type) }} · {{ formatValueLabel(order.status) }}</p>
                             </div>
-                            <div class="text-right">
-                                <p class="text-sm font-medium text-slate-950">{{ order.amount }} {{ order.currency }}</p>
-                                <p class="mt-2 text-xs uppercase tracking-[0.16em] text-slate-500">{{ formatDateTime(order.created_at) }}</p>
-                            </div>
+                            <p class="text-sm font-medium tabular-nums text-slate-950">{{ order.amount }} {{ order.currency }}</p>
                         </div>
+                        <p class="mt-2 text-xs text-slate-500">{{ formatDateTime(order.created_at) }}</p>
                     </component>
-                    <p v-if="user.recent_orders.length === 0" class="text-sm text-slate-500">{{ t('No orders recorded for this user yet.') }}</p>
+                    <p v-if="user.recent_orders.length === 0" class="px-4 py-8 text-center text-sm text-slate-500">
+                        {{ t('No orders recorded for this user yet.') }}
+                    </p>
                 </div>
             </div>
 
-            <div v-else-if="activeTab === 'finance'" class="space-y-6">
-                <div v-if="crm.wallets.length" class="space-y-4">
+            <div v-else-if="activeTab === 'finance'" class="space-y-4">
+                <div v-if="crm.wallets.length" class="space-y-3">
                     <div
                         v-for="wallet in crm.wallets"
                         :key="wallet.id"
-                        class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm"
+                        class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
                     >
-                        <div class="flex flex-col gap-5 p-6 sm:flex-row sm:items-center sm:justify-between">
+                        <div class="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
                             <div>
-                                <p class="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700">{{ t('Wallet') }}</p>
-                                <p class="mt-2 text-3xl font-semibold text-slate-950">{{ formatWalletMoney(wallet.balance, wallet.currency) }}</p>
-                                <p class="mt-2 text-sm text-slate-500">{{ wallet.wallet_number }} · {{ formatValueLabel(wallet.status) }}</p>
+                                <p class="text-2xl font-semibold tabular-nums text-slate-950">{{ formatWalletMoney(wallet.balance, wallet.currency) }}</p>
+                                <p class="mt-1 text-sm text-slate-500">{{ wallet.currency }} · {{ wallet.wallet_number }}</p>
                             </div>
-                            <div class="flex flex-col gap-2 sm:items-end">
+                            <div class="flex flex-wrap gap-1.5">
                                 <button
                                     v-if="canManageCustomerWallets"
                                     type="button"
-                                    class="inline-flex items-center justify-center rounded-2xl bg-emerald-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800"
+                                    class="group relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 transition hover:bg-emerald-100"
+                                    :aria-label="t('Deposit')"
                                     @click="startAddMoney(wallet.id)"
                                 >
-                                    {{ t('Deposit') }}
+                                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12M6 12h12" />
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <span class="pointer-events-none absolute -bottom-9 start-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-950 px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition group-hover:opacity-100 rtl:translate-x-1/2">
+                                        {{ t('Deposit') }}
+                                    </span>
                                 </button>
                                 <Link
                                     v-if="canViewCustomerWallets"
                                     :href="route('admin.customer-wallets.show', wallet.id)"
-                                    class="text-center text-sm font-medium text-slate-500 hover:text-slate-800"
+                                    class="group relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50"
+                                    :aria-label="t('View ledger')"
                                 >
-                                    {{ t('View ledger') }}
+                                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10" />
+                                    </svg>
+                                    <span class="pointer-events-none absolute -bottom-9 start-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-950 px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition group-hover:opacity-100 rtl:translate-x-1/2">
+                                        {{ t('View ledger') }}
+                                    </span>
                                 </Link>
                             </div>
                         </div>
-                        <div class="space-y-3 border-t border-slate-100 px-6 py-5">
-                            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">{{ t('Recent activity') }}</p>
+                        <div v-if="wallet.transactions.length" class="space-y-2 border-t border-slate-100 px-5 py-4">
                             <div
-                                v-for="transaction in wallet.transactions"
+                                v-for="transaction in wallet.transactions.slice(0, 5)"
                                 :key="transaction.id"
-                                class="flex flex-wrap items-start justify-between gap-4 rounded-2xl bg-slate-50 px-4 py-3"
+                                class="flex flex-wrap items-center justify-between gap-3 text-sm"
                             >
-                                <div>
-                                    <p class="font-medium text-slate-900">{{ transaction.summary || formatValueLabel(transaction.type) }}</p>
-                                    <p v-if="transaction.note" class="mt-1 text-sm text-slate-500">{{ transaction.note }}</p>
-                                </div>
-                                <div class="text-right">
-                                    <p class="text-sm font-semibold text-slate-950">{{ transaction.signed_amount }} {{ transaction.currency }}</p>
-                                    <p class="mt-1 text-xs text-slate-400">{{ formatDateTime(transaction.created_at) }}</p>
+                                <p class="min-w-0 truncate text-slate-700">{{ transaction.summary || formatValueLabel(transaction.type) }}</p>
+                                <div class="flex shrink-0 items-center gap-3">
+                                    <span class="tabular-nums font-medium text-slate-950">{{ transaction.signed_amount }} {{ transaction.currency }}</span>
+                                    <span class="text-xs text-slate-400">{{ formatDateTime(transaction.created_at) }}</span>
                                 </div>
                             </div>
-                            <p v-if="wallet.transactions.length === 0" class="text-sm text-slate-500">{{ t('No wallet ledger rows yet.') }}</p>
                         </div>
                     </div>
                 </div>
 
                 <div
                     v-else-if="canManageCustomerWallets"
-                    class="rounded-3xl border border-dashed border-emerald-200 bg-emerald-50/40 p-6"
+                    class="rounded-2xl border border-dashed border-slate-200 bg-white p-5"
                 >
-                    <p class="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700">{{ t('Wallet') }}</p>
-                    <p class="mt-3 text-lg font-semibold text-slate-950">{{ t('No wallet yet') }}</p>
-                    <p class="mt-2 max-w-md text-sm text-slate-600">
-                        {{ t('Choose a currency, then deposit to create only that wallet.') }}
-                    </p>
-                    <div class="mt-4 flex flex-wrap gap-2">
+                    <p class="text-base font-semibold text-slate-950">{{ t('No wallet yet') }}</p>
+                    <div class="mt-3 flex flex-wrap gap-2">
                         <button
                             v-for="code in supportedDepositCurrencies"
                             :key="`deposit-currency-${code}`"
                             type="button"
-                            class="rounded-2xl px-3 py-1.5 text-xs font-semibold transition"
+                            class="rounded-lg px-2.5 py-1 text-xs font-semibold transition"
                             :class="depositCurrency === code
                                 ? 'bg-slate-950 text-white'
-                                : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50'"
+                                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'"
                             @click="depositCurrency = code"
                         >
                             {{ code }}
@@ -957,38 +1047,31 @@ onBeforeUnmount(() => {
                     </div>
                     <button
                         type="button"
-                        class="mt-5 inline-flex items-center justify-center rounded-2xl bg-emerald-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800"
+                        class="mt-4 inline-flex items-center justify-center rounded-xl bg-[#2f6db8] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#255991]"
                         @click="startAddMoney(null, depositCurrency)"
                     >
                         {{ t('Deposit') }} ({{ depositCurrency }})
                     </button>
                 </div>
 
-                <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                    <h3 class="text-lg font-semibold text-slate-950">{{ t('Financial transactions') }}</h3>
-                    <div class="mt-5 rounded-2xl bg-slate-50 p-4">
-                        <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Order payments total') }}</p>
-                        <p class="mt-2 text-2xl font-semibold text-slate-950">{{ walletBalanceLabel }}</p>
-                        <p class="mt-2 text-sm text-slate-600">
-                            {{ user.financial_summary?.has_wallet_data ? t("Calculated from the user's recorded financial transactions.") : t('Wallet data is unavailable because finance tables are not present in this environment.') }}
-                        </p>
+                <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <div class="flex flex-wrap items-end justify-between gap-3">
+                        <div>
+                            <h3 class="text-base font-semibold text-slate-950">{{ t('Financial transactions') }}</h3>
+                            <p class="mt-1 text-sm text-slate-500">{{ t('Order payments total') }}: <span class="font-semibold text-slate-900">{{ walletBalanceLabel }}</span></p>
+                        </div>
                     </div>
-                    <div class="mt-5 space-y-4">
+                    <div class="mt-4 space-y-2">
                         <div
                             v-for="transaction in user.financial_transactions"
                             :key="transaction.id"
-                            class="rounded-2xl border border-slate-200 p-4"
+                            class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 py-3 first:border-t-0 first:pt-0"
                         >
-                            <div class="flex flex-wrap items-start justify-between gap-4">
-                                <div>
-                                    <p class="font-medium text-slate-900">#{{ transaction.id }} / {{ formatValueLabel(transaction.type) }}</p>
-                                    <p class="mt-2 text-sm text-slate-600">{{ formatValueLabel(transaction.source) }} / {{ t('Order') }} #{{ transaction.order_id }}</p>
-                                </div>
-                                <div class="text-right">
-                                    <p class="text-sm font-medium text-slate-950">{{ transaction.amount }} {{ transaction.currency }}</p>
-                                    <p class="mt-2 text-xs uppercase tracking-[0.16em] text-slate-500">{{ formatDateTime(transaction.created_at) }}</p>
-                                </div>
+                            <div class="min-w-0">
+                                <p class="truncate text-sm font-medium text-slate-900">{{ formatValueLabel(transaction.type) }}</p>
+                                <p class="mt-0.5 text-xs text-slate-500">{{ t('Order') }} #{{ transaction.order_id }} · {{ formatDateTime(transaction.created_at) }}</p>
                             </div>
+                            <p class="shrink-0 text-sm font-semibold tabular-nums text-slate-950">{{ transaction.amount }} {{ transaction.currency }}</p>
                         </div>
                         <p v-if="user.financial_transactions.length === 0" class="text-sm text-slate-500">{{ t('No financial transactions recorded for this user yet.') }}</p>
                     </div>
@@ -1011,15 +1094,15 @@ onBeforeUnmount(() => {
                 <SystemTimeline
                     :events="filteredTimeline"
                     title="Customer activity"
-                    description="Every search, login, notification, booking, wallet movement, and profile action recorded for this customer."
+                    description="Recent account activity for this customer."
                     empty-text="No tracked activity recorded for this user yet."
                 />
             </div>
 
             <div v-else-if="activeTab === 'searches'" class="grid gap-6 xl:grid-cols-2">
                 <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                    <h3 class="text-lg font-semibold text-slate-950">{{ t('Flight searches') }}</h3>
-                    <p class="mt-2 text-sm text-slate-600">{{ t('Routes this customer looked up, including abandoned and converted searches.') }}</p>
+                    <h3 class="text-lg font-semibold text-slate-950">{{ t('Product searches') }}</h3>
+                    <p class="mt-2 text-sm text-slate-600">{{ t('Flights, hotels, insurance, and eSIM lookups — including abandoned and converted searches.') }}</p>
                     <div class="mt-5 space-y-4">
                         <div
                             v-for="search in crm.searches"
@@ -1028,11 +1111,17 @@ onBeforeUnmount(() => {
                         >
                             <div class="flex flex-wrap items-start justify-between gap-4">
                                 <div>
-                                    <p class="font-medium text-slate-900">{{ search.route }}</p>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-700">
+                                            {{ formatValueLabel(search.product_type || 'flight') }}
+                                        </span>
+                                        <p class="font-medium text-slate-900">{{ search.summary || search.route }}</p>
+                                    </div>
                                     <p class="mt-2 text-sm text-slate-600">
                                         {{ search.departure_date || t('No date') }}
                                         <span v-if="search.return_date"> {{ forwardArrow }} {{ search.return_date }}</span>
                                         <span v-if="search.last_seen_price"> · {{ search.last_seen_price }} {{ search.currency }}</span>
+                                        <span v-if="search.search_count > 1"> · ×{{ search.search_count }}</span>
                                     </p>
                                 </div>
                                 <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-slate-700">

@@ -30,6 +30,21 @@ const props = defineProps({
         type: Boolean,
         default: true,
     },
+    /**
+     * When true, hide payment status / order totals already shown in the Show header/overview.
+     * Keeps payment method, transaction id, and booking contact details.
+     */
+    compactSharedContext: {
+        type: Boolean,
+        default: false,
+    },
+    /**
+     * When true, staff may reveal masked eSIM technical values (ICCID / activation / QR).
+     */
+    canRevealSensitive: {
+        type: Boolean,
+        default: false,
+    },
 });
 
 const emit = defineEmits(['booked-by-click', 'action-click']);
@@ -38,6 +53,7 @@ const { locale, t, forwardArrow } = useAdminLocale();
 const { defaultCurrency } = usePlatformCurrency();
 const logoFailed = ref(false);
 const hotelImageFailed = ref(false);
+const esimSecretsRevealed = ref(false);
 
 const labelClass = 'text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500';
 const cardClass = 'overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm';
@@ -46,6 +62,188 @@ const isHotel = computed(() => (
     props.ticket.service_type === 'hotel'
     || props.ticket.order_context?.service_type === 'hotel'
     || Boolean(props.ticket.hotel?.hotel_name || props.ticket.hotel?.check_in)
+));
+
+const firstTicketItem = computed(() => {
+    const items = Array.isArray(props.ticket.items) ? props.ticket.items : [];
+
+    return items.find((item) => item && typeof item === 'object') ?? null;
+});
+
+const firstItemDetails = computed(() => {
+    const details = firstTicketItem.value?.item_details;
+
+    return details && typeof details === 'object' ? details : {};
+});
+
+const isEsim = computed(() => {
+    if (isHotel.value) {
+        return false;
+    }
+
+    const serviceType = String(
+        props.ticket.service_type
+        || props.ticket.order_context?.service_type
+        || '',
+    ).toLowerCase();
+
+    if (serviceType === 'esim') {
+        return true;
+    }
+
+    const productType = String(
+        firstTicketItem.value?.product_type
+        || firstTicketItem.value?.type
+        || props.ticket.product_subtype
+        || '',
+    ).toLowerCase();
+
+    return productType === 'esim';
+});
+
+const esimSensitiveKeys = new Set([
+    'iccid',
+    'activation_code',
+    'activation',
+    'qr',
+    'qr_code',
+    'lpa',
+    'lpa_string',
+    'activation_string',
+]);
+
+const esimProductKeys = new Set([
+    'title',
+    'country',
+    'data',
+    'data_allowance',
+    'validity',
+    'validity_days',
+    'quantity',
+    'product_type',
+]);
+
+const pickEsimValue = (...candidates) => {
+    for (const value of candidates) {
+        if (value !== null && value !== undefined && value !== '') {
+            return value;
+        }
+    }
+
+    return null;
+};
+
+const esimProduct = computed(() => {
+    if (! isEsim.value) {
+        return null;
+    }
+
+    const item = firstTicketItem.value ?? {};
+    const details = firstItemDetails.value;
+    const extra = props.ticket.extra ?? {};
+
+    const title = pickEsimValue(item.title, details.title, extra.title);
+    const country = pickEsimValue(details.country, extra.country, item.country);
+    const data = pickEsimValue(details.data, details.data_allowance, extra.data, extra.data_allowance);
+    const validity = pickEsimValue(details.validity_days, details.validity, extra.validity_days, extra.validity);
+    const quantity = pickEsimValue(item.quantity, details.quantity, extra.quantity);
+
+    const fields = [
+        title ? { label: t('Product title'), value: String(title) } : null,
+        country ? { label: t('Country'), value: String(country) } : null,
+        data ? { label: t('Data allowance'), value: String(data) } : null,
+        validity !== null ? {
+            label: t('Validity'),
+            value: Number.isFinite(Number(validity))
+                ? `${validity} ${Number(validity) === 1 ? t('day') : t('days')}`
+                : String(validity),
+        } : null,
+        quantity !== null && quantity !== undefined && quantity !== ''
+            ? { label: t('Quantity'), value: String(quantity) }
+            : null,
+    ].filter(Boolean);
+
+    return {
+        title: title ? String(title) : t('eSIM'),
+        fields,
+        unitPrice: item.unit_price ?? null,
+        total: item.total ?? null,
+        currency: item.currency ?? props.currency,
+        providerRef: props.ticket.provider_order_number || props.ticket.ticket_number || null,
+    };
+});
+
+const maskIccid = (value) => {
+    const text = String(value);
+    if (text.length <= 4) {
+        return '••••';
+    }
+
+    return `${'•'.repeat(Math.min(12, text.length - 4))}${text.slice(-4)}`;
+};
+
+const maskSecret = (value) => {
+    const text = String(value);
+    if (text.length <= 4) {
+        return '••••';
+    }
+
+    return `${text.slice(0, 2)}${'•'.repeat(Math.min(10, text.length - 4))}${text.slice(-2)}`;
+};
+
+const maskQr = (value) => {
+    const text = String(value);
+    if (text.length <= 18) {
+        return `${text.slice(0, 8)}…`;
+    }
+
+    return `${text.slice(0, 18)}…`;
+};
+
+const esimTechnical = computed(() => {
+    if (! isEsim.value) {
+        return [];
+    }
+
+    const details = firstItemDetails.value;
+    const extra = props.ticket.extra ?? {};
+    const revealed = esimSecretsRevealed.value && props.canRevealSensitive;
+
+    const rows = [
+        {
+            key: 'iccid',
+            label: t('ICCID'),
+            raw: pickEsimValue(details.iccid, extra.iccid),
+            mask: maskIccid,
+        },
+        {
+            key: 'activation_code',
+            label: t('Activation code'),
+            raw: pickEsimValue(details.activation_code, extra.activation_code, details.activation, extra.activation),
+            mask: maskSecret,
+        },
+        {
+            key: 'qr',
+            label: t('QR / LPA'),
+            raw: pickEsimValue(details.qr, details.qr_code, details.lpa, extra.qr, extra.qr_code, extra.lpa),
+            mask: maskQr,
+            mono: true,
+        },
+    ];
+
+    return rows
+        .filter((row) => row.raw !== null)
+        .map((row) => ({
+            ...row,
+            display: revealed ? String(row.raw) : row.mask(row.raw),
+            revealed,
+        }));
+});
+
+const showEsimSecretsToggle = computed(() => (
+    isEsim.value
+    && props.canRevealSensitive
+    && esimTechnical.value.length > 0
 ));
 
 const hotel = computed(() => props.ticket.hotel ?? null);
@@ -183,7 +381,19 @@ const handleAction = (actionId) => {
 };
 
 const extraEntries = computed(() => Object.entries(props.ticket.extra ?? {})
-    .filter(([, value]) => value !== null && value !== '' && value !== undefined)
+    .filter(([key, value]) => {
+        if (value === null || value === '' || value === undefined) {
+            return false;
+        }
+
+        if (! isEsim.value) {
+            return true;
+        }
+
+        const normalized = String(key).toLowerCase();
+
+        return ! esimSensitiveKeys.has(normalized) && ! esimProductKeys.has(normalized);
+    })
     .map(([key, value]) => ({
         key,
         label: formatLabel(key),
@@ -299,6 +509,10 @@ const metadataFields = computed(() => Object.entries(props.ticket.metadata ?? {}
     })));
 
 const metaFields = computed(() => {
+    if (props.compactSharedContext) {
+        return [];
+    }
+
     const context = props.ticket.order_context ?? {};
     const fields = [];
 
@@ -322,12 +536,22 @@ const showContactsCard = computed(() => Boolean(
     bookedByName.value || contactPhone.value || contactEmail.value,
 ));
 
-const showPricingCard = computed(() => Boolean(
-    totalAmount.value || baseAmount.value || taxAmount.value || paymentStatus.value || paymentDetails.value.length > 0,
-));
+const showPricingCard = computed(() => {
+    if (props.compactSharedContext) {
+        return paymentDetails.value.length > 0;
+    }
+
+    return Boolean(
+        totalAmount.value
+        || baseAmount.value
+        || taxAmount.value
+        || paymentStatus.value
+        || paymentDetails.value.length > 0,
+    );
+});
 
 const couponRows = computed(() => {
-    if (isHotel.value) {
+    if (isHotel.value || isEsim.value) {
         return [];
     }
 
@@ -358,8 +582,10 @@ const couponRows = computed(() => {
 
 const hasAnyTicketData = computed(() => (
     isHotel.value
+    || isEsim.value
     || props.ticket.pnr
     || couponRows.value.length > 0
+    || (Array.isArray(props.ticket.items) && props.ticket.items.length > 0)
     || bookedByName.value
     || contactPhone.value
     || contactEmail.value
@@ -862,6 +1088,84 @@ const couponMetaParts = (row) => {
             </div>
         </article>
 
+        <article v-if="isEsim && esimProduct" :class="cardClass">
+            <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-3">
+                <div class="min-w-0">
+                    <p class="text-sm font-semibold text-slate-950">{{ t('eSIM product') }}</p>
+                    <p class="mt-0.5 text-sm text-slate-600">{{ esimProduct.title }}</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <div
+                        v-if="esimProduct.providerRef"
+                        class="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 shadow-sm"
+                    >
+                        <span class="rounded-md bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white">
+                            {{ t('Ref') }}
+                        </span>
+                        <span class="font-mono text-sm font-bold tracking-wide text-slate-950" dir="ltr">
+                            {{ esimProduct.providerRef }}
+                        </span>
+                    </div>
+                    <OrderStatusBadge v-if="providerStatusKey" :status="providerStatusKey" />
+                </div>
+            </div>
+            <dl
+                v-if="esimProduct.fields.length > 0"
+                class="grid gap-3 px-5 py-4 sm:grid-cols-2 lg:grid-cols-3"
+            >
+                <div v-for="field in esimProduct.fields" :key="field.label">
+                    <dt :class="labelClass">{{ field.label }}</dt>
+                    <dd class="mt-0.5 text-sm font-medium text-slate-900">{{ field.value }}</dd>
+                </div>
+            </dl>
+            <div
+                v-if="esimProduct.total !== null && esimProduct.total !== undefined && esimProduct.total !== ''"
+                class="border-t border-slate-100 px-5 py-3"
+            >
+                <p :class="labelClass">{{ t('Item total') }}</p>
+                <p class="mt-0.5 text-sm font-semibold tabular-nums text-slate-950">
+                    {{ formatMoney(esimProduct.total, esimProduct.currency) }}
+                </p>
+            </div>
+        </article>
+
+        <article v-if="isEsim && esimTechnical.length > 0" :class="cardClass">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3">
+                <div>
+                    <p class="text-sm font-semibold text-slate-950">{{ t('eSIM technical details') }}</p>
+                    <p class="mt-0.5 text-xs text-slate-500">
+                        {{ canRevealSensitive
+                            ? t('Sensitive activation values stay masked until revealed.')
+                            : t('Sensitive activation values are masked for this account.') }}
+                    </p>
+                </div>
+                <button
+                    v-if="showEsimSecretsToggle"
+                    type="button"
+                    class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                    @click="esimSecretsRevealed = !esimSecretsRevealed"
+                >
+                    {{ esimSecretsRevealed ? t('Hide values') : t('Reveal values') }}
+                </button>
+            </div>
+            <dl class="divide-y divide-slate-100">
+                <div
+                    v-for="field in esimTechnical"
+                    :key="field.key"
+                    class="flex flex-col gap-1 px-5 py-3 sm:flex-row sm:items-start sm:justify-between"
+                >
+                    <dt class="text-sm text-slate-600">{{ field.label }}</dt>
+                    <dd
+                        class="break-all text-sm font-medium text-slate-900"
+                        :class="field.mono || field.key === 'iccid' ? 'font-mono' : ''"
+                        dir="ltr"
+                    >
+                        {{ field.display }}
+                    </dd>
+                </div>
+            </dl>
+        </article>
+
         <div
             v-if="showPricingCard || showContactsCard"
             class="grid gap-4 lg:grid-cols-2"
@@ -872,18 +1176,18 @@ const couponMetaParts = (row) => {
             >
                 <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3">
                     <p class="text-sm font-semibold text-slate-950">{{ t('Payment') }}</p>
-                    <PaymentStatusBadge v-if="paymentStatus" :status="paymentStatus" />
+                    <PaymentStatusBadge v-if="paymentStatus && !compactSharedContext" :status="paymentStatus" />
                 </div>
                 <dl class="divide-y divide-slate-100">
-                    <div v-if="baseAmount" class="flex items-center justify-between gap-4 px-5 py-3">
+                    <div v-if="baseAmount && !compactSharedContext" class="flex items-center justify-between gap-4 px-5 py-3">
                         <dt class="text-sm text-slate-600">{{ t('Base fare') }}</dt>
                         <dd class="text-sm font-medium text-slate-900">{{ baseAmount }}</dd>
                     </div>
-                    <div v-if="taxAmount" class="flex items-center justify-between gap-4 px-5 py-3">
+                    <div v-if="taxAmount && !compactSharedContext" class="flex items-center justify-between gap-4 px-5 py-3">
                         <dt class="text-sm text-slate-600">{{ t('Tax') }}</dt>
                         <dd class="text-sm font-medium text-slate-900">{{ taxAmount }}</dd>
                     </div>
-                    <div v-if="totalAmount" class="px-5 py-4">
+                    <div v-if="totalAmount && !compactSharedContext" class="px-5 py-4">
                         <dt class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ t('Total amount') }}</dt>
                         <dd class="mt-1.5 text-2xl font-semibold text-slate-950">{{ totalAmount }}</dd>
                     </div>
@@ -953,7 +1257,7 @@ const couponMetaParts = (row) => {
             </div>
         </div>
 
-        <div v-if="ticket.items.length > 0 && couponRows.length === 0 && !isHotel" :class="cardClass">
+        <div v-if="!isEsim && ticket.items.length > 0 && couponRows.length === 0 && !isHotel" :class="cardClass">
             <div class="border-b border-slate-100 px-5 py-3">
                 <p class="text-sm font-semibold text-slate-950">{{ t('Booking items') }}</p>
             </div>

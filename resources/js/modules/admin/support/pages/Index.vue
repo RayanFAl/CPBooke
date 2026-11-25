@@ -45,6 +45,8 @@ const props = defineProps({
 const page = usePage();
 const { locale, t, paginationLabel } = useAdminLocale();
 const filtersReady = ref(false);
+const showAdvancedFilters = ref(false);
+const expandedTicketId = ref(null);
 const assigningTicketId = ref(null);
 let searchDebounceTimer = null;
 let refreshIntervalId = null;
@@ -62,6 +64,16 @@ const filterForm = reactive({
     sort: props.filters.sort ?? 'latest',
     queue: props.filters.queue ?? 'all',
 });
+
+const hasAdvancedFiltersActive = computed(() =>
+    Boolean(
+        filterForm.status
+        || filterForm.category
+        || filterForm.assigned_agent_id
+        || filterForm.user_id
+        || filterForm.order_id,
+    ),
+);
 
 const filterPayload = () => ({
     ...(filterForm.status ? { status: filterForm.status } : {}),
@@ -101,15 +113,15 @@ const applyQueue = (queue) => {
     applyFilters();
 };
 
-const applyStatusFromMetric = (status) => {
-    filterForm.status = filterForm.status === status ? '' : status;
-    applyFilters();
-};
-
 const openTicketPage = (ticket) => {
     router.visit(route('admin.support.show', ticket.id), {
         preserveScroll: true,
     });
+};
+
+const toggleTicketDetails = (ticket, event) => {
+    event.stopPropagation();
+    expandedTicketId.value = expandedTicketId.value === ticket.id ? null : ticket.id;
 };
 
 const refreshInbox = () => {
@@ -227,13 +239,6 @@ const senderLabel = (senderType) => {
 
 const ticketsCountLabel = computed(() => `${props.tickets.total} ${t(props.tickets.total === 1 ? 'ticket' : 'tickets')}`);
 
-const summaryMetrics = computed(() => [
-    { label: t('Open'), value: props.counters.open, status: 'open' },
-    { label: t('In Progress'), value: props.counters.in_progress, status: 'in_progress' },
-    { label: t('Waiting Customer'), value: props.counters.waiting_customer, status: 'waiting_customer' },
-    { label: t('Resolved'), value: props.counters.resolved, status: 'resolved' },
-]);
-
 const queueOptions = computed(() => [
     { name: 'all', label: t('All tickets'), count: null },
     { name: 'unread', label: t('Unread'), count: props.counters.unread ?? 0 },
@@ -348,6 +353,7 @@ watch(
 
 onMounted(() => {
     filtersReady.value = true;
+    showAdvancedFilters.value = hasAdvancedFiltersActive.value;
     window.addEventListener('focus', refreshInbox);
     refreshIntervalId = window.setInterval(refreshInbox, 60000);
 });
@@ -370,47 +376,23 @@ onBeforeUnmount(() => {
         title="Support"
         description="Triage tickets and open live chat threads."
     >
-        <section class="space-y-5">
-            <div class="admin-panel p-5 sm:p-6 text-slate-900">
-                <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                    <div>
-                        <p class="admin-eyebrow">
-                            {{ t('Care Desk') }}
-                        </p>
-                        <h2 class="mt-1.5 text-xl font-semibold tracking-tight text-slate-950">{{ t('Support inbox') }}</h2>
-                    </div>
+        <section class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <p class="text-sm text-slate-500">{{ ticketsCountLabel }}</p>
 
-                    <div class="flex flex-wrap items-center gap-2.5">
-                        <div class="rounded-xl bg-[#2f6db8] px-3.5 py-2 text-sm font-medium text-white">
-                            {{ ticketsCountLabel }}
-                        </div>
-                        <Link
-                            :href="route('admin.support.reports.index')"
-                            class="inline-flex items-center justify-center rounded-xl border border-slate-200 px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-                        >
-                            {{ t('Support reports') }}
-                        </Link>
-                        <Link
-                            :href="route('admin.support.create')"
-                            class="inline-flex items-center justify-center rounded-xl bg-[#2f6db8] px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-[#255991]"
-                        >
-                            {{ t('Create ticket') }}
-                        </Link>
-                    </div>
-                </div>
-
-                <div class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                    <button
-                        v-for="metric in summaryMetrics"
-                        :key="metric.label"
-                        type="button"
-                        class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-left transition hover:bg-slate-100"
-                        :class="filterForm.status === metric.status ? 'border-[#2f6db8] ring-1 ring-[#2f6db8]/30' : ''"
-                        @click="applyStatusFromMetric(metric.status)"
+                <div class="flex flex-wrap items-center gap-2">
+                    <Link
+                        :href="route('admin.support.reports.index')"
+                        class="inline-flex items-center justify-center rounded-xl border border-slate-200 px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
                     >
-                        <p class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">{{ metric.label }}</p>
-                        <p class="mt-1.5 text-2xl font-semibold text-slate-950">{{ metric.value }}</p>
-                    </button>
+                        {{ t('Support reports') }}
+                    </Link>
+                    <Link
+                        :href="route('admin.support.create')"
+                        class="inline-flex items-center justify-center rounded-xl bg-[#2f6db8] px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-[#255991]"
+                    >
+                        {{ t('Create ticket') }}
+                    </Link>
                 </div>
             </div>
 
@@ -420,7 +402,7 @@ onBeforeUnmount(() => {
                         v-for="queue in queueOptions"
                         :key="queue.name"
                         type="button"
-                        class="inline-flex h-10 items-center gap-2 rounded-2xl border px-4 text-sm font-medium transition"
+                        class="inline-flex h-9 items-center gap-2 rounded-xl border px-3.5 text-sm font-medium transition"
                         :class="filterForm.queue === queue.name ? 'border-[#2f6db8] bg-[#2f6db8] text-white' : 'border-slate-200 text-slate-700 hover:bg-slate-50'"
                         @click="applyQueue(queue.name)"
                     >
@@ -435,9 +417,9 @@ onBeforeUnmount(() => {
                     </button>
                 </div>
 
-                <form class="flex items-center gap-2 overflow-x-auto pb-1" @submit.prevent="applyFilters">
-                    <label class="flex h-14 min-w-[18rem] shrink-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4">
-                        <span class="text-sm font-medium text-slate-600">{{ t('Search') }}</span>
+                <form class="flex flex-wrap items-center gap-2" @submit.prevent="applyFilters">
+                    <label class="flex h-11 min-w-[16rem] flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3">
+                        <span class="sr-only">{{ t('Search') }}</span>
                         <input
                             v-model="filterForm.search"
                             type="search"
@@ -446,21 +428,8 @@ onBeforeUnmount(() => {
                         >
                     </label>
 
-                    <label class="flex h-14 min-w-[9rem] shrink-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4">
-                        <span class="text-sm font-medium text-slate-600">{{ t('Status') }}</span>
-                        <select
-                            v-model="filterForm.status"
-                            class="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-slate-900 outline-none focus:ring-0"
-                        >
-                            <option value="">{{ t('All statuses') }}</option>
-                            <option v-for="status in status_options" :key="status.name" :value="status.name">
-                                {{ t(status.label) }}
-                            </option>
-                        </select>
-                    </label>
-
-                    <label class="flex h-14 min-w-[9rem] shrink-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4">
-                        <span class="text-sm font-medium text-slate-600">{{ t('Priority') }}</span>
+                    <label class="flex h-11 min-w-[8.5rem] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3">
+                        <span class="text-xs font-medium text-slate-500">{{ t('Priority') }}</span>
                         <select
                             v-model="filterForm.priority"
                             class="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-slate-900 outline-none focus:ring-0"
@@ -472,34 +441,8 @@ onBeforeUnmount(() => {
                         </select>
                     </label>
 
-                    <label class="flex h-14 min-w-[9.5rem] shrink-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4">
-                        <span class="text-sm font-medium text-slate-600">{{ t('Category') }}</span>
-                        <select
-                            v-model="filterForm.category"
-                            class="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-slate-900 outline-none focus:ring-0"
-                        >
-                            <option value="">{{ t('All categories') }}</option>
-                            <option v-for="category in category_options" :key="category.name" :value="category.name">
-                                {{ t(category.label) }}
-                            </option>
-                        </select>
-                    </label>
-
-                    <label class="flex h-14 min-w-[10.5rem] shrink-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4">
-                        <span class="text-sm font-medium text-slate-600">{{ t('Assigned agent') }}</span>
-                        <select
-                            v-model="filterForm.assigned_agent_id"
-                            class="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-slate-900 outline-none focus:ring-0"
-                        >
-                            <option value="">{{ t('All agents') }}</option>
-                            <option v-for="agent in agents" :key="agent.id" :value="agent.id">
-                                {{ agent.name }}
-                            </option>
-                        </select>
-                    </label>
-
-                    <label class="flex h-14 min-w-[8.5rem] shrink-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4">
-                        <span class="text-sm font-medium text-slate-600">{{ t('Sort') }}</span>
+                    <label class="flex h-11 min-w-[8rem] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3">
+                        <span class="text-xs font-medium text-slate-500">{{ t('Sort') }}</span>
                         <select
                             v-model="filterForm.sort"
                             class="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-slate-900 outline-none focus:ring-0"
@@ -511,15 +454,23 @@ onBeforeUnmount(() => {
                     </label>
 
                     <button
-                        type="submit"
-                        class="inline-flex h-10 shrink-0 items-center justify-center rounded-xl bg-[#2f6db8] px-5 text-sm font-semibold text-white transition hover:bg-[#255991]"
+                        type="button"
+                        class="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 px-3.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                        :class="showAdvancedFilters || hasAdvancedFiltersActive ? 'border-[#2f6db8]/40 bg-[#2f6db8]/5 text-[#255991]' : ''"
+                        @click="showAdvancedFilters = !showAdvancedFilters"
                     >
-                        {{ t('Apply') }}
+                        {{ t('More filters') }}
+                        <span
+                            v-if="hasAdvancedFiltersActive"
+                            class="ms-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#2f6db8] px-1.5 text-[11px] font-semibold text-white"
+                        >
+                            !
+                        </span>
                     </button>
 
                     <button
                         type="button"
-                        class="inline-flex h-10 shrink-0 items-center justify-center rounded-2xl border border-slate-200 px-5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
+                        class="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 px-3.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
                         :disabled="!hasActiveFilters"
                         @click="resetFilters"
                     >
@@ -527,12 +478,78 @@ onBeforeUnmount(() => {
                     </button>
                 </form>
 
+                <div
+                    v-if="showAdvancedFilters"
+                    class="mt-3 grid gap-2 border-t border-slate-100 pt-3 sm:grid-cols-2 xl:grid-cols-5"
+                >
+                    <label class="flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3">
+                        <span class="text-xs font-medium text-slate-500">{{ t('Status') }}</span>
+                        <select
+                            v-model="filterForm.status"
+                            class="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-slate-900 outline-none focus:ring-0"
+                        >
+                            <option value="">{{ t('All statuses') }}</option>
+                            <option v-for="status in status_options" :key="status.name" :value="status.name">
+                                {{ t(status.label) }}
+                            </option>
+                        </select>
+                    </label>
+
+                    <label class="flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3">
+                        <span class="text-xs font-medium text-slate-500">{{ t('Category') }}</span>
+                        <select
+                            v-model="filterForm.category"
+                            class="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-slate-900 outline-none focus:ring-0"
+                        >
+                            <option value="">{{ t('All categories') }}</option>
+                            <option v-for="category in category_options" :key="category.name" :value="category.name">
+                                {{ t(category.label) }}
+                            </option>
+                        </select>
+                    </label>
+
+                    <label class="flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3">
+                        <span class="text-xs font-medium text-slate-500">{{ t('Assigned agent') }}</span>
+                        <select
+                            v-model="filterForm.assigned_agent_id"
+                            class="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-slate-900 outline-none focus:ring-0"
+                        >
+                            <option value="">{{ t('All agents') }}</option>
+                            <option v-for="agent in agents" :key="agent.id" :value="agent.id">
+                                {{ agent.name }}
+                            </option>
+                        </select>
+                    </label>
+
+                    <label class="flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3">
+                        <span class="text-xs font-medium text-slate-500">{{ t('Customer') }}</span>
+                        <input
+                            v-model="filterForm.user_id"
+                            type="text"
+                            class="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:ring-0"
+                            :placeholder="t('User ID')"
+                            @change="applyFilters"
+                        >
+                    </label>
+
+                    <label class="flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3">
+                        <span class="text-xs font-medium text-slate-500">{{ t('Order ID') }}</span>
+                        <input
+                            v-model="filterForm.order_id"
+                            type="text"
+                            class="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:ring-0"
+                            :placeholder="t('Order ID')"
+                            @change="applyFilters"
+                        >
+                    </label>
+                </div>
+
                 <div v-if="activeFilterChips.length" class="mt-3 flex flex-wrap gap-2">
                     <button
                         v-for="chip in activeFilterChips"
                         :key="chip.key"
                         type="button"
-                        class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-slate-700 transition hover:bg-slate-200"
+                        class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-200"
                         @click="clearFilterChip(chip.key)"
                     >
                         {{ chip.label }} ×
@@ -544,97 +561,118 @@ onBeforeUnmount(() => {
                 <div class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-slate-200">
                         <thead class="bg-slate-50">
-                            <tr class="text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">
-                                <th class="px-6 py-4">{{ t('Ticket') }}</th>
-                                <th class="px-6 py-4">{{ t('Customer') }}</th>
-                                <th class="px-6 py-4">{{ t('Order') }}</th>
-                                <th class="px-6 py-4">{{ t('Category') }}</th>
-                                <th class="px-6 py-4">{{ t('Priority') }}</th>
-                                <th class="px-6 py-4">{{ t('Status') }}</th>
-                                <th class="px-6 py-4">{{ t('Conversation') }}</th>
-                                <th class="px-6 py-4">{{ t('SLA') }}</th>
-                                <th class="px-6 py-4">{{ t('Assigned') }}</th>
-                                <th class="px-6 py-4">{{ t('Created') }}</th>
-                                <th class="px-6 py-4">{{ t('Actions') }}</th>
+                            <tr class="text-left text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
+                                <th class="px-5 py-3.5">{{ t('Ticket') }}</th>
+                                <th class="px-5 py-3.5">{{ t('Customer') }}</th>
+                                <th class="px-5 py-3.5">{{ t('Status') }}</th>
+                                <th class="px-5 py-3.5">{{ t('Conversation') }}</th>
+                                <th class="px-5 py-3.5">{{ t('Assigned') }}</th>
+                                <th class="px-5 py-3.5">{{ t('Actions') }}</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100 text-sm text-slate-700">
-                            <tr
-                                v-for="ticket in tickets.data"
-                                :key="ticket.id"
-                                class="admin-row-hover group cursor-pointer bg-white align-top transition duration-150"
-                                :class="ticket.has_unread_for_admin ? 'bg-rose-50/50 hover:bg-rose-50/70' : ''"
-                                role="link"
-                                :aria-label="`${t('Open full ticket')} ${ticket.ticket_number}`"
-                                tabindex="0"
-                                @click="openTicketPage(ticket)"
-                                @keydown.enter.prevent="openTicketPage(ticket)"
-                                @keydown.space.prevent="openTicketPage(ticket)"
-                            >
-                                <td class="px-6 py-5">
-                                    <div class="flex items-start gap-3">
-                                        <span
-                                            v-if="ticket.has_unread_for_admin"
-                                            class="mt-2 inline-flex h-2.5 w-2.5 shrink-0 rounded-full bg-rose-500 shadow-[0_0_0_4px_rgba(244,63,94,0.12)]"
-                                        />
-                                        <div>
-                                            <div class="font-semibold text-slate-950">{{ ticket.ticket_number }}</div>
-                                            <div class="mt-1 text-slate-600">{{ ticket.subject }}</div>
+                            <template v-for="ticket in tickets.data" :key="ticket.id">
+                                <tr
+                                    class="admin-row-hover group cursor-pointer bg-white align-top transition duration-150"
+                                    :class="ticket.has_unread_for_admin ? 'bg-rose-50/50 hover:bg-rose-50/70' : ''"
+                                    role="link"
+                                    :aria-label="`${t('Open full ticket')} ${ticket.ticket_number}`"
+                                    tabindex="0"
+                                    @click="openTicketPage(ticket)"
+                                    @keydown.enter.prevent="openTicketPage(ticket)"
+                                    @keydown.space.prevent="openTicketPage(ticket)"
+                                >
+                                    <td class="px-5 py-4">
+                                        <div class="flex items-start gap-3">
+                                            <span
+                                                v-if="ticket.has_unread_for_admin"
+                                                class="mt-2 inline-flex h-2.5 w-2.5 shrink-0 rounded-full bg-rose-500 shadow-[0_0_0_4px_rgba(244,63,94,0.12)]"
+                                            />
+                                            <div>
+                                                <div class="font-semibold text-slate-950">{{ ticket.ticket_number }}</div>
+                                                <div class="mt-1 line-clamp-1 text-slate-600">{{ ticket.subject }}</div>
+                                                <div class="mt-2 flex flex-wrap items-center gap-2">
+                                                    <SupportPriorityBadge :priority="ticket.priority" />
+                                                    <SupportSlaBadge :status="ticket.sla_status" />
+                                                </div>
+                                            </div>
                                         </div>
-                                    </div>
-                                </td>
-                                <td class="px-6 py-5">
-                                    <div class="font-medium text-slate-900">{{ ticket.user.name || t('Unknown user') }}</div>
-                                    <div class="mt-1 text-slate-500">{{ ticket.user.email || t('No email') }}</div>
-                                </td>
-                                <td class="px-6 py-5">
-                                    <span v-if="ticket.order" class="text-slate-900">{{ ticket.order.reference }}</span>
-                                    <span v-else class="text-slate-400">{{ t('No linked order') }}</span>
-                                </td>
-                                <td class="px-6 py-5 text-slate-600">{{ formatLabel(ticket.category) }}</td>
-                                <td class="px-6 py-5">
-                                    <SupportPriorityBadge :priority="ticket.priority" />
-                                </td>
-                                <td class="px-6 py-5">
-                                    <SupportStatusBadge :status="ticket.status" />
-                                </td>
-                                <td class="px-6 py-5">
-                                    <div class="font-medium text-slate-900">{{ conversationStateLabel(ticket.conversation_state) }}</div>
-                                    <div class="mt-2 flex flex-wrap items-center gap-2">
-                                        <span class="text-xs uppercase tracking-[0.16em] text-slate-500">
-                                            {{ senderLabel(ticket.last_sender_type) }}
-                                        </span>
-                                        <span class="text-xs text-slate-400">·</span>
-                                        <span class="text-xs text-slate-500">{{ relativeTime(ticket.last_message_at) }}</span>
-                                    </div>
-                                    <p class="mt-2 max-w-xs truncate text-slate-600">{{ ticket.last_message || t('No messages yet') }}</p>
-                                </td>
-                                <td class="px-6 py-5">
-                                    <SupportSlaBadge :status="ticket.sla_status" />
-                                </td>
-                                <td class="px-6 py-5">
-                                    <span v-if="ticket.assignee" class="text-slate-900">{{ ticket.assignee.name }}</span>
-                                    <span v-else class="text-slate-400">{{ t('Unassigned') }}</span>
-                                </td>
-                                <td class="px-6 py-5">
-                                    <div class="font-medium text-slate-900">{{ relativeTime(ticket.created_at) }}</div>
-                                    <div class="mt-1 text-xs text-slate-500">{{ formatDateTime(ticket.created_at) }}</div>
-                                </td>
-                                <td class="px-6 py-5">
-                                    <button
-                                        v-if="canAssignToMe(ticket)"
-                                        type="button"
-                                        class="inline-flex items-center justify-center rounded-2xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
-                                        :disabled="assigningTicketId === ticket.id"
-                                        @click="assignToMe(ticket, $event)"
-                                    >
-                                        {{ assigningTicketId === ticket.id ? t('Assigning...') : t('Assign to me') }}
-                                    </button>
-                                </td>
-                            </tr>
+                                    </td>
+                                    <td class="px-5 py-4">
+                                        <div class="font-medium text-slate-900">{{ ticket.user.name || t('Unknown user') }}</div>
+                                        <div class="mt-1 truncate text-slate-500">{{ ticket.user.email || t('No email') }}</div>
+                                    </td>
+                                    <td class="px-5 py-4">
+                                        <SupportStatusBadge :status="ticket.status" />
+                                    </td>
+                                    <td class="px-5 py-4">
+                                        <div class="font-medium text-slate-900">{{ conversationStateLabel(ticket.conversation_state) }}</div>
+                                        <div class="mt-1 text-xs text-slate-500">
+                                            {{ senderLabel(ticket.last_sender_type) }} · {{ relativeTime(ticket.last_message_at) }}
+                                        </div>
+                                        <p class="mt-1 max-w-xs truncate text-slate-600">{{ ticket.last_message || t('No messages yet') }}</p>
+                                    </td>
+                                    <td class="px-5 py-4">
+                                        <span v-if="ticket.assignee" class="text-slate-900">{{ ticket.assignee.name }}</span>
+                                        <span v-else class="text-slate-400">{{ t('Unassigned') }}</span>
+                                        <div class="mt-1 text-xs text-slate-500">{{ relativeTime(ticket.created_at) }}</div>
+                                    </td>
+                                    <td class="px-5 py-4">
+                                        <div class="flex flex-col items-start gap-2" @click.stop>
+                                            <button
+                                                v-if="canAssignToMe(ticket)"
+                                                type="button"
+                                                class="inline-flex items-center justify-center rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
+                                                :disabled="assigningTicketId === ticket.id"
+                                                @click="assignToMe(ticket, $event)"
+                                            >
+                                                {{ assigningTicketId === ticket.id ? t('Assigning...') : t('Assign to me') }}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                class="text-xs font-medium text-[#2f6db8] hover:underline"
+                                                @click="toggleTicketDetails(ticket, $event)"
+                                            >
+                                                {{ expandedTicketId === ticket.id ? t('Hide details') : t('More details') }}
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+
+                                <tr
+                                    v-if="expandedTicketId === ticket.id"
+                                    class="bg-slate-50/80"
+                                >
+                                    <td colspan="6" class="px-5 py-4">
+                                        <div class="grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
+                                            <div>
+                                                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ t('Order') }}</p>
+                                                <p class="mt-1 text-slate-800">
+                                                    <span v-if="ticket.order">{{ ticket.order.reference }}</span>
+                                                    <span v-else class="text-slate-400">{{ t('No linked order') }}</span>
+                                                </p>
+                                            </div>
+                                            <div>
+                                                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ t('Category') }}</p>
+                                                <p class="mt-1 text-slate-800">{{ formatLabel(ticket.category) }}</p>
+                                            </div>
+                                            <div>
+                                                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ t('Created') }}</p>
+                                                <p class="mt-1 text-slate-800">{{ formatDateTime(ticket.created_at) }}</p>
+                                            </div>
+                                            <div>
+                                                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ t('SLA') }}</p>
+                                                <div class="mt-1">
+                                                    <SupportSlaBadge :status="ticket.sla_status" />
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </template>
 
                             <tr v-if="tickets.data.length === 0">
-                                <td colspan="11" class="px-6 py-14 text-center text-sm text-slate-500">
+                                <td colspan="6" class="px-5 py-14 text-center text-sm text-slate-500">
                                     {{ t('No support tickets are available yet.') }}
                                 </td>
                             </tr>
@@ -642,7 +680,7 @@ onBeforeUnmount(() => {
                     </table>
                 </div>
 
-                <div v-if="tickets.links?.length" class="flex flex-col gap-4 border-t border-slate-200 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div v-if="tickets.links?.length" class="flex flex-col gap-4 border-t border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                     <p class="text-sm text-slate-500">
                         {{ t('Showing results summary', {
                             from: tickets.from ?? 0,

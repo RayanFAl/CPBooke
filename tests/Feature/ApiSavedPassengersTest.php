@@ -446,6 +446,13 @@ class ApiSavedPassengersTest extends TestCase
             ->assertJsonPath('data.has_passport_image', true)
             ->assertJsonMissingPath('data.passport_image_url');
 
+        $this->get('/api/v1/saved-passengers/'.$passenger->id.'/passport-image', [
+            'Accept' => 'image/jpeg,image/png,image/webp,*/*',
+        ])
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/jpeg')
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+
         $this->deleteJson('/api/v1/saved-passengers/'.$passenger->id.'/passport-image')
             ->assertOk()
             ->assertJsonPath('data.has_passport_image', false)
@@ -453,6 +460,56 @@ class ApiSavedPassengersTest extends TestCase
 
         $passenger->refresh();
         $this->assertFalse($passenger->hasPassportImage());
+    }
+
+    public function test_customer_gets_404_when_passport_image_missing(): void
+    {
+        $customer = User::factory()->create([
+            'account_type' => User::ACCOUNT_TYPE_CUSTOMER,
+            'is_admin' => false,
+        ]);
+
+        Sanctum::actingAs($customer);
+
+        $passenger = SavedPassenger::factory()->create([
+            'user_id' => $customer->id,
+        ]);
+
+        $this->get('/api/v1/saved-passengers/'.$passenger->id.'/passport-image', [
+            'Accept' => 'image/jpeg,*/*',
+        ])->assertNotFound();
+    }
+
+    public function test_customer_cannot_download_passport_image_for_another_user(): void
+    {
+        Storage::fake('local');
+
+        $owner = User::factory()->create([
+            'account_type' => User::ACCOUNT_TYPE_CUSTOMER,
+            'is_admin' => false,
+        ]);
+        $other = User::factory()->create([
+            'account_type' => User::ACCOUNT_TYPE_CUSTOMER,
+            'is_admin' => false,
+        ]);
+
+        Sanctum::actingAs($owner);
+
+        $passenger = SavedPassenger::factory()->create([
+            'user_id' => $owner->id,
+        ]);
+
+        $this->post('/api/v1/saved-passengers/'.$passenger->id.'/passport-image', [
+            'file' => UploadedFile::fake()->image('passport.jpg', 400, 400),
+        ], [
+            'Accept' => 'application/json',
+        ])->assertOk();
+
+        Sanctum::actingAs($other);
+
+        $this->get('/api/v1/saved-passengers/'.$passenger->id.'/passport-image', [
+            'Accept' => 'image/jpeg,*/*',
+        ])->assertForbidden();
     }
 
     public function test_customer_cannot_upload_passport_image_for_another_user(): void

@@ -334,7 +334,7 @@ onMounted(loadStatus);
         </div>
 
         <div v-if="configured === false" class="m-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            {{ t('Hotel search is not connected yet. Ask tech to set the hotel provider, then reload.') }}
+            {{ t('Hotel search is not connected yet. Open Settings → Integrations, add the Agency URL and token, then reload.') }}
         </div>
 
         <!-- Ready summary -->

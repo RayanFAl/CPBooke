@@ -1,6 +1,6 @@
 <script setup>
 import AdminLayout from '../../layouts/AdminLayout.vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import { useAdminLocale } from '../../composables/useAdminLocale';
 
@@ -8,7 +8,7 @@ const props = defineProps({
     partner: { type: Object, default: null },
 });
 
-const { t, backArrow } = useAdminLocale();
+const { t } = useAdminLocale();
 const isEdit = computed(() => Boolean(props.partner?.id));
 
 const form = useForm({
@@ -30,20 +30,13 @@ const submit = () => {
 </script>
 
 <template>
-    <AdminLayout>
+    <AdminLayout
+        :title="isEdit ? 'Edit partner' : 'Add partner'"
+        description="Partners receive order and refund webhooks and can call the Partner API with API keys."
+    >
         <Head :title="isEdit ? t('Edit partner') : t('Add partner')" />
 
         <section class="mx-auto max-w-3xl space-y-6">
-            <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <div class="flex items-start justify-between gap-4">
-                    <div>
-                        <h2 class="text-2xl font-semibold text-slate-950">{{ isEdit ? t('Edit partner') : t('Add partner') }}</h2>
-                        <p class="mt-2 text-sm text-slate-600">{{ t('Partners receive order and refund webhooks and can call the Partner API with API keys.') }}</p>
-                    </div>
-                    <Link :href="route('admin.partners.index')" class="text-sm font-medium text-slate-600 hover:text-slate-950">{{ backArrow }} {{ t('Back') }}</Link>
-                </div>
-            </div>
-
             <form class="space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm" @submit.prevent="submit">
                 <div>
                     <label class="mb-1.5 block text-sm font-medium">{{ t('Name') }}</label>

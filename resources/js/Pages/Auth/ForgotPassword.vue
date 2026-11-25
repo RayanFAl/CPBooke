@@ -25,26 +25,26 @@ const submit = () => {
     <GuestLayout>
         <Head :title="t('Forgot Password')" />
 
-        <div class="mb-7">
-            <p class="text-xs font-semibold uppercase tracking-[0.28em] text-[#2f6db8]">
+        <div class="mb-6">
+            <p class="text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-[#2f6db8]">
                 {{ t('Staff access') }}
             </p>
-            <h1 class="mt-2 text-[1.65rem] font-semibold tracking-tight text-slate-950">
+            <h1 class="mt-2 text-2xl font-semibold tracking-tight text-slate-950">
                 {{ t('Forgot Password') }}
             </h1>
-            <p class="mt-1.5 text-sm text-slate-500">
-                {{ t('Forgot your password? No problem. Just let us know your email address and we will email you a password reset link that will allow you to choose a new one.') }}
+            <p class="mt-1.5 text-sm leading-6 text-slate-500">
+                {{ t('Enter your email and we will send a password reset link.') }}
             </p>
         </div>
 
         <div
             v-if="status"
-            class="mb-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
+            class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
         >
             {{ status }}
         </div>
 
-        <form class="space-y-5" @submit.prevent="submit">
+        <form class="space-y-4" @submit.prevent="submit">
             <AdminInput
                 id="email"
                 v-model="form.email"
@@ -58,7 +58,7 @@ const submit = () => {
 
             <button
                 type="submit"
-                class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#2f6db8] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#255991] focus:outline-none focus:ring-2 focus:ring-[#2f6db8]/40 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#2f6db8] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#255991] focus:outline-none focus:ring-2 focus:ring-[#2f6db8]/35 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
                 :disabled="form.processing"
                 :aria-busy="form.processing || undefined"
             >
@@ -77,9 +77,9 @@ const submit = () => {
 
             <Link
                 :href="route('login')"
-                class="block text-center text-sm font-medium text-[#2f6db8] hover:text-[#255991]"
+                class="block pt-1 text-center text-sm font-medium text-[#2f6db8] transition hover:text-[#255991]"
             >
-                {{ t('Log in') }}
+                {{ t('Back to login') }}
             </Link>
         </form>
     </GuestLayout>

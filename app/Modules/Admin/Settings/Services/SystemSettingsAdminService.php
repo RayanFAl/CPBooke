@@ -4,6 +4,7 @@ namespace App\Modules\Admin\Settings\Services;
 
 use App\Models\SystemSetting;
 use App\Models\User;
+use App\Modules\Providers\Services\ProviderApiConfigFromSettingsService;
 use App\Modules\Settings\Services\SystemSettingsService;
 use App\Support\Rbac\RbacAuditLogger;
 use App\Support\Rbac\RbacRegistry;
@@ -12,11 +13,12 @@ use Illuminate\Support\Arr;
 
 class SystemSettingsAdminService
 {
-    private const SECRET_FIELDS = ['sms_token', 'whatsapp_token', 'mail_password'];
+    private const SECRET_FIELDS = ['sms_token', 'whatsapp_token', 'mail_password', 'hotel_provider_token'];
 
     public function __construct(
         private readonly SystemSettingsService $systemSettingsService,
         private readonly RbacAuditLogger $rbacAuditLogger,
+        private readonly ProviderApiConfigFromSettingsService $hotelProviderConfigSync,
     ) {
     }
 
@@ -78,6 +80,7 @@ class SystemSettingsAdminService
             'sms_endpoint',
             'whatsapp_sender_name',
             'whatsapp_endpoint',
+            'hotel_provider_base_url',
             'feature_maintenance_mode',
             'feature_chat_enabled',
             'feature_legacy_order_create',
@@ -94,6 +97,7 @@ class SystemSettingsAdminService
             'sms_endpoint',
             'whatsapp_sender_name',
             'whatsapp_endpoint',
+            'hotel_provider_base_url',
             'mail_mailer',
             'mail_host',
             'mail_encryption',
@@ -108,7 +112,7 @@ class SystemSettingsAdminService
             $fillable['mail_port'] = null;
         }
 
-        foreach (['sms_token', 'whatsapp_token', 'mail_password'] as $tokenField) {
+        foreach (['sms_token', 'whatsapp_token', 'mail_password', 'hotel_provider_token'] as $tokenField) {
             $clearFlag = 'clear_'.$tokenField;
             if (! empty($payload[$clearFlag])) {
                 $fillable[$tokenField] = null;
@@ -128,12 +132,17 @@ class SystemSettingsAdminService
             $fillable[$tokenField] = $token;
         }
 
+        if (array_key_exists('hotel_provider_base_url', $fillable) && is_string($fillable['hotel_provider_base_url'])) {
+            $fillable['hotel_provider_base_url'] = rtrim($fillable['hotel_provider_base_url'], '/');
+        }
+
         $settings->forceFill($fillable);
         $settings->settings_version = max(1, (int) ($settings->settings_version ?? 1)) + 1;
         $settings->updated_by_user_id = $actor->id;
         $settings->save();
 
         $this->systemSettingsService->forgetCache();
+        $this->hotelProviderConfigSync->syncHotelProvider();
 
         $changedKeys = array_keys($fillable);
         $this->rbacAuditLogger->log(

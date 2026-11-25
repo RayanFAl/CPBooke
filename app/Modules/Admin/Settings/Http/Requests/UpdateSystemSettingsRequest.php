@@ -35,6 +35,7 @@ class UpdateSystemSettingsRequest extends FormRequest
             'clear_sms_token',
             'clear_whatsapp_token',
             'clear_mail_password',
+            'clear_hotel_provider_token',
         ] as $booleanField) {
             if ($this->has($booleanField)) {
                 $merge[$booleanField] = filter_var($this->input($booleanField), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE)
@@ -86,6 +87,9 @@ class UpdateSystemSettingsRequest extends FormRequest
             'whatsapp_endpoint' => ['sometimes', 'nullable', 'string', 'max:500'],
             'whatsapp_token' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'clear_whatsapp_token' => ['sometimes', 'boolean'],
+            'hotel_provider_base_url' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'hotel_provider_token' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'clear_hotel_provider_token' => ['sometimes', 'boolean'],
             'feature_maintenance_mode' => ['sometimes', 'boolean'],
             'feature_chat_enabled' => ['sometimes', 'boolean'],
             'feature_legacy_order_create' => ['sometimes', 'boolean'],
@@ -98,6 +102,7 @@ class UpdateSystemSettingsRequest extends FormRequest
                 'margins',
                 'channels',
                 'features',
+                'integrations',
             ])],
         ];
     }

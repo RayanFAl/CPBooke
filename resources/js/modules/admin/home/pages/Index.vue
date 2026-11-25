@@ -62,17 +62,13 @@ const prettyAction = (item) => {
 </script>
 
 <template>
-    <AdminLayout>
-        <Head :title="t('Home Content')" />
+    <AdminLayout
+        title="Products"
+        description="Manage mobile home hero banners and special offer cards."
+    >
+        <Head :title="t('Products')" />
 
         <section class="space-y-6">
-            <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <h2 class="text-2xl font-semibold text-slate-950">{{ t('Home Content') }}</h2>
-                <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-                    {{ t('Manage mobile home hero banners and special offer cards.') }}
-                </p>
-            </div>
-
             <div
                 v-if="flashSuccess"
                 class="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"

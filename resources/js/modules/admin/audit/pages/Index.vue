@@ -54,18 +54,13 @@ const summarizeValues = (values) => {
 </script>
 
 <template>
-    <AdminLayout>
+    <AdminLayout
+        title="Audit Center"
+        description="Who changed what, when, from where — with old and new values for support, finance, and management."
+    >
         <Head :title="t('Audit Center')" />
 
         <section class="space-y-6">
-            <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <p class="text-xs font-semibold uppercase tracking-[0.25em] text-[#2f6db8]">{{ t('Platform') }}</p>
-                <h2 class="mt-3 text-2xl font-semibold text-slate-950">{{ t('Audit Center') }}</h2>
-                <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-                    {{ t('Who changed what, when, from where — with old and new values for support, finance, and management.') }}
-                </p>
-            </div>
-
             <form class="grid gap-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-6" @submit.prevent="applyFilters">
                 <input
                     v-model="form.search"

@@ -148,6 +148,13 @@ class AdminHotelLookupTest extends TestCase
             'provider_api.access_token' => '',
         ]);
 
+        \App\Models\SystemSetting::query()->create([
+            ...\App\Models\SystemSetting::defaultAttributes(),
+            'hotel_provider_base_url' => null,
+            'hotel_provider_token' => null,
+        ]);
+        app(\App\Modules\Settings\Services\SystemSettingsService::class)->forgetCache();
+
         $this->actingAs($this->adminUser())
             ->getJson(route('admin.home.hotel-lookup.status'))
             ->assertOk()

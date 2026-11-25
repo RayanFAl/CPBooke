@@ -81,32 +81,20 @@ const resetFilters = () => {
     >
         <section class="space-y-6">
             <div class="overflow-hidden rounded-[2rem] border border-slate-200 bg-white p-6 shadow-sm">
-                <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-                    <div>
-                        <p class="text-xs font-semibold uppercase tracking-[0.25em] text-[#2f6db8]">
-                            {{ t('Support') }}
-                        </p>
-                        <h2 class="mt-2 text-2xl font-semibold text-slate-950">{{ t('Support reports') }}</h2>
-                        <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-                            {{ t('Review closed and resolved tickets, export CSV reports, and monitor agent performance.') }}
-                        </p>
-                    </div>
-
-                    <div class="flex flex-wrap items-center gap-3">
-                        <Link
-                            :href="route('admin.support.index')"
-                            class="inline-flex items-center justify-center rounded-2xl border border-slate-200 px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-                        >
-                            {{ t('Support inbox') }}
-                        </Link>
-                        <a
-                            v-if="dashboard.available"
-                            :href="exports.csv"
-                            class="inline-flex items-center justify-center rounded-2xl bg-[#2f6db8] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#255991]"
-                        >
-                            {{ t('Export CSV') }}
-                        </a>
-                    </div>
+                <div class="flex flex-wrap items-center justify-end gap-3">
+                    <Link
+                        :href="route('admin.support.index')"
+                        class="inline-flex items-center justify-center rounded-2xl border border-slate-200 px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                    >
+                        {{ t('Support inbox') }}
+                    </Link>
+                    <a
+                        v-if="dashboard.available"
+                        :href="exports.csv"
+                        class="inline-flex items-center justify-center rounded-2xl bg-[#2f6db8] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#255991]"
+                    >
+                        {{ t('Export CSV') }}
+                    </a>
                 </div>
 
                 <form class="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-5" @submit.prevent="applyFilters">

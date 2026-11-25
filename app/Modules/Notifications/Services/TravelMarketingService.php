@@ -24,17 +24,24 @@ class TravelMarketingService
     }
 
     /**
-     * Upsert the traveler's latest flight search so Abandoned Search / Price Alerts / Seat Alerts can fire.
+     * Upsert the traveler's latest product search for CRM history (and flight marketing hooks).
      *
-     * @param  array{origin: string, destination: string, departure_date?: string|null, return_date?: string|null, flight_number?: string|null, offer_id?: string|null, cabin?: string|null, lowest_price?: float|int|string|null, available_seats?: int|string|null, currency?: string|null}  $input
+     * @param  array<string, mixed>  $input
      */
     public function recordSearch(User $user, array $input): TravelSearchIntent
     {
-        $origin = $this->normalizePlace((string) $input['origin']);
-        $destination = $this->normalizePlace((string) $input['destination']);
-        $departureDate = $this->normalizeDate($input['departure_date'] ?? null);
-        $returnDate = $this->normalizeDate($input['return_date'] ?? null);
-        $routeKey = TravelSearchIntent::routeKeyFor($origin, $destination, $departureDate);
+        $productType = strtolower(trim((string) ($input['product_type'] ?? TravelSearchIntent::PRODUCT_FLIGHT)));
+        if (! in_array($productType, TravelSearchIntent::productTypes(), true)) {
+            $productType = TravelSearchIntent::PRODUCT_FLIGHT;
+        }
+
+        $normalized = $this->normalizeSearchInput($productType, $input);
+        $routeKey = $normalized['route_key'];
+        $origin = $normalized['origin'];
+        $destination = $normalized['destination'];
+        $departureDate = $normalized['departure_date'];
+        $returnDate = $normalized['return_date'];
+        $criteria = $normalized['criteria'];
         $price = $this->normalizePrice($input['lowest_price'] ?? null);
         $seats = $this->normalizeSeats($input['available_seats'] ?? null);
         $currency = strtoupper((string) ($input['currency'] ?? 'LYD')) ?: 'LYD';
@@ -42,10 +49,16 @@ class TravelMarketingService
         $offerId = $this->normalizeOptionalString($input['offer_id'] ?? null, 120);
         $cabin = $this->normalizeCabin($input['cabin'] ?? null);
 
-        $intent = TravelSearchIntent::query()->firstOrNew([
+        $lookup = [
             'user_id' => $user->id,
             'route_key' => $routeKey,
-        ]);
+        ];
+
+        if (Schema::hasColumn('travel_search_intents', 'product_type')) {
+            $lookup['product_type'] = $productType;
+        }
+
+        $intent = TravelSearchIntent::query()->firstOrNew($lookup);
 
         $previousPrice = $intent->exists ? $intent->last_seen_price : null;
 
@@ -58,16 +71,26 @@ class TravelMarketingService
             'last_searched_at' => now(),
         ]);
 
-        if ($flightNumber !== null) {
-            $intent->flight_number = $flightNumber;
+        if (Schema::hasColumn('travel_search_intents', 'product_type')) {
+            $intent->product_type = $productType;
         }
 
-        if ($offerId !== null) {
-            $intent->offer_id = $offerId;
+        if (Schema::hasColumn('travel_search_intents', 'criteria_json')) {
+            $intent->criteria_json = $criteria;
         }
 
-        if ($cabin !== null) {
-            $intent->cabin = $cabin;
+        if ($productType === TravelSearchIntent::PRODUCT_FLIGHT) {
+            if ($flightNumber !== null) {
+                $intent->flight_number = $flightNumber;
+            }
+
+            if ($offerId !== null) {
+                $intent->offer_id = $offerId;
+            }
+
+            if ($cabin !== null) {
+                $intent->cabin = $cabin;
+            }
         }
 
         if (Schema::hasColumn('travel_search_intents', 'search_count')) {
@@ -89,15 +112,129 @@ class TravelMarketingService
             }
         }
 
-        if ($this->userBookedRoute($user, $origin, $destination, $departureDate)) {
+        if ($this->userConvertedSearch($user, $productType, $origin, $destination, $departureDate, $criteria)) {
             $intent->converted_at = $intent->converted_at ?: now();
         }
 
         $intent->save();
 
-        $this->airportPopularityService->recordFlightSearch($origin, $destination);
+        if ($productType === TravelSearchIntent::PRODUCT_FLIGHT) {
+            $this->airportPopularityService->recordFlightSearch($origin, $destination);
+        }
 
         return $intent->fresh() ?? $intent;
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array{origin: string, destination: string, departure_date: ?string, return_date: ?string, route_key: string, criteria: array<string, mixed>}
+     */
+    private function normalizeSearchInput(string $productType, array $input): array
+    {
+        $criteriaInput = is_array($input['criteria'] ?? null) ? $input['criteria'] : [];
+
+        if ($productType === TravelSearchIntent::PRODUCT_HOTEL) {
+            $city = $this->normalizePlace((string) ($input['city'] ?? $input['destination'] ?? $criteriaInput['city'] ?? ''));
+            $checkIn = $this->normalizeDate($input['check_in'] ?? $input['departure_date'] ?? $criteriaInput['check_in'] ?? null);
+            $checkOut = $this->normalizeDate($input['check_out'] ?? $input['return_date'] ?? $criteriaInput['check_out'] ?? null);
+            $hotelId = $this->normalizeOptionalString($input['hotel_id'] ?? $criteriaInput['hotel_id'] ?? null, 64);
+            $hotelName = $this->normalizeOptionalString($input['hotel_name'] ?? $criteriaInput['hotel_name'] ?? null, 190);
+            $adults = isset($input['adults']) ? max(1, (int) $input['adults']) : null;
+
+            $criteria = array_filter([
+                'city' => $city !== '' ? $city : null,
+                'city_id' => $this->normalizeOptionalString($input['city_id'] ?? $criteriaInput['city_id'] ?? null, 64),
+                'check_in' => $checkIn,
+                'check_out' => $checkOut,
+                'hotel_id' => $hotelId,
+                'hotel_name' => $hotelName,
+                'adults' => $adults,
+            ], static fn (mixed $value): bool => $value !== null && $value !== '');
+
+            $routeSeed = implode('|', array_filter([
+                $city,
+                $checkIn ?: '*',
+                $checkOut ?: '*',
+                $hotelId ?: '',
+            ], static fn (string $value): bool => $value !== ''));
+
+            return [
+                'origin' => $city !== '' ? $city : 'hotel',
+                'destination' => $hotelName ?: ($city !== '' ? $city : 'hotel'),
+                'departure_date' => $checkIn,
+                'return_date' => $checkOut,
+                'route_key' => TravelSearchIntent::productRouteKey($productType, $routeSeed !== '' ? $routeSeed : 'hotel'),
+                'criteria' => $criteria,
+            ];
+        }
+
+        if ($productType === TravelSearchIntent::PRODUCT_INSURANCE) {
+            $destination = $this->normalizePlace((string) ($input['destination'] ?? $input['zone'] ?? $criteriaInput['destination'] ?? $criteriaInput['zone'] ?? ''));
+            $startDate = $this->normalizeDate($input['start_date'] ?? $input['departure_date'] ?? $criteriaInput['start_date'] ?? null);
+            $endDate = $this->normalizeDate($input['end_date'] ?? $input['return_date'] ?? $criteriaInput['end_date'] ?? null);
+            $coverageDays = isset($input['coverage_days']) ? max(1, (int) $input['coverage_days']) : null;
+
+            $criteria = array_filter([
+                'destination' => $destination !== '' ? $destination : null,
+                'zone' => $this->normalizeOptionalString($input['zone'] ?? $criteriaInput['zone'] ?? null, 120),
+                'start_date' => $startDate,
+                'end_date' => $endDate,
+                'coverage_days' => $coverageDays,
+            ], static fn (mixed $value): bool => $value !== null && $value !== '');
+
+            $routeSeed = implode('|', array_filter([
+                $destination,
+                $startDate ?: '*',
+                $endDate ?: '*',
+            ], static fn (string $value): bool => $value !== ''));
+
+            return [
+                'origin' => $destination !== '' ? $destination : 'insurance',
+                'destination' => $destination !== '' ? $destination : 'insurance',
+                'departure_date' => $startDate,
+                'return_date' => $endDate,
+                'route_key' => TravelSearchIntent::productRouteKey($productType, $routeSeed !== '' ? $routeSeed : 'insurance'),
+                'criteria' => $criteria,
+            ];
+        }
+
+        if ($productType === TravelSearchIntent::PRODUCT_ESIM) {
+            $country = $this->normalizePlace((string) ($input['country'] ?? $input['destination'] ?? $criteriaInput['country'] ?? ''));
+            $packageId = $this->normalizeOptionalString($input['package_id'] ?? $criteriaInput['package_id'] ?? null, 120);
+
+            $criteria = array_filter([
+                'country' => $country !== '' ? $country : null,
+                'package_id' => $packageId,
+            ], static fn (mixed $value): bool => $value !== null && $value !== '');
+
+            $routeSeed = implode('|', array_filter([
+                $country,
+                $packageId ?: '',
+            ], static fn (string $value): bool => $value !== ''));
+
+            return [
+                'origin' => $country !== '' ? $country : 'esim',
+                'destination' => $country !== '' ? $country : 'esim',
+                'departure_date' => null,
+                'return_date' => null,
+                'route_key' => TravelSearchIntent::productRouteKey($productType, $routeSeed !== '' ? $routeSeed : 'esim'),
+                'criteria' => $criteria,
+            ];
+        }
+
+        $origin = $this->normalizePlace((string) ($input['origin'] ?? ''));
+        $destination = $this->normalizePlace((string) ($input['destination'] ?? ''));
+        $departureDate = $this->normalizeDate($input['departure_date'] ?? null);
+        $returnDate = $this->normalizeDate($input['return_date'] ?? null);
+
+        return [
+            'origin' => $origin,
+            'destination' => $destination,
+            'departure_date' => $departureDate,
+            'return_date' => $returnDate,
+            'route_key' => TravelSearchIntent::routeKeyFor($origin, $destination, $departureDate),
+            'criteria' => [],
+        ];
     }
 
     /**
@@ -190,6 +327,13 @@ class TravelMarketingService
         TravelSearchIntent::query()
             ->with('user')
             ->whereNull('converted_at')
+            ->when(
+                Schema::hasColumn('travel_search_intents', 'product_type'),
+                fn ($query) => $query->where(function ($inner): void {
+                    $inner->where('product_type', TravelSearchIntent::PRODUCT_FLIGHT)
+                        ->orWhereNull('product_type');
+                }),
+            )
             ->whereBetween('last_searched_at', [
                 $now->copy()->subHours(48),
                 $now->copy()->subHours(2),
@@ -395,14 +539,81 @@ class TravelMarketingService
             ->whereNull('converted_at')
             ->orderBy('id')
             ->each(function (TravelSearchIntent $intent) use ($user): void {
-                if ($this->userBookedRoute(
+                $productType = (string) ($intent->product_type ?: TravelSearchIntent::PRODUCT_FLIGHT);
+                $criteria = is_array($intent->criteria_json) ? $intent->criteria_json : [];
+
+                if ($this->userConvertedSearch(
                     $user,
-                    $intent->origin,
-                    $intent->destination,
+                    $productType,
+                    (string) $intent->origin,
+                    (string) $intent->destination,
                     $intent->departure_date?->toDateString(),
+                    $criteria,
                 )) {
                     $intent->forceFill(['converted_at' => now()])->save();
                 }
+            });
+    }
+
+    /**
+     * @param  array<string, mixed>  $criteria
+     */
+    private function userConvertedSearch(
+        User $user,
+        string $productType,
+        string $origin,
+        string $destination,
+        ?string $departureDate,
+        array $criteria = [],
+    ): bool {
+        if ($productType === TravelSearchIntent::PRODUCT_FLIGHT) {
+            return $this->userBookedRoute($user, $origin, $destination, $departureDate);
+        }
+
+        $serviceType = match ($productType) {
+            TravelSearchIntent::PRODUCT_HOTEL => Order::SERVICE_TYPE_HOTEL,
+            TravelSearchIntent::PRODUCT_INSURANCE => Order::SERVICE_TYPE_INSURANCE,
+            TravelSearchIntent::PRODUCT_ESIM => Order::SERVICE_TYPE_ESIM,
+            default => null,
+        };
+
+        if ($serviceType === null) {
+            return false;
+        }
+
+        $needle = strtolower(trim((string) (
+            $criteria['city']
+            ?? $criteria['country']
+            ?? $criteria['destination']
+            ?? $criteria['zone']
+            ?? $destination
+            ?? $origin
+        )));
+
+        return Order::query()
+            ->where('customer_id', $user->id)
+            ->where('service_type', $serviceType)
+            ->whereIn('status', [
+                Order::STATUS_PAID,
+                Order::STATUS_PROCESSING,
+                Order::STATUS_CONFIRMED,
+                Order::STATUS_TICKETED,
+                Order::STATUS_COMPLETED,
+            ])
+            ->where('created_at', '>=', now()->subDays(45))
+            ->get()
+            ->contains(function (Order $order) use ($needle): bool {
+                if ($needle === '') {
+                    return true;
+                }
+
+                $haystack = strtolower(trim(implode(' ', array_filter([
+                    OrderNotificationContext::destinationLabel($order),
+                    OrderNotificationContext::destinationCitySlug($order),
+                    OrderNotificationContext::originLabel($order),
+                ]))));
+
+                return $haystack !== '' && str_contains($haystack, $needle);
             });
     }
 

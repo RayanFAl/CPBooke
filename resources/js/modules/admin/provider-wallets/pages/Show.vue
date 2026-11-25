@@ -71,7 +71,11 @@ const submitAdjust = () => {
 </script>
 
 <template>
-    <AdminLayout>
+    <AdminLayout
+        :title="wallet.provider_name"
+        :description="wallet.currency"
+        eyebrow="Provider ledger"
+    >
         <Head :title="wallet.provider_name" />
 
         <section class="space-y-6">
@@ -80,11 +84,7 @@ const submitAdjust = () => {
                     {{ backArrow }} {{ t('Provider ledger') }}
                 </Link>
                 <div class="mt-4 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                    <div>
-                        <h2 class="text-2xl font-semibold text-slate-950">{{ wallet.provider_name }}</h2>
-                        <p class="mt-1 text-sm text-slate-500">{{ wallet.currency }}</p>
-                    </div>
-                    <div class="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-4 text-right">
+                    <div class="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-4 text-right lg:ms-auto">
                         <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('Current balance') }}</p>
                         <p class="mt-1 text-3xl font-semibold" :class="wallet.is_negative ? 'text-rose-700' : 'text-slate-950'">
                             {{ formatMoney(wallet.balance, wallet.currency) }}

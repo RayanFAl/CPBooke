@@ -6,17 +6,23 @@ use App\Models\NotificationLog;
 use App\Models\NotificationTemplate;
 use App\Models\User;
 use App\Modules\Notifications\Contracts\NotificationChannel;
+use App\Modules\Notifications\Exceptions\AdvApiException;
+use App\Modules\Notifications\Services\AdvApiClient;
+use App\Modules\Notifications\Services\AdvQuotaAlertService;
 use App\Modules\Notifications\Support\NotificationChannels;
 use App\Modules\Notifications\Support\WhatsAppSandboxInbox;
 use App\Modules\Settings\Services\SystemSettingsService;
 use App\Support\Http\HttpSsl;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class WhatsAppNotificationChannel implements NotificationChannel
 {
     public function __construct(
         private readonly SystemSettingsService $systemSettingsService,
         private readonly WhatsAppSandboxInbox $sandboxInbox,
+        private readonly AdvApiClient $advApiClient,
+        private readonly AdvQuotaAlertService $advQuotaAlertService,
     ) {
     }
 
@@ -45,6 +51,44 @@ class WhatsAppNotificationChannel implements NotificationChannel
                 'delivered' => false,
                 'reason' => 'missing_phone',
             ];
+        }
+
+        if ($this->advApiClient->isConfigured()) {
+            try {
+                $response = $this->advApiClient->sendNotification(
+                    message: (string) $log->body,
+                    recipient: $user->phone,
+                    channel: 'whatsapp',
+                );
+
+                return [
+                    'provider' => 'adv-api',
+                    'delivered' => true,
+                    'recipient' => $user->phone,
+                    'response' => $response,
+                ];
+            } catch (AdvApiException $exception) {
+                Log::warning('ADV WhatsApp send failed', [
+                    'status' => $exception->statusCode,
+                    'message' => $exception->getMessage(),
+                    'payload' => $exception->payload,
+                ]);
+
+                if ($exception->isInsufficientBalance()) {
+                    $this->advQuotaAlertService->notifyExhausted([
+                        'balance' => 0,
+                        'trigger' => 'whatsapp_channel_402',
+                    ]);
+                }
+
+                return [
+                    'provider' => 'adv-api',
+                    'delivered' => false,
+                    'recipient' => $user->phone,
+                    'reason' => $exception->providerCode ?? 'adv_api_error',
+                    'error' => $exception->getMessage(),
+                ];
+            }
         }
 
         $payload = [

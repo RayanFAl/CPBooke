@@ -93,7 +93,7 @@ export const navigationItems = [
                 matchExact: true,
             },
             {
-                label: 'Daily FX report',
+                label: 'FX daily report',
                 route: 'admin.exchange-rates.daily-report',
                 startsWith: '/admin/exchange-rates/daily-report',
                 permission: 'exchange-rates.view',
@@ -217,16 +217,17 @@ export const navigationItems = [
             {
                 label: 'AI Assistant',
                 route: 'admin.ai.settings.index',
-                startsWith: '/admin/ai/settings',
+                startsWith: '/admin/ai',
+                inactiveWhenStartsWith: '/admin/ai/logs',
                 permission: 'settings.manage',
                 icon: 'governance',
             },
             {
-                label: 'AI Request Logs',
+                label: 'AI request logs',
                 route: 'admin.ai.logs.index',
                 startsWith: '/admin/ai/logs',
                 permission: 'settings.manage',
-                icon: 'governance',
+                icon: 'monitoring',
             },
         ],
     },
@@ -235,7 +236,7 @@ export const navigationItems = [
         icon: 'settings',
         children: [
             {
-                label: 'Monitoring',
+                label: 'System health',
                 route: 'admin.monitoring.index',
                 startsWith: '/admin/monitoring',
                 permission: 'monitoring.view',

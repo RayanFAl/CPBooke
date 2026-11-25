@@ -50,16 +50,13 @@ const submitWallet = () => {
 </script>
 
 <template>
-    <AdminLayout>
+    <AdminLayout
+        title="Create ledger wallet"
+        description="Choose a provider, then create their ledger wallet."
+    >
         <Head :title="t('Create ledger wallet')" />
 
         <section class="mx-auto max-w-2xl space-y-6">
-            <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <p class="text-xs font-semibold uppercase tracking-[0.25em] text-[#2f6db8]">{{ t('Step 2') }}</p>
-                <h2 class="mt-3 text-2xl font-semibold text-slate-950">{{ t('Create ledger wallet') }}</h2>
-                <p class="mt-2 text-sm text-slate-600">{{ t('Choose a provider, then create their ledger wallet.') }}</p>
-            </div>
-
             <div v-if="!hasProviders" class="rounded-3xl border border-amber-200 bg-amber-50 p-6 shadow-sm">
                 <h3 class="text-base font-semibold text-amber-950">{{ t('No providers yet') }}</h3>
                 <p class="mt-2 text-sm text-amber-900">{{ t('Create a full provider profile first, then return here to add a wallet.') }}</p>

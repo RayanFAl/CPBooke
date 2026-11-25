@@ -1,7 +1,8 @@
 <script setup>
 import AdminLayout from '../../layouts/AdminLayout.vue';
+import AdminDrawer from '../../components/AdminDrawer.vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import { useAdminLocale } from '../../composables/useAdminLocale';
 
 const props = defineProps({
@@ -26,8 +27,12 @@ const props = defineProps({
     },
 });
 
-const { locale, t, backArrow, forwardArrow, settlementStatusLabel, settlementItemStatusLabel } = useAdminLocale();
+const { locale, t, backArrow, forwardArrow, settlementStatusLabel, settlementItemStatusLabel, paginationLabel } = useAdminLocale();
+
 const resolvingId = ref(null);
+const resolvingItem = ref(null);
+const expandedItemId = ref(null);
+const secondaryTab = ref('attachments');
 
 const filterForm = reactive({
     item_status: props.filters.item_status ?? '',
@@ -72,25 +77,108 @@ const canApprove = computed(() => props.can_manage
     && Number(props.settlement.review_count) === 0
     && Number(props.settlement.pending_approvals) === 0);
 
-const workflowStep = computed(() => {
-    if (props.settlement.status === 'closed') {
-        return 4;
-    }
+const reviewItems = computed(() => (props.items.data ?? []).filter((item) => item.needs_review && !item.pending_approval_id));
 
-    if (canClose.value || props.settlement.status === 'approved') {
-        return 4;
+const defaultStage = computed(() => {
+    if (props.settlement.status === 'closed' || canClose.value || props.settlement.status === 'approved') {
+        return 'approve';
     }
 
     if (Number(props.settlement.review_count) > 0) {
-        return 3;
+        return 'resolve';
     }
 
     if (Number(props.settlement.supplier_invoice_total) > 0 || props.invoice_imports.length > 0) {
-        return 3;
+        return 'review';
     }
 
-    return 2;
+    return 'import';
 });
+
+const activeStage = ref(defaultStage.value);
+
+watch(defaultStage, (stage) => {
+    if (!['import', 'review', 'resolve', 'approve'].includes(activeStage.value)) {
+        activeStage.value = stage;
+    }
+});
+
+const stages = computed(() => [
+    { id: 'import', label: t('Import'), hint: t('Upload supplier invoice') },
+    { id: 'review', label: t('Review'), hint: t('Compare line items') },
+    { id: 'resolve', label: t('Resolve'), hint: t('Fix discrepancies'), count: Number(props.settlement.review_count) || 0 },
+    { id: 'approve', label: t('Approve'), hint: t('Approve and close') },
+]);
+
+const overviewMetrics = computed(() => [
+    {
+        key: 'total',
+        label: t('Booke cost'),
+        value: props.settlement.expected_cost,
+    },
+    {
+        key: 'matched',
+        label: t('Matched'),
+        value: props.settlement.matched_count ?? 0,
+    },
+    {
+        key: 'review',
+        label: t('Need review'),
+        value: props.settlement.review_count ?? 0,
+    },
+    {
+        key: 'difference',
+        label: t('Difference'),
+        value: props.settlement.difference,
+        emphasize: Number(props.settlement.difference) !== 0,
+    },
+]);
+
+const primaryAction = computed(() => {
+    if (canApprove.value) {
+        return { label: t('Approve period'), run: approvePeriod, tone: 'primary' };
+    }
+
+    if (canClose.value) {
+        return { label: t('Close period'), run: closePeriod, tone: 'primary' };
+    }
+
+    if (canMutate.value && Number(props.settlement.review_count) > 0) {
+        return {
+            label: t('Resolve discrepancies'),
+            run: () => { activeStage.value = 'resolve'; },
+            tone: 'secondary',
+        };
+    }
+
+    if (canMutate.value) {
+        return {
+            label: t('Import invoice'),
+            run: () => { activeStage.value = 'import'; },
+            tone: 'secondary',
+        };
+    }
+
+    return null;
+});
+
+const statusBadgeClass = computed(() => {
+    const status = String(props.settlement.status || '').toLowerCase();
+
+    if (status === 'closed' || status === 'approved') {
+        return 'bg-emerald-50 text-emerald-700 ring-emerald-200';
+    }
+
+    if (status === 'reopened') {
+        return 'bg-amber-50 text-amber-800 ring-amber-200';
+    }
+
+    return 'bg-slate-100 text-slate-700 ring-slate-200';
+});
+
+const changeStage = (stageId) => {
+    activeStage.value = stageId;
+};
 
 const applyItemFilter = () => {
     router.get(route('admin.settlements.show', props.settlement.id), {
@@ -101,16 +189,22 @@ const applyItemFilter = () => {
 const importInvoice = () => {
     invoiceForm.transform((data) => {
         const payload = { csv_text: data.csv_text };
+
         if (data.invoice_file) {
             payload.invoice_file = data.invoice_file;
         }
+
         if (data.attachment) {
             payload.attachment = data.attachment;
         }
+
         return payload;
     }).post(route('admin.settlements.import-invoice', props.settlement.id), {
         preserveScroll: true,
         forceFormData: true,
+        onSuccess: () => {
+            activeStage.value = 'review';
+        },
     });
 };
 
@@ -123,7 +217,12 @@ const uploadAttachment = () => {
 };
 
 const compare = () => {
-    router.post(route('admin.settlements.compare', props.settlement.id), {}, { preserveScroll: true });
+    router.post(route('admin.settlements.compare', props.settlement.id), {}, {
+        preserveScroll: true,
+        onSuccess: () => {
+            activeStage.value = 'review';
+        },
+    });
 };
 
 const approvePeriod = () => {
@@ -140,6 +239,7 @@ const reopenPeriod = () => {
 
 const openResolve = (item) => {
     resolvingId.value = item.id;
+    resolvingItem.value = item;
     resolveForm.reset();
     resolveForm.clearErrors();
     resolveForm.resolution = 'accept_variance';
@@ -147,6 +247,14 @@ const openResolve = (item) => {
     resolveForm.amount = item.difference ?? '';
     resolveForm.booking_reference = item.booking_reference ?? '';
     resolveForm.order_id = item.order_id ?? '';
+    activeStage.value = 'resolve';
+};
+
+const closeResolveDrawer = () => {
+    resolvingId.value = null;
+    resolvingItem.value = null;
+    resolveForm.reset();
+    resolveForm.clearErrors();
 };
 
 const submitResolve = () => {
@@ -157,10 +265,13 @@ const submitResolve = () => {
     resolveForm.post(route('admin.settlements.items.resolve', [props.settlement.id, resolvingId.value]), {
         preserveScroll: true,
         onSuccess: () => {
-            resolvingId.value = null;
-            resolveForm.reset();
+            closeResolveDrawer();
         },
     });
+};
+
+const toggleExpanded = (itemId) => {
+    expandedItemId.value = expandedItemId.value === itemId ? null : itemId;
 };
 
 const formatMoney = (amount, currency) => new Intl.NumberFormat(locale.value, {
@@ -179,295 +290,670 @@ const formatFetchedAt = (value) => {
     }).format(new Date(value));
 };
 
-const workflowSteps = [
-    { n: 1, label: 'Create period' },
-    { n: 2, label: 'Import invoice' },
-    { n: 3, label: 'Fix differences' },
-    { n: 4, label: 'Approve & close' },
-];
+const itemStatusClass = (status) => {
+    const normalized = String(status || '').toLowerCase();
+
+    if (normalized.includes('match') || normalized.includes('resolved') || normalized === 'ok') {
+        return 'bg-emerald-50 text-emerald-700 ring-emerald-200';
+    }
+
+    if (normalized.includes('review') || normalized.includes('variance') || normalized.includes('pending')) {
+        return 'bg-amber-50 text-amber-800 ring-amber-200';
+    }
+
+    return 'bg-slate-100 text-slate-700 ring-slate-200';
+};
 </script>
 
 <template>
-    <AdminLayout>
-        <Head :title="`${t('Settlement')} #${settlement.id}`" />
+    <Head :title="`${t('Settlement')} #${settlement.id}`" />
 
-        <section class="space-y-6">
-            <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <Link :href="route('admin.settlements.index')" class="text-sm font-medium text-[#2f6db8] hover:text-[#255991]">
-                    {{ backArrow }} {{ t('Settlements') }}
-                </Link>
-                <div class="mt-4 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                    <div>
-                        <p class="text-xs font-semibold uppercase tracking-[0.25em] text-[#2f6db8]">{{ settlement.provider_name }}</p>
-                        <h2 class="mt-2 text-2xl font-semibold text-slate-950">
-                            {{ settlement.period_start }} {{ forwardArrow }} {{ settlement.period_end }}
-                        </h2>
+    <AdminLayout
+        :title="`${t('Settlement')} #${settlement.id}`"
+        :description="`${settlement.provider_name} · ${settlement.period_start} ${forwardArrow} ${settlement.period_end}`"
+    >
+        <section class="space-y-4">
+            <div class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div class="flex flex-col gap-4 border-b border-slate-200 px-4 py-4 sm:px-5 lg:flex-row lg:items-start lg:justify-between">
+                    <div class="min-w-0">
+                        <Link
+                            :href="route('admin.settlements.index')"
+                            class="text-sm font-medium text-[#2f6db8] hover:text-[#255991]"
+                        >
+                            {{ backArrow }} {{ t('Settlements') }}
+                        </Link>
+
+                        <div class="mt-3 flex flex-wrap items-center gap-2">
+                            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-[#2f6db8]">
+                                {{ settlement.provider_name }}
+                            </p>
+                            <span
+                                class="inline-flex rounded-lg px-2 py-1 text-xs font-medium ring-1 ring-inset"
+                                :class="statusBadgeClass"
+                            >
+                                {{ settlementStatusLabel(settlement.status) }}
+                            </span>
+                        </div>
+
                         <p class="mt-2 text-sm text-slate-600">
-                            {{ settlementStatusLabel(settlement.status) }} · {{ settlement.orders_count }} {{ t('orders') }}
+                            {{ settlement.period_start }} {{ forwardArrow }} {{ settlement.period_end }}
+                            · {{ settlement.orders_count }} {{ t('orders') }}
                         </p>
                     </div>
-                    <div class="flex flex-wrap gap-2">
+
+                    <div class="flex flex-wrap items-center gap-2">
                         <a
                             v-if="settlement.print_url"
                             :href="settlement.print_url"
                             target="_blank"
                             rel="noopener"
-                            class="rounded-xl border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50"
+                            class="rounded-xl border border-slate-200 px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
                         >
                             {{ t('Print report') }}
                         </a>
                         <a
                             v-if="settlement.export_csv_url"
                             :href="settlement.export_csv_url"
-                            class="rounded-xl border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50"
+                            class="rounded-xl border border-slate-200 px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
                         >
                             {{ t('Export CSV') }}
                         </a>
-                        <button v-if="canApprove" type="button" class="rounded-xl border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50" @click="approvePeriod">
-                            {{ t('Approve period') }}
-                        </button>
-                        <button v-if="canClose" type="button" class="rounded-xl bg-slate-950 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800" @click="closePeriod">
-                            {{ t('Close period') }}
+                        <button
+                            v-if="primaryAction"
+                            type="button"
+                            class="rounded-xl px-3.5 py-2 text-sm font-medium transition"
+                            :class="primaryAction.tone === 'primary'
+                                ? 'bg-[#255991] text-white hover:bg-[#2f6db8]'
+                                : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'"
+                            @click="primaryAction.run"
+                        >
+                            {{ primaryAction.label }}
                         </button>
                     </div>
                 </div>
 
-                <div class="mt-6 grid gap-2 sm:grid-cols-4">
+                <div class="grid gap-3 border-b border-slate-200 px-4 py-4 sm:grid-cols-2 sm:px-5 lg:grid-cols-4">
                     <div
-                        v-for="step in workflowSteps"
-                        :key="step.n"
-                        class="rounded-xl border px-3 py-2 text-center text-xs"
-                        :class="workflowStep >= step.n ? 'border-[#2f6db8]/30 bg-[#2f6db8]/5 text-[#0f172a]' : 'border-slate-200 bg-slate-50 text-slate-500'"
+                        v-for="metric in overviewMetrics"
+                        :key="metric.key"
+                        class="rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-3"
                     >
-                        <span class="font-semibold">{{ step.n }}.</span> {{ t(step.label) }}
+                        <p class="text-xs font-medium text-slate-500">{{ metric.label }}</p>
+                        <p
+                            class="mt-1 text-lg font-semibold tabular-nums"
+                            :class="metric.emphasize ? 'text-amber-700' : 'text-slate-950'"
+                        >
+                            {{ metric.value }}
+                        </p>
                     </div>
                 </div>
-            </div>
 
-            <div class="grid gap-4 sm:grid-cols-3">
-                <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <p class="text-xs text-slate-500">{{ t('Booke cost') }}</p>
-                    <p class="mt-2 text-xl font-semibold">{{ settlement.expected_cost }}</p>
-                </div>
-                <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <p class="text-xs text-slate-500">{{ t('Invoice amount') }}</p>
-                    <p class="mt-2 text-xl font-semibold">{{ settlement.supplier_invoice_total || '—' }}</p>
-                </div>
-                <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <p class="text-xs text-slate-500">{{ t('Difference') }}</p>
-                    <p class="mt-2 text-xl font-semibold" :class="Number(settlement.difference) !== 0 ? 'text-amber-700' : 'text-slate-950'">
-                        {{ settlement.difference }}
-                    </p>
-                    <p class="mt-1 text-xs text-slate-500">{{ settlement.review_count }} {{ t('Need review') }}</p>
-                </div>
-            </div>
-
-            <div class="rounded-3xl border border-[#2f6db8]/20 bg-[#2f6db8]/5 p-5 shadow-sm">
-                <div class="flex flex-col gap-2 lg:flex-row lg:items-start lg:justify-between">
-                    <div>
-                        <h3 class="text-sm font-semibold text-[#0f172a]">{{ t('Supplier portal balance (reference)') }}</h3>
-                        <p class="mt-1 text-xs text-[#255991]">{{ t('For settlement comparison only — not stored in Booke.') }}</p>
-                    </div>
-                    <p v-if="provider_api_wallets.fetched_at" class="text-xs text-[#255991]">
-                        {{ t('Fetched at') }}: {{ formatFetchedAt(provider_api_wallets.fetched_at) }}
-                    </p>
-                </div>
-                <p v-if="provider_api_wallets.error" class="mt-3 text-sm text-rose-800">{{ provider_api_wallets.error }}</p>
-                <p
-                    v-else-if="provider_api_wallets.available && provider_api_wallets.wallet_count === 0"
-                    class="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
-                >
-                    {{ t('Connected to supplier portal. Atom returned 0 wallets for this tenant.') }}
-                </p>
-                <p v-else-if="provider_api_wallets.wallet_count === 0" class="mt-3 text-sm text-[#255991]">
-                    {{ t('No provider wallets returned by the API.') }}
-                </p>
-                <div v-else class="mt-3 flex flex-wrap gap-3">
-                    <div v-for="wallet in provider_api_wallets.wallets" :key="wallet.currency" class="rounded-xl border border-[#2f6db8]/20 bg-white px-4 py-3">
-                        <p class="text-xs text-slate-500">{{ wallet.currency }}</p>
-                        <p class="text-lg font-semibold">{{ formatMoney(wallet.balance, wallet.currency) }}</p>
-                    </div>
-                    <p class="self-center text-xs text-[#255991]">
-                        {{ provider_api_wallets.wallet_count }} {{ provider_api_wallets.wallet_count === 1 ? t('wallet') : t('wallets') }}
-                    </p>
-                </div>
-            </div>
-
-            <div v-if="canMutate" class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <h3 class="text-base font-semibold text-slate-950">{{ t('Import invoice') }}</h3>
-                <p class="mt-1 text-sm text-slate-600">{{ t('Paste CSV or upload CSV/XLSX: booking_reference,amount') }}</p>
-                <form class="mt-4 space-y-3" @submit.prevent="importInvoice">
-                    <textarea
-                        v-model="invoiceForm.csv_text"
-                        rows="4"
-                        class="w-full rounded-xl border border-slate-300 px-3 py-2.5 font-mono text-sm"
-                        placeholder="BK-1001,531.00&#10;BK-1002,420.50"
-                    />
-                    <input type="file" accept=".csv,.txt,.xlsx,.xlsm" class="block w-full text-sm" @change="invoiceForm.invoice_file = $event.target.files[0]">
-                    <div class="flex gap-2">
-                        <button type="submit" class="rounded-xl bg-[#255991] px-4 py-2 text-sm font-medium text-white hover:bg-[#1e4a75]" :disabled="invoiceForm.processing">
-                            {{ t('Import & compare') }}
+                <div class="px-3 py-3 sm:px-4">
+                    <nav class="flex gap-1 overflow-x-auto" aria-label="Settlement workflow">
+                        <button
+                            v-for="stage in stages"
+                            :key="stage.id"
+                            type="button"
+                            class="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium transition"
+                            :class="activeStage === stage.id
+                                ? 'bg-slate-950 text-white shadow-sm'
+                                : 'bg-slate-50 text-slate-600 hover:bg-slate-100'"
+                            :aria-current="activeStage === stage.id ? 'page' : undefined"
+                            @click="changeStage(stage.id)"
+                        >
+                            <span>{{ stage.label }}</span>
+                            <span
+                                v-if="stage.count"
+                                class="rounded-full px-1.5 py-0.5 text-[11px] font-semibold"
+                                :class="activeStage === stage.id ? 'bg-white/15 text-white' : 'bg-amber-100 text-amber-800'"
+                            >
+                                {{ stage.count }}
+                            </span>
                         </button>
-                        <button type="button" class="rounded-xl border border-slate-300 px-4 py-2 text-sm" @click="compare">
+                    </nav>
+                </div>
+            </div>
+
+            <!-- Import -->
+            <div v-show="activeStage === 'import'" class="space-y-4">
+                <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                    <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                        <div>
+                            <h2 class="text-base font-semibold text-slate-950">{{ t('Import invoice') }}</h2>
+                            <p class="mt-1 text-sm text-slate-600">
+                                {{ t('Paste CSV or upload CSV/XLSX: booking_reference,amount') }}
+                            </p>
+                        </div>
+                        <button
+                            v-if="canMutate"
+                            type="button"
+                            class="rounded-xl border border-slate-200 px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                            @click="compare"
+                        >
                             {{ t('Re-compare') }}
                         </button>
                     </div>
-                </form>
-            </div>
 
-            <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-                <div class="flex flex-col gap-3 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-                    <h3 class="text-base font-semibold text-slate-950">{{ t('Line items') }}</h3>
-                    <form class="flex gap-2" @submit.prevent="applyItemFilter">
-                        <select v-model="filterForm.item_status" class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                            <option value="">{{ t('All item statuses') }}</option>
-                            <option v-for="status in item_statuses" :key="status" :value="status">
-                                {{ settlementItemStatusLabel(status) }}
-                            </option>
-                        </select>
-                        <button type="submit" class="rounded-xl bg-slate-950 px-3 py-2 text-sm font-medium text-white">{{ t('Filter') }}</button>
-                    </form>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-slate-200 text-sm">
-                        <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                            <tr>
-                                <th class="px-4 py-3">{{ t('Booking') }}</th>
-                                <th class="px-4 py-3">{{ t('Booke cost') }}</th>
-                                <th class="px-4 py-3">{{ t('Invoice amount') }}</th>
-                                <th class="px-4 py-3">{{ t('Difference') }}</th>
-                                <th class="px-4 py-3">{{ t('Status') }}</th>
-                                <th class="px-4 py-3">{{ t('Actions') }}</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-                            <tr v-for="item in items.data" :key="item.id" class="hover:bg-slate-50/80">
-                                <td class="px-4 py-3 font-medium">{{ item.booking_reference || '—' }}</td>
-                                <td class="px-4 py-3">{{ item.supplier_cost ?? item.wallet_debit ?? '—' }}</td>
-                                <td class="px-4 py-3">{{ item.supplier_invoice_cost ?? '—' }}</td>
-                                <td class="px-4 py-3">{{ item.difference }}</td>
-                                <td class="px-4 py-3">
-                                    <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
-                                        {{ settlementItemStatusLabel(item.status) }}
-                                    </span>
-                                </td>
-                                <td class="px-4 py-3">
-                                    <button
-                                        v-if="canMutate && item.needs_review && !item.pending_approval_id"
-                                        type="button"
-                                        class="text-xs font-medium text-[#2f6db8] hover:text-[#255991]"
-                                        @click="openResolve(item)"
-                                    >
-                                        {{ t('Resolve') }}
-                                    </button>
-                                    <span v-else class="text-xs text-slate-400">—</span>
-                                </td>
-                            </tr>
-                            <tr v-if="items.data.length === 0">
-                                <td colspan="6" class="px-4 py-10 text-center text-slate-500">{{ t('No settlement items.') }}</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            <div v-if="resolvingId" class="rounded-3xl border border-[#2f6db8]/20 bg-[#2f6db8]/5 p-5 shadow-sm">
-                <h3 class="text-sm font-semibold text-[#0f172a]">{{ t('Resolve item') }}</h3>
-                <form class="mt-3 space-y-3" @submit.prevent="submitResolve">
-                    <div class="flex flex-wrap gap-2">
-                        <button
-                            type="button"
-                            class="rounded-xl px-4 py-2 text-sm"
-                            :class="resolveForm.resolution === 'accept_variance' ? 'bg-[#255991] text-white' : 'border border-[#2f6db8]/20 bg-white text-[#0f172a]'"
-                            @click="resolveForm.resolution = 'accept_variance'"
-                        >
-                            {{ t('Accept difference') }}
-                        </button>
-                        <button
-                            type="button"
-                            class="rounded-xl px-4 py-2 text-sm"
-                            :class="resolveForm.resolution === 'correct_data' ? 'bg-[#255991] text-white' : 'border border-[#2f6db8]/20 bg-white text-[#0f172a]'"
-                            @click="resolveForm.resolution = 'correct_data'"
-                        >
-                            {{ t('Fix invoice line') }}
-                        </button>
-                    </div>
-                    <input
-                        v-if="resolveForm.resolution === 'accept_variance'"
-                        v-model="resolveForm.amount"
-                        type="number"
-                        step="0.01"
-                        class="w-full rounded-xl border border-[#2f6db8]/20 bg-white px-3 py-2 text-sm"
-                        :placeholder="t('Adjustment amount')"
+                    <form
+                        v-if="canMutate"
+                        class="mt-4 space-y-3"
+                        @submit.prevent="importInvoice"
                     >
-                    <template v-if="resolveForm.resolution === 'correct_data'">
-                        <input v-model="resolveForm.booking_reference" class="w-full rounded-xl border border-[#2f6db8]/20 bg-white px-3 py-2 text-sm" :placeholder="t('Booking reference')">
-                        <input v-model="resolveForm.supplier_invoice_cost" type="number" step="0.01" class="w-full rounded-xl border border-[#2f6db8]/20 bg-white px-3 py-2 text-sm" :placeholder="t('Invoice amount')">
-                    </template>
-                    <textarea v-model="resolveForm.resolution_note" rows="2" class="w-full rounded-xl border border-[#2f6db8]/20 bg-white px-3 py-2 text-sm" :placeholder="t('Explain how this variance was handled')" />
-                    <details>
-                        <summary class="cursor-pointer text-xs font-medium text-[#255991]">{{ t('More resolution options') }}</summary>
-                        <select v-model="resolveForm.reason" class="mt-2 w-full rounded-xl border border-[#2f6db8]/20 bg-white px-3 py-2 text-sm">
-                            <option v-for="reason in reasonOptions" :key="reason.value" :value="reason.value">
-                                {{ settlementItemStatusLabel(reason.value) }}
-                            </option>
-                        </select>
-                    </details>
-                    <div class="flex gap-2">
-                        <button type="submit" class="rounded-xl bg-[#255991] px-4 py-2 text-sm font-medium text-white">{{ t('Confirm resolve') }}</button>
-                        <button type="button" class="rounded-xl border border-[#2f6db8]/20 px-4 py-2 text-sm" @click="resolvingId = null">{{ t('Cancel') }}</button>
-                    </div>
-                </form>
+                        <textarea
+                            v-model="invoiceForm.csv_text"
+                            rows="5"
+                            class="w-full rounded-xl border border-slate-200 px-3.5 py-3 font-mono text-sm outline-none transition focus:border-[#2f6db8]"
+                            placeholder="BK-1001,531.00&#10;BK-1002,420.50"
+                        />
+                        <label class="block space-y-1.5 text-sm font-medium text-slate-700">
+                            <span>{{ t('Invoice file') }}</span>
+                            <input
+                                type="file"
+                                accept=".csv,.txt,.xlsx,.xlsm"
+                                class="block w-full rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-4 text-sm"
+                                @change="invoiceForm.invoice_file = $event.target.files[0]"
+                            >
+                        </label>
+                        <div class="flex flex-wrap gap-2">
+                            <button
+                                type="submit"
+                                class="rounded-xl bg-[#255991] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#2f6db8] disabled:opacity-60"
+                                :disabled="invoiceForm.processing"
+                            >
+                                {{ invoiceForm.processing ? t('Importing…') : t('Import & compare') }}
+                            </button>
+                        </div>
+                        <p v-if="invoiceForm.errors.csv_text" class="text-sm text-rose-600">{{ invoiceForm.errors.csv_text }}</p>
+                        <p v-if="invoiceForm.errors.invoice_file" class="text-sm text-rose-600">{{ invoiceForm.errors.invoice_file }}</p>
+                    </form>
+
+                    <p v-else class="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+                        {{ t('This settlement period is locked for import changes.') }}
+                    </p>
+                </div>
+
+                <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                    <h3 class="text-sm font-semibold text-slate-950">{{ t('Invoice history') }}</h3>
+                    <ul class="mt-3 divide-y divide-slate-100 text-sm text-slate-600">
+                        <li
+                            v-for="item in invoice_imports"
+                            :key="item.id"
+                            class="flex flex-wrap items-center justify-between gap-2 py-2.5"
+                        >
+                            <span>#{{ item.sequence }} · {{ item.row_count }} {{ t('rows') }}</span>
+                            <span v-if="item.is_active" class="rounded-lg bg-[#2f6db8]/10 px-2 py-0.5 text-xs font-medium text-[#255991]">
+                                {{ t('Active') }}
+                            </span>
+                        </li>
+                        <li v-if="invoice_imports.length === 0" class="py-6 text-center text-slate-500">
+                            {{ t('No invoice imports yet.') }}
+                        </li>
+                    </ul>
+                </div>
             </div>
 
-            <details class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <summary class="cursor-pointer text-base font-semibold text-slate-950">{{ t('More details') }}</summary>
-                <div class="mt-4 space-y-6">
-                    <div v-if="settlement.close_snapshot" class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm">
-                        <h4 class="font-semibold text-emerald-950">{{ t('Close snapshot') }}</h4>
-                        <p class="mt-2 text-emerald-900">{{ settlement.close_snapshot.expected_total }} · {{ settlement.close_snapshot.invoice_total }} · {{ settlement.close_snapshot.variance_total }}</p>
-                    </div>
-
-                    <div>
-                        <h4 class="text-sm font-semibold">{{ t('Invoice history') }}</h4>
-                        <ul class="mt-2 space-y-1 text-sm text-slate-600">
-                            <li v-for="item in invoice_imports" :key="item.id">
-                                #{{ item.sequence }} · {{ item.row_count }} {{ t('rows') }}
-                                <span v-if="item.is_active" class="text-[#2f6db8]">({{ t('Active') }})</span>
-                            </li>
-                            <li v-if="invoice_imports.length === 0">{{ t('No invoice imports yet.') }}</li>
-                        </ul>
-                    </div>
-
-                    <div>
-                        <h4 class="text-sm font-semibold">{{ t('Attachments') }}</h4>
-                        <ul class="mt-2 space-y-1 text-sm">
-                            <li v-for="file in attachments" :key="file.id">
-                                <a :href="route('admin.settlements.attachments.download', [settlement.id, file.id])" class="text-[#2f6db8] hover:text-[#255991]">
-                                    {{ file.original_name }}
-                                </a>
-                            </li>
-                            <li v-if="attachments.length === 0" class="text-slate-500">{{ t('No attachments yet.') }}</li>
-                        </ul>
-                        <form v-if="canMutate" class="mt-3 flex gap-2" @submit.prevent="uploadAttachment">
-                            <input type="file" accept=".csv,.txt,.xlsx,.xlsm,.pdf" class="text-sm" @change="attachmentForm.file = $event.target.files[0]">
-                            <button type="submit" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm" :disabled="attachmentForm.processing">
-                                {{ t('Upload attachment') }}
+            <!-- Review -->
+            <div v-show="activeStage === 'review'" class="space-y-4">
+                <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div class="flex flex-col gap-3 border-b border-slate-200 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+                        <div>
+                            <h2 class="text-base font-semibold text-slate-950">{{ t('Line items') }}</h2>
+                            <p class="mt-1 text-sm text-slate-500">
+                                {{ t('Invoice amount') }}: {{ settlement.supplier_invoice_total || '—' }}
+                            </p>
+                        </div>
+                        <form class="flex flex-wrap gap-2" @submit.prevent="applyItemFilter">
+                            <select
+                                v-model="filterForm.item_status"
+                                class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#2f6db8]"
+                            >
+                                <option value="">{{ t('All item statuses') }}</option>
+                                <option v-for="status in item_statuses" :key="status" :value="status">
+                                    {{ settlementItemStatusLabel(status) }}
+                                </option>
+                            </select>
+                            <button
+                                type="submit"
+                                class="rounded-xl bg-slate-950 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-slate-800"
+                            >
+                                {{ t('Filter') }}
                             </button>
                         </form>
                     </div>
 
-                    <form
-                        v-if="can_reopen && settlement.status === 'closed'"
-                        class="space-y-2"
-                        @submit.prevent="reopenPeriod"
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-slate-200 text-sm">
+                            <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
+                                <tr>
+                                    <th class="px-4 py-3">{{ t('Booking') }}</th>
+                                    <th class="px-4 py-3">{{ t('Booke cost') }}</th>
+                                    <th class="px-4 py-3">{{ t('Invoice amount') }}</th>
+                                    <th class="px-4 py-3">{{ t('Difference') }}</th>
+                                    <th class="px-4 py-3">{{ t('Status') }}</th>
+                                    <th class="px-4 py-3">{{ t('Actions') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <template v-for="item in items.data" :key="item.id">
+                                    <tr class="align-top transition hover:bg-slate-50/80">
+                                        <td class="px-4 py-3.5">
+                                            <button
+                                                type="button"
+                                                class="text-start font-medium text-slate-900 hover:text-[#2f6db8]"
+                                                @click="toggleExpanded(item.id)"
+                                            >
+                                                {{ item.booking_reference || '—' }}
+                                            </button>
+                                        </td>
+                                        <td class="px-4 py-3.5 tabular-nums">{{ item.supplier_cost ?? item.wallet_debit ?? '—' }}</td>
+                                        <td class="px-4 py-3.5 tabular-nums">{{ item.supplier_invoice_cost ?? '—' }}</td>
+                                        <td
+                                            class="px-4 py-3.5 tabular-nums"
+                                            :class="Number(item.difference) !== 0 ? 'font-medium text-amber-700' : ''"
+                                        >
+                                            {{ item.difference }}
+                                        </td>
+                                        <td class="px-4 py-3.5">
+                                            <span
+                                                class="inline-flex rounded-lg px-2 py-1 text-xs font-medium ring-1 ring-inset"
+                                                :class="itemStatusClass(item.status)"
+                                            >
+                                                {{ settlementItemStatusLabel(item.status) }}
+                                            </span>
+                                        </td>
+                                        <td class="px-4 py-3.5">
+                                            <button
+                                                v-if="canMutate && item.needs_review && !item.pending_approval_id"
+                                                type="button"
+                                                class="text-xs font-semibold text-[#2f6db8] hover:text-[#255991]"
+                                                @click="openResolve(item)"
+                                            >
+                                                {{ t('Resolve') }}
+                                            </button>
+                                            <span v-else class="text-xs text-slate-400">—</span>
+                                        </td>
+                                    </tr>
+                                    <tr v-if="expandedItemId === item.id" class="bg-slate-50/80">
+                                        <td colspan="6" class="px-4 py-3 text-sm text-slate-600">
+                                            <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                                                <p><span class="text-slate-400">{{ t('Order') }}:</span> {{ item.order_id || '—' }}</p>
+                                                <p><span class="text-slate-400">{{ t('External ID') }}:</span> {{ item.external_booking_id || '—' }}</p>
+                                                <p><span class="text-slate-400">{{ t('Resolution') }}:</span> {{ item.resolution_type || '—' }}</p>
+                                                <p><span class="text-slate-400">{{ t('Note') }}:</span> {{ item.resolution_note || '—' }}</p>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </template>
+                                <tr v-if="items.data.length === 0">
+                                    <td colspan="6" class="px-4 py-10 text-center text-slate-500">
+                                        {{ t('No settlement items.') }}
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div
+                        v-if="items.links?.length"
+                        class="flex flex-wrap gap-2 border-t border-slate-200 px-4 py-3"
                     >
-                        <h4 class="text-sm font-semibold text-amber-950">{{ t('Reopen period') }}</h4>
-                        <textarea v-model="reopenForm.reason" rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-                        <button type="submit" class="rounded-xl bg-amber-700 px-4 py-2 text-sm font-medium text-white">{{ t('Reopen') }}</button>
+                        <component
+                            :is="link.url ? Link : 'span'"
+                            v-for="link in items.links"
+                            :key="`${link.label}-${link.url}`"
+                            :href="link.url"
+                            class="rounded-xl px-3 py-2 text-sm font-medium transition"
+                            :class="link.active ? 'bg-slate-950 text-white' : 'border border-slate-200 text-slate-600 hover:bg-slate-50'"
+                            v-html="paginationLabel(link.label)"
+                        />
+                    </div>
+                </div>
+            </div>
+
+            <!-- Resolve -->
+            <div v-show="activeStage === 'resolve'" class="space-y-4">
+                <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                    <h2 class="text-base font-semibold text-slate-950">{{ t('Resolve discrepancies') }}</h2>
+                    <p class="mt-1 text-sm text-slate-600">
+                        {{ settlement.review_count }} {{ t('Need review') }}
+                        · {{ t('Open a line item to resolve in the side panel.') }}
+                    </p>
+                </div>
+
+                <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <ul v-if="reviewItems.length" class="divide-y divide-slate-100">
+                        <li
+                            v-for="item in reviewItems"
+                            :key="`review-${item.id}`"
+                            class="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between"
+                        >
+                            <div class="min-w-0">
+                                <p class="font-medium text-slate-950">{{ item.booking_reference || `Item #${item.id}` }}</p>
+                                <p class="mt-1 text-sm text-slate-500">
+                                    {{ t('Difference') }}: {{ item.difference }}
+                                    · {{ settlementItemStatusLabel(item.status) }}
+                                </p>
+                            </div>
+                            <button
+                                v-if="canMutate"
+                                type="button"
+                                class="rounded-xl bg-[#255991] px-3.5 py-2 text-sm font-medium text-white transition hover:bg-[#2f6db8]"
+                                @click="openResolve(item)"
+                            >
+                                {{ t('Resolve') }}
+                            </button>
+                        </li>
+                    </ul>
+                    <p v-else class="px-4 py-10 text-center text-sm text-slate-500">
+                        {{ t('No discrepancies need resolution right now.') }}
+                    </p>
+                </div>
+            </div>
+
+            <!-- Approve -->
+            <div v-show="activeStage === 'approve'" class="space-y-4">
+                <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                    <h2 class="text-base font-semibold text-slate-950">{{ t('Approve & close') }}</h2>
+                    <p class="mt-1 text-sm text-slate-600">
+                        {{ t('Confirm the settlement period after all discrepancies are resolved.') }}
+                    </p>
+
+                    <dl class="mt-4 grid gap-3 sm:grid-cols-3">
+                        <div class="rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-3">
+                            <dt class="text-xs text-slate-500">{{ t('Booke cost') }}</dt>
+                            <dd class="mt-1 font-semibold text-slate-950">{{ settlement.expected_cost }}</dd>
+                        </div>
+                        <div class="rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-3">
+                            <dt class="text-xs text-slate-500">{{ t('Invoice amount') }}</dt>
+                            <dd class="mt-1 font-semibold text-slate-950">{{ settlement.supplier_invoice_total || '—' }}</dd>
+                        </div>
+                        <div class="rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-3">
+                            <dt class="text-xs text-slate-500">{{ t('Difference') }}</dt>
+                            <dd
+                                class="mt-1 font-semibold"
+                                :class="Number(settlement.difference) !== 0 ? 'text-amber-700' : 'text-slate-950'"
+                            >
+                                {{ settlement.difference }}
+                            </dd>
+                        </div>
+                    </dl>
+
+                    <div class="mt-5 flex flex-wrap gap-2">
+                        <button
+                            v-if="canApprove"
+                            type="button"
+                            class="rounded-xl bg-[#255991] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#2f6db8]"
+                            @click="approvePeriod"
+                        >
+                            {{ t('Approve period') }}
+                        </button>
+                        <button
+                            v-if="canClose"
+                            type="button"
+                            class="rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800"
+                            @click="closePeriod"
+                        >
+                            {{ t('Close period') }}
+                        </button>
+                        <p
+                            v-if="!canApprove && !canClose"
+                            class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600"
+                        >
+                            <span v-if="Number(settlement.review_count) > 0">
+                                {{ t('Resolve remaining discrepancies before approval.') }}
+                            </span>
+                            <span v-else-if="Number(settlement.pending_approvals) > 0">
+                                {{ t('Waiting on pending adjustment approvals.') }}
+                            </span>
+                            <span v-else>
+                                {{ settlementStatusLabel(settlement.status) }}
+                            </span>
+                        </p>
+                    </div>
+
+                    <div
+                        v-if="settlement.close_snapshot"
+                        class="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+                    >
+                        <p class="font-semibold">{{ t('Close snapshot') }}</p>
+                        <p class="mt-1">
+                            {{ settlement.close_snapshot.expected_total }}
+                            · {{ settlement.close_snapshot.invoice_total }}
+                            · {{ settlement.close_snapshot.variance_total }}
+                        </p>
+                    </div>
+                </div>
+
+                <form
+                    v-if="can_reopen && settlement.status === 'closed'"
+                    class="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 shadow-sm sm:p-5"
+                    @submit.prevent="reopenPeriod"
+                >
+                    <h3 class="text-sm font-semibold text-amber-950">{{ t('Reopen period') }}</h3>
+                    <textarea
+                        v-model="reopenForm.reason"
+                        rows="2"
+                        class="mt-3 w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm outline-none focus:border-amber-400"
+                        :placeholder="t('Reason')"
+                        required
+                    />
+                    <button
+                        type="submit"
+                        class="mt-3 rounded-xl bg-amber-700 px-4 py-2 text-sm font-medium text-white transition hover:bg-amber-800"
+                        :disabled="reopenForm.processing"
+                    >
+                        {{ t('Reopen') }}
+                    </button>
+                </form>
+            </div>
+
+            <!-- Secondary: Attachments / API wallets -->
+            <div class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div class="border-b border-slate-200 px-3 py-3 sm:px-4">
+                    <nav class="flex gap-1 overflow-x-auto">
+                        <button
+                            type="button"
+                            class="inline-flex shrink-0 rounded-xl px-3.5 py-2 text-sm font-medium transition"
+                            :class="secondaryTab === 'attachments'
+                                ? 'bg-slate-950 text-white'
+                                : 'bg-slate-50 text-slate-600 hover:bg-slate-100'"
+                            @click="secondaryTab = 'attachments'"
+                        >
+                            {{ t('Attachments') }}
+                        </button>
+                        <button
+                            type="button"
+                            class="inline-flex shrink-0 rounded-xl px-3.5 py-2 text-sm font-medium transition"
+                            :class="secondaryTab === 'wallets'
+                                ? 'bg-slate-950 text-white'
+                                : 'bg-slate-50 text-slate-600 hover:bg-slate-100'"
+                            @click="secondaryTab = 'wallets'"
+                        >
+                            {{ t('API Wallets') }}
+                        </button>
+                    </nav>
+                </div>
+
+                <div v-show="secondaryTab === 'attachments'" class="p-4 sm:p-5">
+                    <ul class="space-y-2 text-sm">
+                        <li v-for="file in attachments" :key="file.id">
+                            <a
+                                :href="route('admin.settlements.attachments.download', [settlement.id, file.id])"
+                                class="font-medium text-[#2f6db8] hover:text-[#255991]"
+                            >
+                                {{ file.original_name }}
+                            </a>
+                        </li>
+                        <li v-if="attachments.length === 0" class="py-4 text-center text-slate-500">
+                            {{ t('No attachments yet.') }}
+                        </li>
+                    </ul>
+
+                    <form
+                        v-if="canMutate"
+                        class="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center"
+                        @submit.prevent="uploadAttachment"
+                    >
+                        <input
+                            type="file"
+                            accept=".csv,.txt,.xlsx,.xlsm,.pdf"
+                            class="block w-full text-sm"
+                            @change="attachmentForm.file = $event.target.files[0]"
+                        >
+                        <button
+                            type="submit"
+                            class="rounded-xl border border-slate-200 px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
+                            :disabled="attachmentForm.processing || !attachmentForm.file"
+                        >
+                            {{ t('Upload attachment') }}
+                        </button>
                     </form>
                 </div>
-            </details>
+
+                <div v-show="secondaryTab === 'wallets'" class="p-4 sm:p-5">
+                    <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                        <div>
+                            <h3 class="text-sm font-semibold text-slate-950">{{ t('Supplier portal balance (reference)') }}</h3>
+                            <p class="mt-1 text-xs text-slate-500">{{ t('For settlement comparison only — not stored in Booke.') }}</p>
+                        </div>
+                        <p v-if="provider_api_wallets.fetched_at" class="text-xs text-slate-500">
+                            {{ t('Fetched at') }}: {{ formatFetchedAt(provider_api_wallets.fetched_at) }}
+                        </p>
+                    </div>
+
+                    <p v-if="provider_api_wallets.error" class="mt-3 text-sm text-rose-700">
+                        {{ provider_api_wallets.error }}
+                    </p>
+                    <p
+                        v-else-if="provider_api_wallets.available && provider_api_wallets.wallet_count === 0"
+                        class="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
+                    >
+                        {{ t('Connected to supplier portal. Atom returned 0 wallets for this tenant.') }}
+                    </p>
+                    <p v-else-if="provider_api_wallets.wallet_count === 0" class="mt-3 text-sm text-slate-500">
+                        {{ t('No provider wallets returned by the API.') }}
+                    </p>
+                    <div v-else class="mt-3 flex flex-wrap gap-3">
+                        <div
+                            v-for="wallet in provider_api_wallets.wallets"
+                            :key="wallet.currency"
+                            class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3"
+                        >
+                            <p class="text-xs text-slate-500">{{ wallet.currency }}</p>
+                            <p class="text-lg font-semibold text-slate-950">{{ formatMoney(wallet.balance, wallet.currency) }}</p>
+                        </div>
+                        <p class="self-center text-xs text-slate-500">
+                            {{ provider_api_wallets.wallet_count }}
+                            {{ provider_api_wallets.wallet_count === 1 ? t('wallet') : t('wallets') }}
+                        </p>
+                    </div>
+                </div>
+            </div>
         </section>
+
+        <AdminDrawer
+            :show="Boolean(resolvingId)"
+            :title="t('Resolve item')"
+            :subtitle="resolvingItem?.booking_reference || t('Settlement item')"
+            size="lg"
+            @close="closeResolveDrawer"
+        >
+            <form class="space-y-4" @submit.prevent="submitResolve">
+                <div v-if="resolvingItem" class="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm text-slate-600">
+                    <p>{{ t('Difference') }}: <span class="font-semibold text-slate-950">{{ resolvingItem.difference }}</span></p>
+                    <p class="mt-1">{{ t('Status') }}: {{ settlementItemStatusLabel(resolvingItem.status) }}</p>
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                    <button
+                        type="button"
+                        class="rounded-xl px-3.5 py-2 text-sm font-medium transition"
+                        :class="resolveForm.resolution === 'accept_variance'
+                            ? 'bg-[#255991] text-white'
+                            : 'border border-slate-200 bg-white text-slate-700'"
+                        @click="resolveForm.resolution = 'accept_variance'"
+                    >
+                        {{ t('Accept difference') }}
+                    </button>
+                    <button
+                        type="button"
+                        class="rounded-xl px-3.5 py-2 text-sm font-medium transition"
+                        :class="resolveForm.resolution === 'correct_data'
+                            ? 'bg-[#255991] text-white'
+                            : 'border border-slate-200 bg-white text-slate-700'"
+                        @click="resolveForm.resolution = 'correct_data'"
+                    >
+                        {{ t('Fix invoice line') }}
+                    </button>
+                </div>
+
+                <input
+                    v-if="resolveForm.resolution === 'accept_variance'"
+                    v-model="resolveForm.amount"
+                    type="number"
+                    step="0.01"
+                    class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#2f6db8]"
+                    :placeholder="t('Adjustment amount')"
+                >
+
+                <template v-if="resolveForm.resolution === 'correct_data'">
+                    <input
+                        v-model="resolveForm.booking_reference"
+                        class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#2f6db8]"
+                        :placeholder="t('Booking reference')"
+                    >
+                    <input
+                        v-model="resolveForm.supplier_invoice_cost"
+                        type="number"
+                        step="0.01"
+                        class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#2f6db8]"
+                        :placeholder="t('Invoice amount')"
+                    >
+                </template>
+
+                <textarea
+                    v-model="resolveForm.resolution_note"
+                    rows="3"
+                    class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#2f6db8]"
+                    :placeholder="t('Explain how this variance was handled')"
+                />
+
+                <details>
+                    <summary class="cursor-pointer text-xs font-medium text-[#255991]">{{ t('More resolution options') }}</summary>
+                    <select
+                        v-model="resolveForm.reason"
+                        class="mt-2 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#2f6db8]"
+                    >
+                        <option v-for="reason in reasonOptions" :key="reason.value" :value="reason.value">
+                            {{ settlementItemStatusLabel(reason.value) }}
+                        </option>
+                    </select>
+                </details>
+
+                <p v-for="(error, key) in resolveForm.errors" :key="key" class="text-sm text-rose-600">
+                    {{ error }}
+                </p>
+            </form>
+
+            <template #footer>
+                <div class="flex flex-wrap justify-end gap-2">
+                    <button
+                        type="button"
+                        class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                        @click="closeResolveDrawer"
+                    >
+                        {{ t('Cancel') }}
+                    </button>
+                    <button
+                        type="button"
+                        class="rounded-xl bg-[#255991] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#2f6db8] disabled:opacity-60"
+                        :disabled="resolveForm.processing"
+                        @click="submitResolve"
+                    >
+                        {{ resolveForm.processing ? t('Saving…') : t('Confirm resolve') }}
+                    </button>
+                </div>
+            </template>
+        </AdminDrawer>
     </AdminLayout>
 </template>

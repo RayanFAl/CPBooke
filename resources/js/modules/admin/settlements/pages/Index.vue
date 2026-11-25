@@ -33,49 +33,42 @@ const openSettlement = (row) => {
 </script>
 
 <template>
-    <AdminLayout>
+    <AdminLayout
+        title="Settlements"
+        description="Match supplier invoices with Booke costs for each period."
+    >
         <Head :title="t('Settlements')" />
 
         <section class="space-y-6">
-            <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                    <div>
-                        <p class="text-xs font-semibold uppercase tracking-[0.25em] text-[#2f6db8]">{{ t('Step 3') }}</p>
-                        <h2 class="mt-3 text-2xl font-semibold text-slate-950">{{ t('Settlements') }}</h2>
-                        <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-                            {{ t('Match supplier invoices with Booke costs for each period.') }}
-                        </p>
-                    </div>
-                    <Link
-                        v-if="can_manage"
-                        :href="route('admin.settlements.create')"
-                        class="inline-flex items-center justify-center rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800"
-                    >
-                        {{ t('Create period') }}
-                    </Link>
-                </div>
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <form class="flex flex-1 flex-col gap-3 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm md:flex-row" @submit.prevent="applyFilters">
+                    <select v-model="filterForm.provider_id" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+                        <option value="">{{ t('All providers') }}</option>
+                        <option v-for="provider in providers" :key="provider.id" :value="provider.id">
+                            {{ provider.name }}
+                        </option>
+                    </select>
+                    <select v-model="filterForm.status" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+                        <option value="">{{ t('All statuses') }}</option>
+                        <option value="draft">{{ settlementStatusLabel('draft') }}</option>
+                        <option value="open">{{ settlementStatusLabel('open') }}</option>
+                        <option value="pending_review">{{ settlementStatusLabel('pending_review') }}</option>
+                        <option value="approved">{{ settlementStatusLabel('approved') }}</option>
+                        <option value="closed">{{ settlementStatusLabel('closed') }}</option>
+                        <option value="reopened">{{ settlementStatusLabel('reopened') }}</option>
+                    </select>
+                    <button type="submit" class="rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800">
+                        {{ t('Filter') }}
+                    </button>
+                </form>
+                <Link
+                    v-if="can_manage"
+                    :href="route('admin.settlements.create')"
+                    class="inline-flex shrink-0 items-center justify-center rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800"
+                >
+                    {{ t('Create period') }}
+                </Link>
             </div>
-
-            <form class="flex flex-col gap-3 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm md:flex-row" @submit.prevent="applyFilters">
-                <select v-model="filterForm.provider_id" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
-                    <option value="">{{ t('All providers') }}</option>
-                    <option v-for="provider in providers" :key="provider.id" :value="provider.id">
-                        {{ provider.name }}
-                    </option>
-                </select>
-                <select v-model="filterForm.status" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
-                    <option value="">{{ t('All statuses') }}</option>
-                    <option value="draft">{{ settlementStatusLabel('draft') }}</option>
-                    <option value="open">{{ settlementStatusLabel('open') }}</option>
-                    <option value="pending_review">{{ settlementStatusLabel('pending_review') }}</option>
-                    <option value="approved">{{ settlementStatusLabel('approved') }}</option>
-                    <option value="closed">{{ settlementStatusLabel('closed') }}</option>
-                    <option value="reopened">{{ settlementStatusLabel('reopened') }}</option>
-                </select>
-                <button type="submit" class="rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800">
-                    {{ t('Filter') }}
-                </button>
-            </form>
 
             <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
                 <div class="overflow-x-auto">

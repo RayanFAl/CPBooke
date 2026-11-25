@@ -1,6 +1,6 @@
 <script setup>
 import AdminLayout from '../../layouts/AdminLayout.vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, useForm } from '@inertiajs/vue3';
 import { useAdminLocale } from '../../composables/useAdminLocale';
 import { usePlatformCurrency } from '../../composables/usePlatformCurrency';
 
@@ -9,7 +9,7 @@ const props = defineProps({
     default_currency: { type: String, default: null },
 });
 
-const { t, backArrow } = useAdminLocale();
+const { t } = useAdminLocale();
 const { defaultCurrency } = usePlatformCurrency();
 
 const form = useForm({
@@ -26,20 +26,13 @@ const submit = () => {
 </script>
 
 <template>
-    <AdminLayout>
+    <AdminLayout
+        title="Create settlement period"
+        description="Orders with supplier cost in this date range will be loaded automatically."
+    >
         <Head :title="t('Create settlement period')" />
 
         <section class="mx-auto max-w-2xl space-y-6">
-            <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <Link :href="route('admin.settlements.index')" class="text-sm font-medium text-[#2f6db8] hover:text-[#255991]">
-                    {{ backArrow }} {{ t('Settlements') }}
-                </Link>
-                <h2 class="mt-4 text-2xl font-semibold text-slate-950">{{ t('Create settlement period') }}</h2>
-                <p class="mt-2 text-sm text-slate-600">
-                    {{ t('Orders with supplier cost in this date range will be loaded automatically.') }}
-                </p>
-            </div>
-
             <form class="space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm" @submit.prevent="submit">
                 <div>
                     <label class="mb-1 block text-sm font-medium text-slate-700">{{ t('Provider') }}</label>

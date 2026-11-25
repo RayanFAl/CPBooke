@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import AdminSidebar from '../components/AdminSidebar.vue';
 import AdminBreadcrumbs from '../components/AdminBreadcrumbs.vue';
@@ -7,7 +7,9 @@ import AdminToastHost from '../components/AdminToastHost.vue';
 import AdminConfirmDialog from '../components/AdminConfirmDialog.vue';
 import AdminGlobalSearch from '../components/AdminGlobalSearch.vue';
 import AdminMobileAppHeaderLink from '../components/AdminMobileAppHeaderLink.vue';
+import AdminLocaleToggle from '../components/AdminLocaleToggle.vue';
 import AdminInfoTip from '../components/AdminInfoTip.vue';
+import { navigationItems } from '../config/navigation';
 import { bindAdminNavigation } from '../composables/useAdminNavigation';
 import { useAdminLocale } from '../composables/useAdminLocale';
 import { useAdminPageHelp } from '../composables/useAdminPageHelp';
@@ -22,26 +24,113 @@ const props = defineProps({
         type: String,
         default: '',
     },
+    eyebrow: {
+        type: String,
+        default: '',
+    },
     breadcrumbs: {
         type: Array,
         default: () => [],
     },
 });
 
+const routeMatchesItem = (item, url) => {
+    if (item.inactiveWhenStartsWith && (
+        url === item.inactiveWhenStartsWith
+        || url.startsWith(`${item.inactiveWhenStartsWith}/`)
+    )) {
+        return false;
+    }
+
+    if (item.matchExact) {
+        return url === item.startsWith;
+    }
+
+    return url === item.startsWith || url.startsWith(`${item.startsWith}/`);
+};
+
+const resolveNavContext = (url) => {
+    for (const item of navigationItems) {
+        if (item.children?.length) {
+            const child = item.children.find((entry) => routeMatchesItem(entry, url));
+
+            if (child) {
+                return {
+                    group: item.label,
+                    item: child.label,
+                };
+            }
+
+            continue;
+        }
+
+        if (item.startsWith && routeMatchesItem(item, url)) {
+            return {
+                group: '',
+                item: item.label,
+            };
+        }
+    }
+
+    return null;
+};
+
 const SIDEBAR_STORAGE_KEY = 'admin-sidebar-collapsed';
+const MOBILE_MAX = 767;
+const TABLET_MAX = 1023;
+
+const readViewport = () => {
+    if (typeof window === 'undefined') {
+        return { mobile: false, tablet: false };
+    }
+
+    const width = window.innerWidth;
+
+    return {
+        mobile: width <= MOBILE_MAX,
+        tablet: width > MOBILE_MAX && width <= TABLET_MAX,
+    };
+};
 
 const page = usePage();
+const initialViewport = readViewport();
+const isMobile = ref(initialViewport.mobile);
+const isTablet = ref(initialViewport.tablet);
 const mobileSidebarOpen = ref(false);
+const tabletExpanded = ref(false);
 const desktopSidebarCollapsed = ref(
     typeof window !== 'undefined' && window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === '1',
 );
+
 const user = computed(() => page.props.auth.user);
 const flash = computed(() => page.props.flash ?? {});
 const toast = useAdminToast();
-const { locale, isArabic, setLocale, t } = useAdminLocale();
+const { isArabic, t } = useAdminLocale();
 const { helpText } = useAdminPageHelp();
-const translatedTitle = computed(() => (props.title ? t(props.title) : ''));
-const translatedDescription = computed(() => t(props.description));
+
+const navContext = computed(() => resolveNavContext(page.url.split('?')[0]));
+
+const translatedEyebrow = computed(() => {
+    if (props.eyebrow) {
+        return t(props.eyebrow);
+    }
+
+    return navContext.value?.group ? t(navContext.value.group) : '';
+});
+
+const translatedTitle = computed(() => {
+    if (props.title) {
+        return t(props.title);
+    }
+
+    if (navContext.value?.item) {
+        return t(navContext.value.item);
+    }
+
+    return '';
+});
+
+const translatedDescription = computed(() => (props.description ? t(props.description) : ''));
 
 const displayName = computed(() => user.value?.full_name ?? user.value?.name ?? '');
 
@@ -61,15 +150,22 @@ const userInitials = computed(() => {
     return name.slice(0, 2).toUpperCase();
 });
 
-const toggleLocale = () => {
-    setLocale(locale.value === 'ar' ? 'en' : 'ar');
-};
+const showSidebarRail = computed(() => !isMobile.value);
 
-const localeToggleLabel = computed(() => (
-    locale.value === 'ar' ? t('Switch to English') : t('Switch to Arabic')
-));
+const railCollapsed = computed(() => {
+    if (isTablet.value) {
+        return !tabletExpanded.value;
+    }
 
-const toggleDesktopSidebar = () => {
+    return desktopSidebarCollapsed.value;
+});
+
+const toggleRailSidebar = () => {
+    if (isTablet.value) {
+        tabletExpanded.value = !tabletExpanded.value;
+        return;
+    }
+
     desktopSidebarCollapsed.value = !desktopSidebarCollapsed.value;
 };
 
@@ -81,12 +177,51 @@ const closeMobileSidebar = () => {
     mobileSidebarOpen.value = false;
 };
 
+const syncViewport = () => {
+    const next = readViewport();
+    const wasMobile = isMobile.value;
+    const wasTablet = isTablet.value;
+
+    isMobile.value = next.mobile;
+    isTablet.value = next.tablet;
+
+    if (next.mobile) {
+        tabletExpanded.value = false;
+
+        if (!wasMobile) {
+            mobileSidebarOpen.value = false;
+        }
+
+        return;
+    }
+
+    mobileSidebarOpen.value = false;
+
+    if (next.tablet && !wasTablet) {
+        tabletExpanded.value = false;
+    }
+};
+
+const onKeydown = (event) => {
+    if (event.key === 'Escape' && mobileSidebarOpen.value) {
+        closeMobileSidebar();
+    }
+};
+
 watch(desktopSidebarCollapsed, (collapsed) => {
     if (typeof window === 'undefined') {
         return;
     }
 
     window.localStorage.setItem(SIDEBAR_STORAGE_KEY, collapsed ? '1' : '0');
+});
+
+watch(mobileSidebarOpen, (open) => {
+    if (typeof document === 'undefined') {
+        return;
+    }
+
+    document.body.style.overflow = open ? 'hidden' : '';
 });
 
 watch(
@@ -109,11 +244,35 @@ watch(
 
 onMounted(() => {
     bindAdminNavigation();
+    syncViewport();
+    window.addEventListener('resize', syncViewport, { passive: true });
+    window.addEventListener('keydown', onKeydown);
 });
+
+onBeforeUnmount(() => {
+    if (typeof window !== 'undefined') {
+        window.removeEventListener('resize', syncViewport);
+        window.removeEventListener('keydown', onKeydown);
+    }
+
+    if (typeof document !== 'undefined') {
+        document.body.style.overflow = '';
+    }
+});
+
+watch(
+    () => page.url,
+    () => {
+        closeMobileSidebar();
+    },
+);
 </script>
 
 <template>
-    <div class="admin-shell min-h-screen bg-slate-100 text-slate-900" :dir="isArabic ? 'rtl' : 'ltr'">
+    <div
+        class="admin-shell flex h-screen max-h-screen flex-col overflow-hidden bg-slate-100 text-slate-900 supports-[height:100dvh]:h-dvh supports-[height:100dvh]:max-h-dvh"
+        :dir="isArabic ? 'rtl' : 'ltr'"
+    >
         <a
             href="#main-content"
             class="skip-to-content"
@@ -121,41 +280,52 @@ onMounted(() => {
             {{ t('Skip to main content') }}
         </a>
 
-        <div class="flex min-h-screen">
+        <div class="flex min-h-0 min-w-0 flex-1">
             <div
-                class="sticky top-0 z-30 hidden h-screen shrink-0 self-start transition-[width] duration-300 lg:block"
-                :class="desktopSidebarCollapsed ? 'w-[4.5rem]' : 'w-72'"
+                v-if="showSidebarRail"
+                class="z-30 flex h-full min-h-0 shrink-0 flex-col transition-[width] duration-300"
+                :class="railCollapsed ? 'w-[4.25rem]' : 'w-64'"
             >
                 <AdminSidebar
-                    :collapsed="desktopSidebarCollapsed"
-                    @toggle-collapse="toggleDesktopSidebar"
+                    :collapsed="railCollapsed"
+                    @toggle-collapse="toggleRailSidebar"
                 />
             </div>
 
-            <div
-                v-if="mobileSidebarOpen"
-                class="fixed inset-0 z-40 bg-slate-950/40 lg:hidden"
-                @click="closeMobileSidebar"
-            />
-
-            <div
-                class="fixed inset-y-0 start-0 z-50 w-72 transform transition lg:hidden"
-                :class="mobileSidebarOpen ? 'translate-x-0' : (isArabic ? 'translate-x-full' : '-translate-x-full')"
-            >
-                <AdminSidebar
-                    :collapsed="false"
-                    @toggle-collapse="closeMobileSidebar"
-                    @navigate="closeMobileSidebar"
+            <template v-if="isMobile">
+                <div
+                    v-if="mobileSidebarOpen"
+                    class="fixed inset-0 z-40 bg-slate-950/55 backdrop-blur-[2px]"
+                    aria-hidden="true"
+                    @click="closeMobileSidebar"
                 />
-            </div>
 
-            <div class="flex min-w-0 flex-1 flex-col">
-                <header class="border-b border-slate-200 bg-white/95 backdrop-blur">
+                <div
+                    class="fixed inset-y-0 start-0 z-50 flex h-full w-[min(16rem,85vw)] max-w-[85vw] transform flex-col shadow-2xl transition duration-300"
+                    :class="[
+                        mobileSidebarOpen ? 'translate-x-0' : (isArabic ? 'translate-x-full' : '-translate-x-full'),
+                        mobileSidebarOpen ? 'pointer-events-auto' : 'pointer-events-none',
+                    ]"
+                    role="dialog"
+                    aria-modal="true"
+                    :aria-hidden="!mobileSidebarOpen"
+                >
+                    <AdminSidebar
+                        :collapsed="false"
+                        @toggle-collapse="closeMobileSidebar"
+                        @navigate="closeMobileSidebar"
+                    />
+                </div>
+            </template>
+
+            <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+                <header class="shrink-0 border-b border-slate-200 bg-white/95 backdrop-blur">
                     <div class="flex items-center justify-between gap-2 px-4 py-3 sm:gap-4 sm:px-8">
                         <div class="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
                             <button
+                                v-if="isMobile"
                                 type="button"
-                                class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-700 transition hover:bg-slate-100 lg:hidden"
+                                class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-700 transition hover:bg-slate-100"
                                 @click="openMobileSidebar"
                             >
                                 <span class="sr-only">{{ t('Open navigation') }}</span>
@@ -169,11 +339,12 @@ onMounted(() => {
                             </button>
 
                             <button
+                                v-else
                                 type="button"
-                                class="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-700 transition hover:bg-slate-100 lg:inline-flex"
-                                :title="desktopSidebarCollapsed ? t('Expand sidebar') : t('Collapse sidebar')"
-                                :aria-label="desktopSidebarCollapsed ? t('Expand sidebar') : t('Collapse sidebar')"
-                                @click="toggleDesktopSidebar"
+                                class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-700 transition hover:bg-slate-100"
+                                :title="railCollapsed ? t('Expand sidebar') : t('Collapse sidebar')"
+                                :aria-label="railCollapsed ? t('Expand sidebar') : t('Collapse sidebar')"
+                                @click="toggleRailSidebar"
                             >
                                 <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                                     <path
@@ -185,8 +356,8 @@ onMounted(() => {
                             </button>
 
                             <div class="min-w-0">
-                                <p class="admin-eyebrow hidden sm:block">
-                                    {{ t('Admin Module') }}
+                                <p v-if="translatedEyebrow" class="admin-eyebrow hidden sm:block">
+                                    {{ translatedEyebrow }}
                                 </p>
                                 <div class="flex min-w-0 items-center gap-2">
                                     <h1 class="truncate text-lg font-semibold tracking-tight text-slate-950 sm:text-xl">
@@ -194,7 +365,7 @@ onMounted(() => {
                                     </h1>
                                     <AdminInfoTip v-if="helpText" :text="helpText" />
                                 </div>
-                                <p v-if="props.description" class="mt-0.5 hidden truncate text-sm text-slate-500 md:block">
+                                <p v-if="translatedDescription" class="mt-0.5 hidden truncate text-sm text-slate-500 md:block">
                                     {{ translatedDescription }}
                                 </p>
                             </div>
@@ -204,20 +375,7 @@ onMounted(() => {
                             <AdminMobileAppHeaderLink />
                             <AdminGlobalSearch />
 
-                            <button
-                                type="button"
-                                class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-                                :title="localeToggleLabel"
-                                :aria-label="localeToggleLabel"
-                                @click="toggleLocale"
-                            >
-                                <svg class="h-[18px] w-[18px]" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M10 3c3.866 0 7 3.134 7 7s-3.134 7-7 7-7-3.134-7-7 3.134-7 7-7Z" />
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.5 10h13" />
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M10 3c1.74 1.87 2.625 4.213 2.5 7-.125 2.787-.96 5.13-2.5 7" />
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M10 3c-1.74 1.87-2.625 4.213-2.5 7 .125 2.787.96 5.13 2.5 7" />
-                                </svg>
-                            </button>
+                            <AdminLocaleToggle tone="light" compact />
 
                             <Link
                                 :href="route('profile.edit')"
@@ -238,7 +396,11 @@ onMounted(() => {
                     </div>
                 </header>
 
-                <main id="main-content" class="flex-1 overflow-x-hidden px-4 py-4 sm:px-8 sm:py-6" tabindex="-1">
+                <main
+                    id="main-content"
+                    class="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain px-4 py-4 sm:px-8 sm:py-6"
+                    tabindex="-1"
+                >
                     <AdminBreadcrumbs v-if="breadcrumbs.length" :items="breadcrumbs" />
 
                     <slot />

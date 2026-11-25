@@ -58,12 +58,13 @@ return [
         'fcm_sender_id' => env('FCM_SENDER_ID'),
         // Preferred: Firebase Admin service-account JSON (FCM HTTP v1)
         'firebase_credentials' => env('FIREBASE_CREDENTIALS', 'storage/app/firebase/firebase_credentials.json'),
-        // Prefer Admin → Settings → Channels. Env bootstrap: SMS_*/WHATSAPP_* or shared ADV_API_*.
-        'sms_endpoint' => env('SMS_ENDPOINT', env('ADV_API_URL')),
+        // Prefer Admin → Settings → Channels. ADV.ly v2 is the default SMS/WhatsApp provider.
+        // Contract: docs/contracts/adv-api-v2.openapi.yaml
+        'sms_endpoint' => env('SMS_ENDPOINT'),
         'sms_token' => env('SMS_TOKEN', env('ADV_API_TOKEN')),
-        'whatsapp_endpoint' => env('WHATSAPP_ENDPOINT', env('ADV_API_URL')),
+        'whatsapp_endpoint' => env('WHATSAPP_ENDPOINT'),
         'whatsapp_token' => env('WHATSAPP_TOKEN', env('ADV_API_TOKEN')),
-        'adv_api_url' => env('ADV_API_URL'),
+        'adv_api_url' => env('ADV_API_URL', 'https://adv.ly/api/v2'),
         'adv_api_token' => env('ADV_API_TOKEN'),
     ],
 

@@ -1,0 +1,288 @@
+openapi: 3.1.0
+info:
+  title: ADV.ly API
+  version: v2
+  description: >-
+    Send SMS / WhatsApp notifications and OTP messages, read delivery status and wallet balance.
+    Published by Median Group (https://median.ly). Contact: sales@median.ly
+servers:
+  - url: https://adv.ly/api/v2
+security:
+  - bearerAuth: []
+tags:
+  - name: Wallet
+  - name: Messages
+paths:
+  /wallet:
+    get:
+      tags: [Wallet]
+      operationId: getWallet
+      summary: Get default team SMS wallet balance
+      description: If the wallet does not exist, balance is 0 and the wallet is not created.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WalletResponse' }
+              example:
+                success: true
+                data: { team_id: 3, slug: sms-wallet, name: SMS Wallet, balance: 250, decimal_places: 0 }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404':
+          description: Team not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorString' }
+              example: { error: Team not found. }
+  /send:
+    post:
+      tags: [Messages]
+      operationId: sendNotification
+      summary: Send a free-text notification
+      description: |
+        The message body is sent exactly as provided (no templates).
+
+        Plan rules:
+        - channel=sms or channel=whatsapp requires plan feature allow_separate_channel_sending.
+        - channel=both does not require that feature.
+        - The chosen channel(s) must be enabled on the plan.
+        - fallback_channel: only when channel is a single channel; must differ from channel; not allowed when channel=both.
+        Use data[].id from the response as notification_id in POST /get-status.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SendRequest' }
+            example:
+              message: 'Your order #4521 has been confirmed. Thank you.'
+              recipient: '0921234567'
+              channel: sms
+              fallback_channel: whatsapp
+              send_mode: queue
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SendResponse' }
+              example:
+                success: true
+                message: Notifications sent successfully.
+                notification_id: 1001
+                channel: sms
+                fallback_channel: whatsapp
+                send_mode: queue
+                data: [ { id: 501, type: sms, status: pending, price: 2 } ]
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '402':
+          description: Insufficient balance
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorString' }
+              example: { error: Insufficient balance. }
+        '403':
+          description: Channel selection not allowed, or channel not in plan
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanError' }
+              examples:
+                channel_selection_not_allowed:
+                  value: { success: false, code: channel_selection_not_allowed, message: Your plan does not allow choosing a single channel. }
+                channel_not_in_plan:
+                  value: { success: false, code: channel_not_in_plan, channel: sms, message: The sms channel is not in your plan. }
+        '404':
+          description: Team not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorString' }
+              example: { error: Team not found. }
+        '422': { $ref: '#/components/responses/Validation' }
+  /get-status:
+    post:
+      tags: [Messages]
+      operationId: getStatus
+      summary: Get delivery status of an outbound message
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StatusRequest' }
+            example: { notification_id: 501, type: sms }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StatusResponse' }
+              example:
+                success: true
+                data: { id: 501, type: sms, status: delivered, content: 'Your order #4521 has been confirmed. Thank you.' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404':
+          description: Notification not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorString' }
+              example: { error: Notification not found. }
+        '422': { $ref: '#/components/responses/Validation' }
+  /send-otp:
+    post:
+      tags: [Messages]
+      operationId: sendOtp
+      summary: Send an OTP message
+      description: >-
+        Final message content is "{message} {otp_code}".
+        HTTP 201 is also returned when no messaging features are active; check the body field `status`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OtpRequest' }
+            example: { recipient: '0921234567', otp_code: '123456', message: Your verification code is }
+      responses:
+        '201':
+          description: Created (check `status`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OtpResponse' }
+              examples:
+                sent:
+                  value: { status: true, result: NOTIFICATION_SENT_SUCCESSFLY, data: {} }
+                no_features:
+                  value: { status: false, result: ERROR_NO_FEATURES, message: 'لم يتم إنشاء الإشعار، يرجى التحقق من الميزات المتاحة.', data: null }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '402':
+          description: Insufficient balance
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageOnly' }
+              example: { message: الرصيد غير كافي }
+        '422':
+          description: Validation errors, or wallet not specified
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - { $ref: '#/components/schemas/ValidationErrors' }
+                  - { $ref: '#/components/schemas/MessageOnly' }
+              example: { message: لم يتم تحديد المحفظة }
+        '500':
+          description: Unknown exception
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OtpUnknownError' }
+              example: { status: false, error: UNKNOWN_EXCEPTION }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: 'Sanctum personal access token provided by ADV.ly. Send as header Authorization: Bearer {your_token}. Do not send in URL or body.'
+  responses:
+    Unauthenticated:
+      description: Missing or invalid token (body "Unauthenticated")
+    Validation:
+      description: Validation errors
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ValidationErrors' }
+  schemas:
+    ErrorString:
+      type: object
+      required: [error]
+      properties: { error: { type: string } }
+    MessageOnly:
+      type: object
+      required: [message]
+      properties: { message: { type: string } }
+    ValidationErrors:
+      type: object
+      description: Validation errors object. Exact shape not specified by the source.
+      additionalProperties: true
+    PlanError:
+      type: object
+      required: [success, code, message]
+      properties:
+        success: { type: boolean, const: false }
+        code: { type: string, enum: [channel_selection_not_allowed, channel_not_in_plan] }
+        channel: { type: string, description: Present for channel_not_in_plan }
+        message: { type: string }
+    WalletResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean }
+        data:
+          type: object
+          properties:
+            team_id: { type: integer }
+            slug: { type: string }
+            name: { type: string }
+            balance: { type: number }
+            decimal_places: { type: integer }
+    SendRequest:
+      type: object
+      required: [message, recipient, channel]
+      properties:
+        message: { type: string, description: Free-text body sent as-is }
+        recipient: { type: string, description: Recipient phone number }
+        channel: { type: string, enum: [sms, whatsapp, both] }
+        fallback_channel: { type: string, enum: [sms, whatsapp], description: 'Only with a single primary channel. Must differ from channel. Not allowed when channel=both.' }
+        send_mode: { type: string, enum: [immediate, queue], default: queue }
+    SendResponse:
+      type: object
+      properties:
+        success: { type: boolean }
+        message: { type: string }
+        notification_id: { type: integer }
+        channel: { type: string }
+        fallback_channel: { type: [string, 'null'] }
+        send_mode: { type: string }
+        data:
+          type: array
+          description: Created outbound records. Use data[].id with /get-status.
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              type: { type: string, enum: [sms, whatsapp] }
+              status: { type: string }
+              price: { type: number }
+    StatusRequest:
+      type: object
+      required: [notification_id, type]
+      properties:
+        notification_id: { type: integer, description: 'Outbound record ID (data[].id from /send)' }
+        type: { type: string, enum: [sms, whatsapp] }
+    StatusResponse:
+      type: object
+      properties:
+        success: { type: boolean }
+        data:
+          type: object
+          properties:
+            id: { type: integer }
+            type: { type: string, enum: [sms, whatsapp] }
+            status: { type: string, description: 'e.g. pending, sent, delivered, failed, rejected (list not exhaustive)' }
+            content: { type: string }
+    OtpRequest:
+      type: object
+      required: [recipient, otp_code, message]
+      properties:
+        recipient: { type: string }
+        otp_code: { type: string, description: Appended after message }
+        message: { type: string, description: Prefix before the OTP code }
+    OtpResponse:
+      type: object
+      required: [status, result]
+      properties:
+        status: { type: boolean }
+        result: { type: string, description: 'NOTIFICATION_SENT_SUCCESSFLY (sic) | ERROR_NO_FEATURES' }
+        message: { type: string }
+        data: { type: [object, 'null'] }
+    OtpUnknownError:
+      type: object
+      properties:
+        status: { type: boolean, const: false }
+        error: { type: string, const: UNKNOWN_EXCEPTION }

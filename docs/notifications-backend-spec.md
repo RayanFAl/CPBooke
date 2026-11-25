@@ -638,12 +638,15 @@ MAIL_FROM_ADDRESS=noreply@booke.ly
 MAIL_FROM_NAME=Booke
 # Provider-specific when not saved in system_settings: MAIL_HOST, MAIL_USERNAME, MAIL_PASSWORD, etc.
 
-# SMS / WhatsApp gateway (OTP SMS + optional WhatsApp — also configurable in Admin → Settings)
+# ADV.ly API v2 (default SMS / WhatsApp / OTP provider)
+# Contract: docs/contracts/adv-api-v2.openapi.yaml
+ADV_API_URL=https://adv.ly/api/v2
+ADV_API_TOKEN=
+# Optional legacy custom gateways (only when ADV_API_TOKEN is empty):
 SMS_ENDPOINT=
 SMS_TOKEN=
 WHATSAPP_ENDPOINT=
 WHATSAPP_TOKEN=
-# Shared fallback: ADV_API_URL, ADV_API_TOKEN
 
 # App links (optional overrides)
 APP_DEEP_LINK_BASE=https://app.booke.app

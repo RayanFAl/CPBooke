@@ -10,6 +10,7 @@ use App\Modules\Api\SavedPassengers\Storage\PassportImageStorage;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SavedPassengerService
 {
@@ -70,6 +71,11 @@ class SavedPassengerService
     public function delete(SavedPassenger $passenger): void
     {
         $passenger->delete();
+    }
+
+    public function streamPassportImage(SavedPassenger $passenger): StreamedResponse
+    {
+        return $this->passportImageStorage->stream($passenger);
     }
 
     public function uploadPassportImage(SavedPassenger $passenger, UploadedFile $file): SavedPassenger

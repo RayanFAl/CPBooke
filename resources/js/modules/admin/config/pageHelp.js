@@ -220,8 +220,8 @@ export const pageHelpEntries = [
     },
     {
         match: 'admin.monitoring',
-        en: 'System health: queues, jobs, and operational alerts. Check here if bookings or notifications suddenly stop.',
-        ar: 'صحة النظام: الطوابير والمهام والتنبيهات. راجعها إذا توقفت الحجوزات أو الإشعارات فجأة.',
+        en: 'Is the platform healthy? Services, queues, alerts, and recent errors. Open this if bookings or notifications stop.',
+        ar: 'هل المنصة سليمة؟ الخدمات والطوابير والتنبيهات والأخطاء الأخيرة. افتحها إذا توقفت الحجوزات أو الإشعارات.',
     },
     {
         match: 'admin.governance',

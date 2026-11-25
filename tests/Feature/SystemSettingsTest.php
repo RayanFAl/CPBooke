@@ -226,8 +226,56 @@ class SystemSettingsTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->where('settings.sms_token_set', true)
                 ->where('settings.whatsapp_token_set', true)
+                ->where('adv_wallet.configured', false)
                 ->missing('settings.sms_token')
                 ->missing('settings.whatsapp_token'));
+    }
+
+    public function test_settings_page_exposes_adv_wallet_balance_when_configured(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+
+        $actor = User::factory()->create([
+            'account_type' => User::ACCOUNT_TYPE_ADMIN,
+            'is_admin' => true,
+        ]);
+        $actor->syncRolesByName([RbacRegistry::ROLE_SUPER_ADMIN]);
+
+        config([
+            'services.notifications.adv_api_url' => 'https://adv.ly/api/v2',
+            'services.notifications.adv_api_token' => 'settings-adv-token',
+            'services.notifications.sms_endpoint' => null,
+            'services.notifications.sms_token' => null,
+        ]);
+
+        \Illuminate\Support\Facades\Http::fake([
+            'https://adv.ly/api/v2/wallet' => \Illuminate\Support\Facades\Http::response([
+                'success' => true,
+                'data' => [
+                    'team_id' => 70,
+                    'slug' => 'sms-wallet',
+                    'name' => 'SMS Wallet',
+                    'balance' => 0,
+                    'decimal_places' => 0,
+                ],
+            ], 200),
+        ]);
+
+        \Illuminate\Support\Facades\Mail::fake();
+
+        $this->actingAs($actor)
+            ->get(route('admin.settings.index'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('adv_wallet.configured', true)
+                ->where('adv_wallet.available', true)
+                ->where('adv_wallet.balance', 0)
+                ->where('adv_wallet.exhausted', true)
+                ->where('adv_wallet.name', 'SMS Wallet'));
+
+        // Settings GET is display-only — must not trigger SMTP/mail on page load.
+        \Illuminate\Support\Facades\Mail::assertNothingSent();
+        \Illuminate\Support\Facades\Mail::assertNothingQueued();
     }
 
     public function test_settings_page_requires_settings_manage_permission(): void
@@ -243,6 +291,48 @@ class SystemSettingsTest extends TestCase
         $this->actingAs($actor)
             ->get(route('admin.settings.index'))
             ->assertForbidden();
+    }
+
+    public function test_super_admin_can_save_hotel_provider_credentials_in_settings(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+
+        $actor = User::factory()->create([
+            'account_type' => User::ACCOUNT_TYPE_ADMIN,
+            'is_admin' => true,
+        ]);
+        $actor->syncRolesByName([RbacRegistry::ROLE_SUPER_ADMIN]);
+
+        SystemSetting::query()->create(SystemSetting::defaultAttributes());
+
+        $this->actingAs($actor)
+            ->put(route('admin.settings.update'), [
+                'section' => 'integrations',
+                'hotel_provider_base_url' => 'https://agency.example.test/agency/median/api/v1',
+                'hotel_provider_token' => 'settings-hotel-token',
+                'default_currency' => 'LYD',
+                'timezone' => 'UTC',
+                'locale' => 'en',
+            ])
+            ->assertRedirect(route('admin.settings.index'));
+
+        $settings = SystemSetting::query()->firstOrFail();
+        $this->assertSame('https://agency.example.test/agency/median/api/v1', $settings->hotel_provider_base_url);
+        $this->assertSame('settings-hotel-token', $settings->hotel_provider_token);
+
+        $service = app(SystemSettingsService::class);
+        $service->forgetCache();
+        $this->assertTrue($service->isHotelProviderConfigured());
+        $this->assertTrue(app(\App\Modules\Admin\Home\Services\AdminHotelLookupService::class)->isConfigured());
+
+        $this->actingAs($actor)
+            ->get(route('admin.settings.index'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('settings.hotel_provider_token_set', true)
+                ->where('settings.hotel_provider_configured', true)
+                ->where('settings.hotel_provider_base_url', 'https://agency.example.test/agency/median/api/v1')
+                ->missing('settings.hotel_provider_token'));
     }
 
     public function test_super_admin_can_update_company_and_currency_settings(): void

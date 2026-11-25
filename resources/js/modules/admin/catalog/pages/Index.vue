@@ -43,25 +43,20 @@ const prettyAction = (type) => {
 </script>
 
 <template>
-    <AdminLayout>
+    <AdminLayout
+        title="Options & Market"
+        description="Manage the product types shown on the mobile Options and Market screens. Upload a separate image for each screen, or add a new type anytime."
+    >
         <Head :title="t('Options & Market')" />
 
         <section class="space-y-6">
-            <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                    <div>
-                        <h2 class="text-2xl font-semibold text-slate-950">{{ t('Options & Market') }}</h2>
-                        <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-                            {{ t('Manage the product types shown on the mobile Options and Market screens. Upload a separate image for each screen, or add a new type anytime.') }}
-                        </p>
-                    </div>
-                    <Link
-                        :href="route('admin.catalog.create')"
-                        class="inline-flex shrink-0 rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white"
-                    >
-                        {{ t('Add type') }}
-                    </Link>
-                </div>
+            <div class="flex justify-end">
+                <Link
+                    :href="route('admin.catalog.create')"
+                    class="inline-flex shrink-0 rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white"
+                >
+                    {{ t('Add type') }}
+                </Link>
             </div>
 
             <div

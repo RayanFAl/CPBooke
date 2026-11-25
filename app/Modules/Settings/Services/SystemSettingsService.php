@@ -3,6 +3,7 @@
 namespace App\Modules\Settings\Services;
 
 use App\Models\SystemSetting;
+use App\Modules\Notifications\Services\AdvApiClient;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 
@@ -162,14 +163,100 @@ class SystemSettingsService
         );
     }
 
+    /**
+     * ADV.ly API v2 base URL (e.g. https://adv.ly/api/v2).
+     */
+    public function advApiBaseUrl(): string
+    {
+        $configured = $this->resolvedCredential(
+            null,
+            (string) config('services.notifications.adv_api_url', ''),
+        );
+
+        if ($configured !== null) {
+            return AdvApiClient::normalizeBaseUrl($configured) ?: AdvApiClient::DEFAULT_BASE_URL;
+        }
+
+        foreach ([$this->smsEndpoint(), $this->whatsappEndpoint()] as $endpoint) {
+            if ($this->endpointLooksLikeAdv($endpoint)) {
+                return AdvApiClient::normalizeBaseUrl($endpoint) ?: AdvApiClient::DEFAULT_BASE_URL;
+            }
+        }
+
+        return AdvApiClient::DEFAULT_BASE_URL;
+    }
+
+    public function advApiToken(): ?string
+    {
+        return $this->resolvedCredential(
+            null,
+            (string) config('services.notifications.adv_api_token', ''),
+        )
+            ?? $this->smsToken()
+            ?? $this->whatsappToken();
+    }
+
+    public function isAdvApiConfigured(): bool
+    {
+        $dedicatedToken = $this->resolvedCredential(
+            null,
+            (string) config('services.notifications.adv_api_token', ''),
+        );
+
+        if ($dedicatedToken !== null) {
+            return true;
+        }
+
+        if ($this->smsToken() === null && $this->whatsappToken() === null) {
+            return false;
+        }
+
+        $smsEndpoint = $this->smsEndpoint();
+        $whatsappEndpoint = $this->whatsappEndpoint();
+
+        if ($smsEndpoint === null && $whatsappEndpoint === null) {
+            return true;
+        }
+
+        return $this->endpointLooksLikeAdv($smsEndpoint) || $this->endpointLooksLikeAdv($whatsappEndpoint);
+    }
+
+    private function endpointLooksLikeAdv(?string $endpoint): bool
+    {
+        return is_string($endpoint) && str_contains(strtolower($endpoint), 'adv.ly');
+    }
+
     public function isSmsGatewayConfigured(): bool
     {
-        return $this->smsEndpoint() !== null;
+        return $this->isAdvApiConfigured() || $this->smsEndpoint() !== null;
     }
 
     public function isWhatsAppGatewayConfigured(): bool
     {
-        return $this->whatsappEndpoint() !== null;
+        return $this->isAdvApiConfigured() || $this->whatsappEndpoint() !== null;
+    }
+
+    public function hotelProviderBaseUrl(): ?string
+    {
+        $url = $this->resolvedCredential(
+            $this->current()->hotel_provider_base_url ?? null,
+            '',
+        );
+
+        return $url !== null ? rtrim($url, '/') : null;
+    }
+
+    public function hotelProviderToken(): ?string
+    {
+        return $this->resolvedCredential(
+            $this->current()->hotel_provider_token ?? null,
+            '',
+        );
+    }
+
+    public function isHotelProviderConfigured(): bool
+    {
+        return $this->hotelProviderBaseUrl() !== null && $this->hotelProviderToken() !== null;
     }
 
     public function isMailDeliveryConfigured(): bool

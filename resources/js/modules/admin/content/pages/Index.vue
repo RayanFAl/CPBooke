@@ -109,17 +109,13 @@ const submit = () => {
 </script>
 
 <template>
-    <AdminLayout>
+    <AdminLayout
+        title="Policies & Terms"
+        description="Edit all legal pages and product policies from one screen. The mobile app loads each section from the same API by product or slug."
+    >
         <Head :title="t('Policies & Terms')" />
 
         <section class="mx-auto max-w-5xl space-y-6">
-            <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <h2 class="text-2xl font-semibold text-slate-950">{{ t('Policies & Terms') }}</h2>
-                <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-                    {{ t('Edit all legal pages and product policies from one screen. The mobile app loads each section from the same API by product or slug.') }}
-                </p>
-            </div>
-
             <div
                 v-if="flashSuccess"
                 class="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"

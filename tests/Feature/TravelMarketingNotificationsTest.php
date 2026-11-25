@@ -75,6 +75,55 @@ class TravelMarketingNotificationsTest extends TestCase
         $this->assertDatabaseCount('travel_search_intents', 1);
     }
 
+    public function test_search_intent_api_records_hotel_insurance_and_esim(): void
+    {
+        $user = User::factory()->create(['account_type' => User::ACCOUNT_TYPE_CUSTOMER]);
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/v1/notifications/search-intents', [
+            'product_type' => 'hotel',
+            'city' => 'Istanbul',
+            'check_in' => '2026-11-01',
+            'check_out' => '2026-11-05',
+            'lowest_price' => 420,
+            'currency' => 'LYD',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.product_type', 'hotel')
+            ->assertJsonPath('data.summary', 'Istanbul');
+
+        $this->postJson('/api/v1/notifications/search-intents', [
+            'product_type' => 'insurance',
+            'destination' => 'Turkey',
+            'start_date' => '2026-11-01',
+            'end_date' => '2026-11-10',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.product_type', 'insurance');
+
+        $this->postJson('/api/v1/notifications/search-intents', [
+            'product_type' => 'esim',
+            'country' => 'Turkey',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.product_type', 'esim')
+            ->assertJsonPath('data.summary', 'Turkey');
+
+        $this->assertDatabaseCount('travel_search_intents', 3);
+        $this->assertDatabaseHas('travel_search_intents', [
+            'user_id' => $user->id,
+            'product_type' => 'hotel',
+        ]);
+        $this->assertDatabaseHas('travel_search_intents', [
+            'user_id' => $user->id,
+            'product_type' => 'insurance',
+        ]);
+        $this->assertDatabaseHas('travel_search_intents', [
+            'user_id' => $user->id,
+            'product_type' => 'esim',
+        ]);
+    }
+
     public function test_abandoned_search_dispatches_once_for_unbooked_intent(): void
     {
         Event::fake([AbandonedFlightSearchDue::class, PriceAlertHit::class, SeatAlertAvailable::class, SeatAlertStillWatching::class]);
@@ -114,7 +163,7 @@ class TravelMarketingNotificationsTest extends TestCase
         $this->postJson('/api/v1/notifications/price-alerts', [
             'origin' => 'TIP',
             'destination' => 'TUN',
-            'departure_date' => '2026-10-01',
+            'departure_date' => '2026-12-15',
             'target_price' => 800,
             'currency' => 'LYD',
         ])->assertOk();
@@ -123,8 +172,8 @@ class TravelMarketingNotificationsTest extends TestCase
             'user_id' => $user->id,
             'origin' => 'TIP',
             'destination' => 'TUN',
-            'route_key' => TravelSearchIntent::routeKeyFor('TIP', 'TUN', '2026-10-01'),
-            'departure_date' => '2026-10-01',
+            'route_key' => TravelSearchIntent::routeKeyFor('TIP', 'TUN', '2026-12-15'),
+            'departure_date' => '2026-12-15',
             'last_seen_price' => 780,
             'currency' => 'LYD',
             'last_searched_at' => now()->subMinutes(10),
@@ -155,8 +204,8 @@ class TravelMarketingNotificationsTest extends TestCase
             'user_id' => $user->id,
             'origin' => 'TIP',
             'destination' => 'TUN',
-            'route_key' => TravelSearchIntent::routeKeyFor('TIP', 'TUN', '2026-10-01'),
-            'departure_date' => '2026-10-01',
+            'route_key' => TravelSearchIntent::routeKeyFor('TIP', 'TUN', '2026-12-15'),
+            'departure_date' => '2026-12-15',
             'target_price' => 800,
             'currency' => 'LYD',
             'is_active' => true,
@@ -177,7 +226,7 @@ class TravelMarketingNotificationsTest extends TestCase
         $this->postJson('/api/v1/notifications/seat-alerts', [
             'origin' => 'TIP',
             'destination' => 'TUN',
-            'departure_date' => '2026-10-01',
+            'departure_date' => '2026-12-15',
             'flight_number' => '8U401',
             'cabin' => 'economy',
             'min_seats' => 2,
@@ -190,8 +239,8 @@ class TravelMarketingNotificationsTest extends TestCase
             'user_id' => $user->id,
             'origin' => 'TIP',
             'destination' => 'TUN',
-            'route_key' => TravelSearchIntent::routeKeyFor('TIP', 'TUN', '2026-10-01'),
-            'departure_date' => '2026-10-01',
+            'route_key' => TravelSearchIntent::routeKeyFor('TIP', 'TUN', '2026-12-15'),
+            'departure_date' => '2026-12-15',
             'flight_number' => '8U401',
             'cabin' => 'economy',
             'last_seen_seats' => 3,
@@ -224,14 +273,14 @@ class TravelMarketingNotificationsTest extends TestCase
         Event::fake([AbandonedFlightSearchDue::class, PriceAlertHit::class, SeatAlertAvailable::class, SeatAlertStillWatching::class]);
 
         $user = User::factory()->create(['account_type' => User::ACCOUNT_TYPE_CUSTOMER]);
-        $routeKey = TravelSearchIntent::routeKeyFor('TIP', 'TUN', '2026-10-01');
+        $routeKey = TravelSearchIntent::routeKeyFor('TIP', 'TUN', '2026-12-15');
         $alert = $this->ageSeatAlert(SeatAlert::query()->create([
             'user_id' => $user->id,
             'origin' => 'TIP',
             'destination' => 'TUN',
             'route_key' => $routeKey,
             'watch_key' => SeatAlert::watchKeyFor($routeKey, '8U401', null, 'economy'),
-            'departure_date' => '2026-10-01',
+            'departure_date' => '2026-12-15',
             'flight_number' => '8U401',
             'cabin' => 'economy',
             'min_seats' => 2,
@@ -278,7 +327,7 @@ class TravelMarketingNotificationsTest extends TestCase
         $this->postJson('/api/v1/notifications/seat-alerts', [
             'origin' => 'TIP',
             'destination' => 'TUN',
-            'departure_date' => '2026-10-01',
+            'departure_date' => '2026-12-15',
             'min_seats' => 1,
         ])->assertOk();
 
@@ -293,14 +342,14 @@ class TravelMarketingNotificationsTest extends TestCase
         Event::fake([AbandonedFlightSearchDue::class, PriceAlertHit::class, SeatAlertAvailable::class, SeatAlertStillWatching::class]);
 
         $user = User::factory()->create(['account_type' => User::ACCOUNT_TYPE_CUSTOMER]);
-        $routeKey = TravelSearchIntent::routeKeyFor('TIP', 'TUN', '2026-10-01');
+        $routeKey = TravelSearchIntent::routeKeyFor('TIP', 'TUN', '2026-12-15');
         $this->ageSeatAlert(SeatAlert::query()->create([
             'user_id' => $user->id,
             'origin' => 'TIP',
             'destination' => 'TUN',
             'route_key' => $routeKey,
             'watch_key' => SeatAlert::watchKeyFor($routeKey, null, null, null),
-            'departure_date' => '2026-10-01',
+            'departure_date' => '2026-12-15',
             'min_seats' => 2,
             'is_active' => true,
         ]), 13);
@@ -310,7 +359,7 @@ class TravelMarketingNotificationsTest extends TestCase
             'origin' => 'TIP',
             'destination' => 'TUN',
             'route_key' => $routeKey,
-            'departure_date' => '2026-10-01',
+            'departure_date' => '2026-12-15',
             'last_seen_seats' => 4,
             'currency' => 'LYD',
             'last_searched_at' => now()->subMinutes(10),
@@ -359,14 +408,14 @@ class TravelMarketingNotificationsTest extends TestCase
         $user = User::factory()->create(['account_type' => User::ACCOUNT_TYPE_CUSTOMER]);
         Sanctum::actingAs($user);
 
-        $routeKey = TravelSearchIntent::routeKeyFor('TIP', 'TUN', '2026-10-01');
+        $routeKey = TravelSearchIntent::routeKeyFor('TIP', 'TUN', '2026-12-15');
         $alert = SeatAlert::query()->create([
             'user_id' => $user->id,
             'origin' => 'TIP',
             'destination' => 'TUN',
             'route_key' => $routeKey,
             'watch_key' => SeatAlert::watchKeyFor($routeKey, null, null, null),
-            'departure_date' => '2026-10-01',
+            'departure_date' => '2026-12-15',
             'min_seats' => 2,
             'is_active' => true,
         ]);

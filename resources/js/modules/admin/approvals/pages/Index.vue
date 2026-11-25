@@ -107,20 +107,13 @@ const snapshotLine = (approval) => {
 </script>
 
 <template>
-    <AdminLayout>
+    <AdminLayout
+        title="Approvals"
+        description="Review pending refunds, cancellations, and wallet movements before they affect ledgers and provider balances."
+    >
         <Head :title="t('Approvals')" />
 
         <section class="space-y-6">
-            <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <div>
-                    <p class="text-xs font-semibold uppercase tracking-[0.25em] text-[#2f6db8]">{{ t('Governance') }}</p>
-                    <h2 class="mt-3 text-2xl font-semibold text-slate-950">{{ t('Approvals') }}</h2>
-                    <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-                        {{ t('Review pending refunds, cancellations, and wallet movements before they affect ledgers and provider balances.') }}
-                    </p>
-                </div>
-            </div>
-
             <form class="flex flex-col gap-3 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm md:flex-row" @submit.prevent="applyFilters">
                 <select v-model="filterForm.status" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
                     <option value="all">{{ t('All statuses') }}</option>

@@ -158,20 +158,23 @@ watch(search, ensureSelection);
 </script>
 
 <template>
-    <section class="overflow-hidden rounded-[1.75rem] border border-slate-200 bg-white shadow-[0_12px_40px_rgba(15,23,42,0.04)]">
-        <div class="flex flex-col gap-3 border-b border-slate-100 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-            <h3 class="text-lg font-semibold tracking-tight text-slate-950">{{ t('Templates') }}</h3>
+    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div class="flex flex-col gap-3 border-b border-slate-200 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+            <div>
+                <h2 class="text-base font-semibold text-slate-950">{{ t('Templates') }}</h2>
+                <p class="mt-1 text-sm text-slate-500">{{ t('Create reusable notification content for campaigns.') }}</p>
+            </div>
             <AdminButton variant="secondary" size="sm" @click="syncTemplates">
                 {{ t('Sync') }}
             </AdminButton>
         </div>
 
-        <div class="p-5 sm:p-6">
+        <div class="p-4 sm:p-5">
             <input
                 v-model="search"
                 type="search"
                 :placeholder="t('Search…')"
-                class="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-[#2f6db8] focus:ring-4 focus:ring-[#2f6db8]/15"
+                class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none transition focus:border-[#2f6db8]"
             >
 
             <p v-if="filteredTemplates.length === 0" class="mt-10 text-center text-sm text-slate-500">

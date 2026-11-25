@@ -111,34 +111,37 @@ const openOrderPage = (order) => {
         title="Orders"
         description="Filter bookings and open any order for details."
     >
-        <section class="space-y-5">
-            <div class="admin-panel p-5 sm:p-6">
-                <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                        <p class="admin-eyebrow">{{ t('Booking Operations') }}</p>
-                        <h2 class="mt-1.5 text-xl font-semibold tracking-tight text-slate-950">{{ t('Orders pipeline') }}</h2>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2.5">
+        <section class="space-y-4">
+            <div class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div class="flex flex-col gap-3 border-b border-slate-200 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+                    <p class="text-sm text-slate-600">
+                        {{ t('Click any row to open the full booking record.') }}
+                    </p>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="rounded-xl bg-slate-950 px-3 py-2 text-xs font-semibold text-white sm:text-sm">
+                            {{ ordersCountLabel }}
+                        </div>
                         <Link
                             v-if="canAgentBook"
                             :href="route('admin.orders.book')"
-                            class="rounded-xl border border-[#2f6db8]/20 bg-[#2f6db8]/5 px-3.5 py-2 text-sm font-semibold text-[#2f6db8] transition hover:bg-[#2f6db8]/10"
+                            class="inline-flex items-center justify-center rounded-xl bg-[#255991] px-3.5 py-2 text-sm font-medium text-white transition hover:bg-[#2f6db8]"
                         >
                             {{ t('Book for customer') }}
                         </Link>
-                        <div class="rounded-xl bg-[#2f6db8] px-3.5 py-2 text-sm font-medium text-white">
-                            {{ ordersCountLabel }}
-                        </div>
                     </div>
                 </div>
 
-                <form class="mt-5 grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,14rem)_auto_auto] md:items-end" @submit.prevent="applyFilters">
+                <form
+                    class="grid gap-3 p-4 sm:p-5 md:grid-cols-[minmax(0,1fr)_minmax(10rem,14rem)_auto_auto] md:items-end"
+                    @submit.prevent="applyFilters"
+                >
                     <label class="space-y-1.5 text-sm font-medium text-slate-700">
                         <span>{{ t('Search') }}</span>
                         <input
                             v-model="filterForm.search"
                             type="search"
-                            class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#2f6db8] focus:ring-2 focus:ring-[#2f6db8]/20"
+                            class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#2f6db8]"
                             :placeholder="t('Reference, customer, provider, PNR, or ID')"
                         >
                     </label>
@@ -147,7 +150,7 @@ const openOrderPage = (order) => {
                         <span>{{ t('Status') }}</span>
                         <select
                             v-model="filterForm.status"
-                            class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-[#2f6db8] focus:ring-2 focus:ring-[#2f6db8]/20"
+                            class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-[#2f6db8]"
                         >
                             <option value="">{{ t('All statuses') }}</option>
                             <option v-for="status in statuses" :key="status.name" :value="status.name">
@@ -158,14 +161,14 @@ const openOrderPage = (order) => {
 
                     <button
                         type="submit"
-                        class="inline-flex items-center justify-center rounded-xl bg-[#2f6db8] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#255991]"
+                        class="inline-flex items-center justify-center rounded-xl bg-slate-950 px-3.5 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800"
                     >
-                        {{ t('Apply filter') }}
+                        {{ t('Apply') }}
                     </button>
 
                     <button
                         type="button"
-                        class="inline-flex items-center justify-center rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                        class="inline-flex items-center justify-center rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
                         @click="resetFilters"
                     >
                         {{ t('Reset') }}
@@ -178,25 +181,25 @@ const openOrderPage = (order) => {
                 :columns="canViewFinancials ? 7 : 6"
             />
 
-            <div v-else class="admin-panel overflow-hidden">
+            <div v-else class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <div class="hidden overflow-x-auto md:block">
                     <table class="min-w-full divide-y divide-slate-200">
-                        <thead class="bg-slate-50/80">
-                            <tr class="text-left text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
-                                <th class="px-5 py-3.5">{{ t('Reference') }}</th>
-                                <th class="px-5 py-3.5">{{ t('Customer') }}</th>
-                                <th class="px-5 py-3.5">{{ t('Provider') }}</th>
-                                <th class="px-5 py-3.5">{{ t('Status') }}</th>
-                                <th class="px-5 py-3.5">{{ t('Payment') }}</th>
-                                <th v-if="canViewFinancials" class="px-5 py-3.5">{{ t('Amount') }}</th>
-                                <th class="px-5 py-3.5">{{ t('Created') }}</th>
+                        <thead class="bg-slate-50">
+                            <tr class="text-left text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
+                                <th class="px-4 py-3">{{ t('Reference') }}</th>
+                                <th class="px-4 py-3">{{ t('Customer') }}</th>
+                                <th class="px-4 py-3">{{ t('Provider') }}</th>
+                                <th class="px-4 py-3">{{ t('Status') }}</th>
+                                <th class="px-4 py-3">{{ t('Payment') }}</th>
+                                <th v-if="canViewFinancials" class="px-4 py-3">{{ t('Amount') }}</th>
+                                <th class="px-4 py-3">{{ t('Created') }}</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100 text-sm text-slate-700">
                             <tr
                                 v-for="order in orders.data"
                                 :key="order.id"
-                                class="admin-row-hover group cursor-pointer bg-white align-top transition duration-150"
+                                class="group cursor-pointer bg-white align-top transition hover:bg-[#2f6db8]/5"
                                 role="link"
                                 :aria-label="`${t('Open order')} ${order.booking_reference || `#${order.id}`}`"
                                 tabindex="0"
@@ -204,40 +207,40 @@ const openOrderPage = (order) => {
                                 @keydown.enter.prevent="openOrderPage(order)"
                                 @keydown.space.prevent="openOrderPage(order)"
                             >
-                                <td class="px-5 py-4">
+                                <td class="px-4 py-3.5">
                                     <div class="font-semibold text-slate-950">{{ order.booking_reference || `${t('Order')} #${order.id}` }}</div>
-                                    <div class="mt-1 text-xs uppercase tracking-[0.14em] text-slate-500">
+                                    <div class="mt-0.5 text-[11px] uppercase tracking-[0.14em] text-slate-400">
                                         {{ order.ticket_number || t('Awaiting ticket number') }}
                                     </div>
                                 </td>
-                                <td class="px-5 py-4">
+                                <td class="px-4 py-3.5">
                                     <div class="font-medium text-slate-900">{{ order.customer.name }}</div>
-                                    <div class="mt-1 text-slate-500">{{ order.customer.email }}</div>
+                                    <div class="mt-0.5 text-slate-500">{{ order.customer.email }}</div>
                                 </td>
-                                <td class="px-5 py-4">
+                                <td class="px-4 py-3.5">
                                     <OrderProviderCell
                                         :flight="order.flight"
                                         :hotel="order.hotel"
                                         :provider-name="order.provider_name"
                                     />
                                 </td>
-                                <td class="px-5 py-4">
+                                <td class="px-4 py-3.5">
                                     <OrderStatusBadge :status="order.status" />
-                                    <div class="mt-2 text-xs uppercase tracking-[0.14em] text-slate-500">
+                                    <div class="mt-1.5 text-[11px] uppercase tracking-[0.14em] text-slate-400">
                                         {{ formatServiceType(order.service_type) }}
                                     </div>
                                 </td>
-                                <td class="px-5 py-4">
+                                <td class="px-4 py-3.5">
                                     <PaymentStatusBadge :status="order.payment_status" />
                                 </td>
-                                <td v-if="canViewFinancials" class="px-5 py-4 font-medium text-slate-900">
+                                <td v-if="canViewFinancials" class="px-4 py-3.5 font-medium tabular-nums text-slate-900">
                                     {{ formatMoney(order.total_amount, order.currency) }}
                                 </td>
-                                <td class="px-5 py-4 text-slate-500">{{ formatDateTime(order.created_at) }}</td>
+                                <td class="px-4 py-3.5 text-slate-500">{{ formatDateTime(order.created_at) }}</td>
                             </tr>
 
                             <tr v-if="orders.data.length === 0">
-                                <td :colspan="canViewFinancials ? 7 : 6" class="px-5 py-6">
+                                <td :colspan="canViewFinancials ? 7 : 6" class="px-4 py-6">
                                     <AdminEmptyState
                                         title="No orders matched the selected filters."
                                         description="Try adjusting your search or status filters to find the booking you need."
@@ -262,13 +265,13 @@ const openOrderPage = (order) => {
                         v-for="order in orders.data"
                         :key="`mobile-${order.id}`"
                         type="button"
-                        class="admin-row-hover block w-full px-4 py-4 text-start transition"
+                        class="block w-full px-4 py-4 text-start transition hover:bg-[#2f6db8]/5"
                         @click="openOrderPage(order)"
                     >
                         <div class="flex items-start justify-between gap-3">
                             <div class="min-w-0">
                                 <p class="font-semibold text-slate-950">{{ order.booking_reference || `${t('Order')} #${order.id}` }}</p>
-                                <p class="mt-1 text-xs uppercase tracking-[0.14em] text-slate-500">
+                                <p class="mt-1 text-[11px] uppercase tracking-[0.14em] text-slate-400">
                                     {{ order.ticket_number || t('Awaiting ticket number') }}
                                 </p>
                             </div>
@@ -282,10 +285,10 @@ const openOrderPage = (order) => {
 
                         <div class="mt-3 flex flex-wrap items-center gap-2 text-xs">
                             <PaymentStatusBadge :status="order.payment_status" />
-                            <span class="rounded-lg bg-slate-100 px-2.5 py-1 uppercase tracking-[0.12em] text-slate-600">
+                            <span class="rounded-lg bg-slate-100 px-2 py-1 uppercase tracking-[0.12em] text-slate-600">
                                 {{ formatServiceType(order.service_type) }}
                             </span>
-                            <span v-if="canViewFinancials" class="font-medium text-slate-900">
+                            <span v-if="canViewFinancials" class="font-medium tabular-nums text-slate-900">
                                 {{ formatMoney(order.total_amount, order.currency) }}
                             </span>
                         </div>
@@ -294,7 +297,7 @@ const openOrderPage = (order) => {
                     </button>
                 </div>
 
-                <div class="flex flex-col gap-3 border-t border-slate-200 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex flex-col gap-3 border-t border-slate-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                     <p class="text-sm text-slate-500">
                         {{ t('Showing') }} {{ orders.from ?? 0 }} {{ t('to') }} {{ orders.to ?? 0 }} {{ t('of') }} {{ orders.total }} {{ t('orders.') }}
                     </p>
@@ -305,8 +308,8 @@ const openOrderPage = (order) => {
                             v-for="link in orders.links"
                             :key="`${link.label}-${link.url}`"
                             :href="link.url"
-                            class="rounded-lg px-3 py-1.5 text-sm font-medium transition"
-                            :class="link.active ? 'bg-[#2f6db8] text-white' : 'border border-slate-200 text-slate-600 hover:bg-slate-50'"
+                            class="rounded-xl px-3 py-2 text-sm font-medium transition"
+                            :class="link.active ? 'bg-slate-950 text-white' : 'border border-slate-200 text-slate-600 hover:bg-slate-50'"
                             v-html="paginationLabel(link.label)"
                         />
                     </nav>

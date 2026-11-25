@@ -39,45 +39,38 @@ const statusLabel = (status) => {
 </script>
 
 <template>
-    <AdminLayout>
+    <AdminLayout
+        title="Partners"
+        description="Manage partner API keys and outbound webhooks for order and refund events."
+    >
         <Head :title="t('Partners')" />
 
         <section class="space-y-6">
-            <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                    <div>
-                        <p class="text-xs font-semibold uppercase tracking-[0.25em] text-[#2f6db8]">{{ t('Integrations') }}</p>
-                        <h2 class="mt-3 text-2xl font-semibold text-slate-950">{{ t('Partners') }}</h2>
-                        <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-                            {{ t('Manage partner API keys and outbound webhooks for order and refund events.') }}
-                        </p>
-                    </div>
-                    <Link
-                        v-if="can_manage"
-                        :href="route('admin.partners.create')"
-                        class="inline-flex items-center justify-center rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800"
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <form class="flex flex-1 flex-col gap-3 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm md:flex-row" @submit.prevent="applyFilters">
+                    <input
+                        v-model="filterForm.search"
+                        type="search"
+                        class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+                        :placeholder="t('Search name, slug, or email')"
                     >
-                        {{ t('Add partner') }}
-                    </Link>
-                </div>
-            </div>
-
-            <form class="flex flex-col gap-3 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm md:flex-row" @submit.prevent="applyFilters">
-                <input
-                    v-model="filterForm.search"
-                    type="search"
-                    class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
-                    :placeholder="t('Search name, slug, or email')"
+                    <select v-model="filterForm.status" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+                        <option value="">{{ t('All statuses') }}</option>
+                        <option value="active">{{ t('Active') }}</option>
+                        <option value="inactive">{{ t('Inactive') }}</option>
+                    </select>
+                    <button type="submit" class="rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800">
+                        {{ t('Search') }}
+                    </button>
+                </form>
+                <Link
+                    v-if="can_manage"
+                    :href="route('admin.partners.create')"
+                    class="inline-flex shrink-0 items-center justify-center rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800"
                 >
-                <select v-model="filterForm.status" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
-                    <option value="">{{ t('All statuses') }}</option>
-                    <option value="active">{{ t('Active') }}</option>
-                    <option value="inactive">{{ t('Inactive') }}</option>
-                </select>
-                <button type="submit" class="rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800">
-                    {{ t('Search') }}
-                </button>
-            </form>
+                    {{ t('Add partner') }}
+                </Link>
+            </div>
 
             <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
                 <div class="overflow-x-auto">

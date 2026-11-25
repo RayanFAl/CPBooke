@@ -30,45 +30,38 @@ const openSupplier = (supplier) => {
 </script>
 
 <template>
-    <AdminLayout>
+    <AdminLayout
+        title="Providers"
+        description="Start here: add each flight supplier once, then open their ledger and settlements from their profile."
+    >
         <Head :title="t('Providers')" />
 
         <section class="space-y-6">
-            <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                    <div>
-                        <p class="text-xs font-semibold uppercase tracking-[0.25em] text-[#2f6db8]">{{ t('Step 1') }}</p>
-                        <h2 class="mt-3 text-2xl font-semibold text-slate-950">{{ t('Providers') }}</h2>
-                        <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-                            {{ t('Start here: add each flight supplier once, then open their ledger and settlements from their profile.') }}
-                        </p>
-                    </div>
-                    <Link
-                        v-if="can_manage"
-                        :href="route('admin.suppliers.create')"
-                        class="inline-flex items-center justify-center rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800"
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <form class="flex flex-1 flex-col gap-3 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm md:flex-row" @submit.prevent="applyFilters">
+                    <input
+                        v-model="filterForm.search"
+                        type="search"
+                        class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+                        :placeholder="t('Search provider name')"
                     >
-                        {{ t('Add provider') }}
-                    </Link>
-                </div>
-            </div>
-
-            <form class="flex flex-col gap-3 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm md:flex-row" @submit.prevent="applyFilters">
-                <input
-                    v-model="filterForm.search"
-                    type="search"
-                    class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
-                    :placeholder="t('Search provider name')"
+                    <select v-model="filterForm.status" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+                        <option value="">{{ t('All statuses') }}</option>
+                        <option value="active">{{ t('Active') }}</option>
+                        <option value="inactive">{{ t('Inactive') }}</option>
+                    </select>
+                    <button type="submit" class="rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800">
+                        {{ t('Search') }}
+                    </button>
+                </form>
+                <Link
+                    v-if="can_manage"
+                    :href="route('admin.suppliers.create')"
+                    class="inline-flex shrink-0 items-center justify-center rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800"
                 >
-                <select v-model="filterForm.status" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
-                    <option value="">{{ t('All statuses') }}</option>
-                    <option value="active">{{ t('Active') }}</option>
-                    <option value="inactive">{{ t('Inactive') }}</option>
-                </select>
-                <button type="submit" class="rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800">
-                    {{ t('Search') }}
-                </button>
-            </form>
+                    {{ t('Add provider') }}
+                </Link>
+            </div>
 
             <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
                 <div class="overflow-x-auto">

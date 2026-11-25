@@ -12,7 +12,7 @@ const props = defineProps({
     options: { type: Object, required: true },
 });
 
-const { t, backArrow } = useAdminLocale();
+const { t } = useAdminLocale();
 const isEdit = computed(() => Boolean(props.offer?.id));
 
 const form = useForm({
@@ -80,19 +80,10 @@ const submit = () => {
 </script>
 
 <template>
-    <AdminLayout>
+    <AdminLayout :title="isEdit ? 'Edit offer' : 'Add offer'">
         <Head :title="isEdit ? t('Edit offer') : t('Add offer')" />
 
         <section class="mx-auto max-w-3xl space-y-6">
-            <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <Link :href="route('admin.home.index', { tab: 'offers' })" class="text-sm text-[#2f6db8] hover:underline">
-                    {{ backArrow }} {{ t('Back to home content') }}
-                </Link>
-                <h2 class="mt-3 text-2xl font-semibold text-slate-950">
-                    {{ isEdit ? t('Edit offer') : t('Add offer') }}
-                </h2>
-            </div>
-
             <form class="space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm" @submit.prevent="submit">
                 <div class="grid gap-4 md:grid-cols-2">
                     <div>

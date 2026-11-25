@@ -42,7 +42,7 @@ const retry = () => {
 </script>
 
 <template>
-    <AdminLayout>
+    <AdminLayout :title="`Approval #${approval.id}`">
         <Head :title="`${t('Approval')} #${approval.id}`" />
 
         <section class="space-y-6">
@@ -50,8 +50,7 @@ const retry = () => {
                 <Link :href="route('admin.approvals.index')" class="text-sm font-medium text-[#2f6db8] hover:text-[#255991]">
                     {{ backArrow }} {{ t('Approvals') }}
                 </Link>
-                <h2 class="mt-3 text-2xl font-semibold text-slate-950">{{ t('Approval') }} #{{ approval.id }}</h2>
-                <p class="mt-2 text-sm text-slate-600">
+                <p class="mt-3 text-sm text-slate-600">
                     {{ approval.type }} · {{ approval.entity_type }} #{{ approval.entity_id }} · {{ approval.status }}
                 </p>
 

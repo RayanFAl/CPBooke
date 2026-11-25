@@ -4,6 +4,7 @@ import AdminButton from '../../modules/admin/components/AdminButton.vue';
 import AdminInput from '../../modules/admin/components/AdminInput.vue';
 import AdminSelect from '../../modules/admin/components/AdminSelect.vue';
 import AdminTextarea from '../../modules/admin/components/AdminTextarea.vue';
+import AdminLocaleToggle from '../../modules/admin/components/AdminLocaleToggle.vue';
 import { useAdminLocale } from '../../modules/admin/composables/useAdminLocale';
 import { Head } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -39,7 +40,7 @@ const createForm = ref({
     message: '',
 });
 
-const { locale, isArabic, setLocale, t } = useAdminLocale();
+const { isArabic, t } = useAdminLocale();
 
 const chatCategories = [
     { value: 'booking_change', label: 'Booking Change' },
@@ -151,14 +152,6 @@ const groupedMessages = computed(() => messages.value.reduce((groups, message) =
 }, []));
 
 const attachmentLabel = computed(() => composerFile.value?.name || t('Attach file'));
-
-const toggleLocale = () => {
-    setLocale(locale.value === 'ar' ? 'en' : 'ar');
-};
-
-const localeToggleLabel = computed(() => (
-    locale.value === 'ar' ? t('Switch to English') : t('Switch to Arabic')
-));
 
 const loadTickets = async () => {
     loadingTickets.value = true;
@@ -434,20 +427,7 @@ onBeforeUnmount(() => {
                     <p class="mt-1 text-sm text-slate-500">{{ t('Chat with support from the web using the same live support API.') }}</p>
                 </div>
                 <div class="flex items-center gap-3">
-                    <button
-                        type="button"
-                        class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-                        :title="localeToggleLabel"
-                        :aria-label="localeToggleLabel"
-                        @click="toggleLocale"
-                    >
-                        <svg class="h-[18px] w-[18px]" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M10 3c3.866 0 7 3.134 7 7s-3.134 7-7 7-7-3.134-7-7 3.134-7 7-7Z" />
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M3.5 10h13" />
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M10 3c1.74 1.87 2.625 4.213 2.5 7-.125 2.787-.96 5.13-2.5 7" />
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M10 3c-1.74 1.87-2.625 4.213-2.5 7 .125 2.787.96 5.13 2.5 7" />
-                        </svg>
-                    </button>
+                    <AdminLocaleToggle tone="light" compact />
                     <span class="inline-flex rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-rose-700">{{ unreadTicketsCount }} {{ t('unread') }}</span>
                 </div>
             </div>

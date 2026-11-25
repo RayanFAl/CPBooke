@@ -68,17 +68,7 @@ const submit = () => {
     >
         <section class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
             <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <div>
-                    <p class="text-xs font-semibold uppercase tracking-[0.25em] text-[#2f6db8]">
-                        {{ t('Admin Onboarding') }}
-                    </p>
-                    <h2 class="mt-2 text-2xl font-semibold text-slate-950">{{ t('New back-office account') }}</h2>
-                    <p class="mt-2 text-sm leading-6 text-slate-600">
-                        {{ t('Each new administrative user must be created with an explicit role so module access stays deterministic from day one.') }}
-                    </p>
-                </div>
-
-                <form class="mt-8 space-y-6" @submit.prevent="submit">
+                <form class="space-y-6" @submit.prevent="submit">
                     <div>
                         <InputLabel for="full_name" :value="t('Full name')" />
                         <TextInput id="full_name" v-model="form.full_name" type="text" class="mt-2 block w-full" required autofocus />

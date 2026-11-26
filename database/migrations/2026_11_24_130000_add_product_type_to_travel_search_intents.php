@@ -29,21 +29,15 @@ return new class extends Migration
             })
             ->update(['product_type' => 'flight']);
 
-        $this->dropLegacyUnique();
+        $this->replaceUniqueIndex(
+            legacyColumns: ['user_id', 'route_key'],
+            newColumns: ['user_id', 'product_type', 'route_key'],
+            newIndexName: 'travel_search_intents_user_product_route_unique',
+        );
 
         Schema::table('travel_search_intents', function (Blueprint $table): void {
             $sm = Schema::getConnection()->getSchemaBuilder();
             $indexes = $sm->getIndexes('travel_search_intents');
-            $hasNewUnique = collect($indexes)->contains(
-                fn (array $index): bool => ($index['name'] ?? '') === 'travel_search_intents_user_product_route_unique'
-            );
-
-            if (! $hasNewUnique) {
-                $table->unique(
-                    ['user_id', 'product_type', 'route_key'],
-                    'travel_search_intents_user_product_route_unique'
-                );
-            }
 
             $hasProductIndex = collect($indexes)->contains(
                 fn (array $index): bool => ($index['name'] ?? '') === 'travel_search_intents_product_searched_index'
@@ -66,19 +60,16 @@ return new class extends Migration
 
         Schema::table('travel_search_intents', function (Blueprint $table): void {
             try {
-                $table->dropUnique('travel_search_intents_user_product_route_unique');
-            } catch (\Throwable) {
-            }
-
-            try {
                 $table->dropIndex('travel_search_intents_product_searched_index');
             } catch (\Throwable) {
             }
         });
 
-        Schema::table('travel_search_intents', function (Blueprint $table): void {
-            $table->unique(['user_id', 'route_key']);
-        });
+        $this->replaceUniqueIndex(
+            legacyColumns: ['user_id', 'product_type', 'route_key'],
+            newColumns: ['user_id', 'route_key'],
+            newIndexName: 'travel_search_intents_user_id_route_key_unique',
+        );
 
         Schema::table('travel_search_intents', function (Blueprint $table): void {
             if (Schema::hasColumn('travel_search_intents', 'criteria_json')) {
@@ -91,23 +82,74 @@ return new class extends Migration
         });
     }
 
-    private function dropLegacyUnique(): void
+    /**
+     * MySQL may use a composite unique on (user_id, ...) as the supporting index
+     * for the user_id foreign key. Dropping that unique without releasing the FK
+     * fails with error 1553, so drop/recreate the FK around the index swap.
+     */
+    private function replaceUniqueIndex(array $legacyColumns, array $newColumns, string $newIndexName): void
     {
         $sm = Schema::getConnection()->getSchemaBuilder();
         $indexes = $sm->getIndexes('travel_search_intents');
 
+        $hasNewUnique = collect($indexes)->contains(
+            fn (array $index): bool => ($index['name'] ?? '') === $newIndexName
+        );
+
+        $legacyIndexName = null;
         foreach ($indexes as $index) {
             $columns = $index['columns'] ?? [];
-            $isLegacy = ($index['unique'] ?? false)
-                && $columns === ['user_id', 'route_key'];
-
-            if (! $isLegacy) {
-                continue;
+            if (($index['unique'] ?? false) && $columns === $legacyColumns) {
+                $legacyIndexName = $index['name'];
+                break;
             }
+        }
 
-            Schema::table('travel_search_intents', function (Blueprint $table) use ($index): void {
-                $table->dropUnique($index['name']);
+        if ($hasNewUnique && $legacyIndexName === null) {
+            return;
+        }
+
+        $foreignKeyName = $this->userForeignKeyName();
+
+        Schema::table('travel_search_intents', function (Blueprint $table) use ($foreignKeyName): void {
+            if ($foreignKeyName) {
+                $table->dropForeign($foreignKeyName);
+            }
+        });
+
+        if ($legacyIndexName !== null) {
+            Schema::table('travel_search_intents', function (Blueprint $table) use ($legacyIndexName): void {
+                $table->dropUnique($legacyIndexName);
             });
         }
+
+        if (! $hasNewUnique) {
+            Schema::table('travel_search_intents', function (Blueprint $table) use ($newColumns, $newIndexName): void {
+                $table->unique($newColumns, $newIndexName);
+            });
+        }
+
+        Schema::table('travel_search_intents', function (Blueprint $table): void {
+            $table->foreign('user_id')
+                ->references('id')
+                ->on('users')
+                ->cascadeOnDelete();
+        });
+    }
+
+    private function userForeignKeyName(): ?string
+    {
+        $foreignKeys = Schema::getConnection()
+            ->getSchemaBuilder()
+            ->getForeignKeys('travel_search_intents');
+
+        foreach ($foreignKeys as $foreignKey) {
+            $columns = $foreignKey['columns'] ?? [];
+            if ($columns === ['user_id']) {
+                return $foreignKey['name'] ?? null;
+            }
+        }
+
+        return null;
     }
 };

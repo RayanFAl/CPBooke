@@ -26,10 +26,17 @@ class ApiAirportsTest extends TestCase
         $this->seedBooknowAirports();
     }
 
-    public function test_guest_cannot_list_airports(): void
+    public function test_guest_can_list_airports_without_token(): void
     {
+        FeaturedAirport::query()->create([
+            'airport_key' => 'IATA:TIP',
+            'sort_order' => 1,
+        ]);
+
         $this->getJson('/api/v1/airports')
-            ->assertUnauthorized();
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.airports.0.code', 'TIP');
     }
 
     public function test_customer_can_fetch_featured_airports(): void

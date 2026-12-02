@@ -43,7 +43,7 @@ class AdminHotelLookupService
             if ($this->isTunisiaQuery($raw, $apiQuery)) {
                 $cities = $this->mergeCities(
                     $cities,
-                    $this->expandTunisiaCities($config),
+                    $this->expandTunisiaCities(),
                 );
             }
 
@@ -558,42 +558,34 @@ class AdminHotelLookupService
     }
 
     /**
+     * Curated Agency city ids — avoid N sequential autocomplete calls (timeouts
+     * when the operator searches «تونس» / Tunis / Tunisia).
+     *
      * @return list<array{city_id: string, city: string, city_ar: string|null, country: string|null}>
      */
-    private function expandTunisiaCities(ProviderApiConfig $config): array
+    private function expandTunisiaCities(): array
     {
-        $names = [
-            'Tunis',
-            'Sousse',
-            'Hammamet',
-            'Djerba',
-            'Sfax',
-            'Monastir',
-            'Nabeul',
-            'Mahdia',
-            'Bizerte',
-            'Gabes',
-            'Kairouan',
-            'Tabarka',
-            'Tozeur',
-            'Houmt Souk',
+        $labels = $this->arabicLabelsByEnglishCity();
+
+        $cities = [
+            ['city_id' => '4530', 'city' => 'Tunis'],
+            ['city_id' => '4804', 'city' => 'Sousse'],
+            ['city_id' => '17160', 'city' => 'Hammamet'],
+            ['city_id' => '1067', 'city' => 'Djerba'],
+            ['city_id' => '4738', 'city' => 'Sfax'],
+            ['city_id' => '17161', 'city' => 'Monastir'],
+            ['city_id' => '3160', 'city' => 'Nabeul'],
+            ['city_id' => '2773', 'city' => 'Mahdia'],
         ];
 
-        $out = [];
-        foreach ($names as $name) {
-            foreach ($this->fetchCities($config, $name) as $city) {
-                $country = mb_strtolower((string) ($city['country'] ?? ''));
-                if ($country !== '' && ! str_contains($country, 'tunisia') && ! str_contains($country, 'tunisie')) {
-                    // Keep exact name matches even if country missing; skip clear mismatches.
-                    if (mb_strtolower($city['city']) !== mb_strtolower($name)) {
-                        continue;
-                    }
-                }
-                $out[] = $city;
-            }
-        }
-
-        return $out;
+        return array_map(static function (array $city) use ($labels): array {
+            return [
+                'city_id' => $city['city_id'],
+                'city' => $city['city'],
+                'city_ar' => $labels[$city['city']] ?? null,
+                'country' => 'TUNISIA',
+            ];
+        }, $cities);
     }
 
     /**

@@ -52,3 +52,7 @@ php artisan monitoring:dispatch health
 ## Tables
 - `system_health_checks` — probe history
 - `application_events` — exceptions, slow requests, system alerts
+- `user_api_logs` — per-user API request/response traffic (Admin → API Traffic)
+
+### User API traffic logging
+Enabled by default via `USER_API_LOGGING_ENABLED=true`. Every `/api/*` call stores method, path, user, status, duration, IP, redacted request/response bodies. Retention: `USER_API_LOGGING_RETENTION_DAYS` (cleaned by `CleanupMonitoringDataJob`).

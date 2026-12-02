@@ -281,6 +281,14 @@ class User extends Authenticatable
     }
 
     /**
+     * Get API request/response traffic logs for this user.
+     */
+    public function apiLogs(): HasMany
+    {
+        return $this->hasMany(UserApiLog::class)->latest('id');
+    }
+
+    /**
      * Get the saved passengers owned by the user.
      */
     public function savedPassengers(): HasMany

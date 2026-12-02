@@ -234,6 +234,11 @@ export const pageHelpEntries = [
         ar: 'من غيّر ماذا ومتى ومن أين. للتحقيقات فقط — لا يغيّر البيانات.',
     },
     {
+        match: 'admin.api-traffic',
+        en: 'Every mobile/API request and response per user for technical debugging. Secrets are redacted.',
+        ar: 'كل طلب واستجابة API لكل مستخدم للمراجعة التقنية. الأسرار تُخفى تلقائياً.',
+    },
+    {
         match: 'admin.partners.show',
         en: 'This partner’s API keys and webhooks. Keys let their system query orders. Webhooks notify them of payments and refunds.',
         ar: 'مفاتيح هذا الشريك وويب هوكه. المفتاح يسمح لنظامهم بالاستعلام عن الطلبات. الويب هوك يُعلمهم بالدفع والاسترداد.',

@@ -32,6 +32,7 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\EnsureApiNotInMaintenance::class,
             \App\Http\Middleware\RejectInactiveOrDeletedApiUsers::class,
             \App\Http\Middleware\RecordSlowRequests::class,
+            \App\Http\Middleware\RecordUserApiTraffic::class,
         ]);
 
         $middleware->alias([

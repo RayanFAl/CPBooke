@@ -257,6 +257,13 @@ export const navigationItems = [
                 icon: 'governance',
             },
             {
+                label: 'API Traffic',
+                route: 'admin.api-traffic.index',
+                startsWith: '/admin/api-traffic',
+                permission: 'audit.view',
+                icon: 'monitoring',
+            },
+            {
                 label: 'Settings',
                 route: 'admin.settings.index',
                 startsWith: '/admin/settings',

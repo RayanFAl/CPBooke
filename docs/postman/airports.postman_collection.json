@@ -2,7 +2,7 @@
 	"info": {
 		"_postman_id": "airports-api",
 		"name": "CPBooke - Airports API",
-		"description": "Simplified airports API for mobile.\n\n- GET /airports (no q/search) → featured airports in `data.airports`\n- GET /airports/featured → same featured list in `data.featured`\n- GET /airports?q=... or ?search=... → search with pagination",
+		"description": "Public airports API for mobile (no auth required).\n\n- GET /airports (no q/search) → featured airports in `data.airports`\n- GET /airports/featured → same featured list in `data.featured`\n- GET /airports?q=... or ?search=... → search with pagination\n- GET /airports/nearby → nearby airports",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 	},
 	"variable": [
@@ -11,45 +11,11 @@
 			"value": "http://localhost:8000/api/v1"
 		},
 		{
-			"key": "token",
-			"value": ""
-		},
-		{
 			"key": "search_query",
 			"value": "Tripoli"
 		}
 	],
 	"item": [
-		{
-			"name": "Auth - Login (get token)",
-			"event": [
-				{
-					"listen": "test",
-					"script": {
-						"type": "text/javascript",
-						"exec": [
-							"const json = pm.response.json();",
-							"if (json.data && json.data.token) {",
-							"    pm.collectionVariables.set('token', json.data.token);",
-							"}"
-						]
-					}
-				}
-			],
-			"request": {
-				"method": "POST",
-				"header": [
-					{ "key": "Accept", "value": "application/json" },
-					{ "key": "Content-Type", "value": "application/json" }
-				],
-				"body": {
-					"mode": "raw",
-					"raw": "{\n  \"login\": \"customer@example.com\",\n  \"password\": \"password\",\n  \"device_name\": \"Postman\"\n}"
-				},
-				"url": "{{base_url}}/auth/login"
-			},
-			"response": []
-		},
 		{
 			"name": "Best Locations (featured)",
 			"event": [
@@ -70,11 +36,10 @@
 			"request": {
 				"method": "GET",
 				"header": [
-					{ "key": "Accept", "value": "application/json" },
-					{ "key": "Authorization", "value": "Bearer {{token}}" }
+					{ "key": "Accept", "value": "application/json" }
 				],
 				"url": "{{base_url}}/airports/featured",
-				"description": "Use on the mobile home screen.\n\nExample item:\n```json\n{\n  \"code\": \"TIP\",\n  \"order\": 1,\n  \"name\": { \"en\": \"...\", \"ar\": \"...\", \"fr\": \"...\" },\n  \"city\": { \"en\": \"Tripoli\", \"ar\": null, \"fr\": null },\n  \"country\": { \"code\": \"LY\", \"name\": { \"en\": \"Libya\", \"ar\": null, \"fr\": null } }\n}\n```"
+				"description": "Public — no token.\n\nUse on the mobile home screen.\n\nExample item:\n```json\n{\n  \"code\": \"TIP\",\n  \"order\": 1,\n  \"name\": { \"en\": \"...\", \"ar\": \"...\", \"fr\": \"...\" },\n  \"city\": { \"en\": \"Tripoli\", \"ar\": null, \"fr\": null },\n  \"country\": { \"code\": \"LY\", \"name\": { \"en\": \"Libya\", \"ar\": null, \"fr\": null } }\n}\n```"
 			},
 			"response": []
 		},
@@ -98,11 +63,10 @@
 			"request": {
 				"method": "GET",
 				"header": [
-					{ "key": "Accept", "value": "application/json" },
-					{ "key": "Authorization", "value": "Bearer {{token}}" }
+					{ "key": "Accept", "value": "application/json" }
 				],
 				"url": "{{base_url}}/airports",
-				"description": "Mobile airport picker default load.\n\nWithout `q`, returns admin featured airports (max 10) in `data.airports`."
+				"description": "Public — no token.\n\nMobile airport picker default load.\n\nWithout `q`, returns admin featured airports (max 10) in `data.airports`."
 			},
 			"response": []
 		},
@@ -111,8 +75,7 @@
 			"request": {
 				"method": "GET",
 				"header": [
-					{ "key": "Accept", "value": "application/json" },
-					{ "key": "Authorization", "value": "Bearer {{token}}" }
+					{ "key": "Accept", "value": "application/json" }
 				],
 				"url": {
 					"raw": "{{base_url}}/airports?search={{search_query}}&page=1&per_page=20",
@@ -124,7 +87,7 @@
 						{ "key": "per_page", "value": "20" }
 					]
 				},
-				"description": "Use when the user searches for an airport.\n\nAccepts `search` (mobile) or `q` (legacy)."
+				"description": "Public — no token.\n\nUse when the user searches for an airport.\n\nAccepts `search` (mobile) or `q` (legacy)."
 			},
 			"response": []
 		}

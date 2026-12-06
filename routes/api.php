@@ -11,6 +11,7 @@ Route::prefix('v1')
         require __DIR__.'/api/v1/auth.php';
         require __DIR__.'/api/v1/ai.php';
         require __DIR__.'/api/v1/favorites.php';
+        require __DIR__.'/api/v1/flights.php';
         require __DIR__.'/api/v1/home.php';
         require __DIR__.'/api/v1/catalog.php';
         require __DIR__.'/api/v1/content.php';

@@ -50,6 +50,8 @@ return [
     'endpoint_catalog' => [
         'flight.search' => ['service' => 'flight', 'method' => 'POST', 'path' => '/flights/search', 'label' => 'Search Flights'],
         'flight.results' => ['service' => 'flight', 'method' => 'GET', 'path' => '/flights/results/{search_uuid}', 'label' => 'Fetch Results'],
+        'flight.roundtrip_search' => ['service' => 'flight', 'method' => 'POST', 'path' => '/flights/roundtrip-search', 'label' => 'Round-trip Search Flights'],
+        'flight.roundtrip_results' => ['service' => 'flight', 'method' => 'GET', 'path' => '/flights/roundtrip-results/{search_uuid}', 'label' => 'Fetch Round-trip Results'],
         'flight.price' => ['service' => 'flight', 'method' => 'POST', 'path' => '/flights/price', 'label' => 'Price Flight'],
         'flight.select' => ['service' => 'flight', 'method' => 'POST', 'path' => '/flights/select', 'label' => 'Select Flight'],
         'flight.book' => ['service' => 'flight', 'method' => 'POST', 'path' => '/flights/book', 'label' => 'Book Flight'],

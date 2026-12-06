@@ -1,0 +1,21 @@
+{
+  "success": true,
+  "data": {
+    "cache": {
+      "status": "miss",
+      "cache_key": "MJI|TUN|2026-12-24|2026-12-31|1|0|0|economy",
+      "cached_at": null,
+      "expires_at": null,
+      "refreshing": true,
+      "search_id": "fsc_01JGF8EXAMPLE",
+      "poll_after_ms": 1500,
+      "age_seconds": null
+    },
+    "offers": [],
+    "booking": {
+      "session_usable": false,
+      "next": "poll",
+      "message": "GET /flights/search-cache/{search_id} until offers are ready"
+    }
+  }
+}

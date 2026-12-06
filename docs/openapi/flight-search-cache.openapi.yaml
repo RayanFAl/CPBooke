@@ -1,0 +1,372 @@
+openapi: 3.0.3
+info:
+  title: booke.ly Flight Search Cache
+  version: 1.0.0
+  description: |
+    Display cache (≤1h, SWR) + ensure-session for live booking.
+    Contract locked 2026-12-06. See docs/flight-search-cache.md.
+servers:
+  - url: https://booke.ly/api/v1
+security:
+  - bearerAuth: []
+paths:
+  /flights/search-cache:
+    post:
+      operationId: flightSearchCache
+      summary: Cached flight offer cards (display only)
+      tags: [Flights]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlightSearchCacheRequest'
+            examples:
+              roundtrip:
+                $ref: '#/components/examples/SearchCacheRequest'
+      responses:
+        '200':
+          description: Cache hit or synchronous miss fill
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlightSearchCacheSuccessEnvelope'
+              examples:
+                fresh:
+                  $ref: '#/components/examples/SearchCacheFreshHit'
+                stale:
+                  $ref: '#/components/examples/SearchCacheStaleHit'
+        '202':
+          description: Async miss — poll search_id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlightSearchCacheSuccessEnvelope'
+              examples:
+                asyncMiss:
+                  $ref: '#/components/examples/SearchCacheAsyncMiss'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '502':
+          description: Provider unavailable and no cache
+        '504':
+          description: Provider timeout without async handle
+  /flights/search-cache/{search_id}:
+    get:
+      operationId: flightSearchCachePoll
+      summary: Poll async search-cache job
+      tags: [Flights]
+      parameters:
+        - name: search_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Job complete with offers
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlightSearchCacheSuccessEnvelope'
+        '202':
+          description: Still refreshing
+        '404':
+          description: Unknown or expired search_id
+        '410':
+          description: Job failed / abandoned
+  /flights/ensure-session:
+    post:
+      operationId: flightEnsureSession
+      summary: Mint a fresh agency session and remap an offer
+      tags: [Flights]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlightEnsureSessionRequest'
+            examples:
+              remap:
+                $ref: '#/components/examples/EnsureSessionRequest'
+      responses:
+        '200':
+          description: Live session + matched offer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlightEnsureSessionSuccessEnvelope'
+              examples:
+                success:
+                  $ref: '#/components/examples/EnsureSessionSuccess'
+        '404':
+          description: Offer no longer available
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfferUnavailableEnvelope'
+              examples:
+                gone:
+                  $ref: '#/components/examples/EnsureSessionUnavailable'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum
+  responses:
+    Unauthenticated:
+      description: Missing or invalid bearer token
+    ValidationFailed:
+      description: Request validation failed
+  schemas:
+    FlightSearchCacheRequest:
+      type: object
+      required: [origin, destination, date]
+      properties:
+        origin:
+          type: string
+          example: MJI
+        destination:
+          type: string
+          example: TUN
+        date:
+          type: string
+          format: date
+        return_date:
+          type: string
+          format: date
+          nullable: true
+        adults:
+          type: integer
+          minimum: 1
+          default: 1
+        children:
+          type: integer
+          minimum: 0
+          default: 0
+        infants:
+          type: integer
+          minimum: 0
+          default: 0
+        cabin_class:
+          type: string
+          enum: [economy, business, first, all]
+          default: all
+        force_refresh:
+          type: boolean
+          default: false
+    FlightEnsureSessionRequest:
+      allOf:
+        - $ref: '#/components/schemas/FlightSearchCacheRequest'
+        - type: object
+          required: [offer_signature]
+          properties:
+            offer_signature:
+              type: string
+            preferred_provider_id:
+              type: integer
+              nullable: true
+            force_refresh:
+              type: boolean
+              description: Ignored on ensure-session; kept for shape reuse
+    CacheMeta:
+      type: object
+      required: [status, refreshing]
+      properties:
+        status:
+          type: string
+          enum: [fresh, stale, miss]
+        cache_key:
+          type: string
+          nullable: true
+        cached_at:
+          type: string
+          format: date-time
+          nullable: true
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        refreshing:
+          type: boolean
+        age_seconds:
+          type: integer
+          nullable: true
+        search_id:
+          type: string
+          nullable: true
+        poll_after_ms:
+          type: integer
+          nullable: true
+    BookingGate:
+      type: object
+      required: [session_usable, next]
+      properties:
+        session_usable:
+          type: boolean
+          description: Always false on search-cache responses
+        next:
+          type: string
+          enum: [ensure-session, poll]
+        message:
+          type: string
+    CachedOffer:
+      type: object
+      required: [offer_signature, provider_id, display]
+      properties:
+        offer_signature:
+          type: string
+        provider_id:
+          type: integer
+        provider_code:
+          type: string
+        provider_name:
+          type: string
+          nullable: true
+        one_way:
+          type: boolean
+        trip_type:
+          type: string
+          enum: [oneway, roundtrip]
+        display:
+          type: object
+          additionalProperties: true
+        itineraries:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        card_payload:
+          type: object
+          additionalProperties: true
+          description: Booknow-shaped JSON with live session fields stripped
+    FlightSearchCacheData:
+      type: object
+      required: [cache, offers, booking]
+      properties:
+        cache:
+          $ref: '#/components/schemas/CacheMeta'
+        offers:
+          type: array
+          items:
+            $ref: '#/components/schemas/CachedOffer'
+        booking:
+          $ref: '#/components/schemas/BookingGate'
+    FlightSearchCacheSuccessEnvelope:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/FlightSearchCacheData'
+    FlightEnsureSessionData:
+      type: object
+      required: [session, offer]
+      properties:
+        session:
+          type: object
+          required: [search_uuid, session_usable]
+          properties:
+            search_uuid:
+              type: string
+              format: uuid
+            started_at:
+              type: string
+              format: date-time
+            session_usable:
+              type: boolean
+              enum: [true]
+            expires_hint_seconds:
+              type: integer
+        offer:
+          type: object
+          required: [offer_signature, booking_session_uuid, matched]
+          properties:
+            offer_signature:
+              type: string
+            provider_id:
+              type: integer
+            provider_code:
+              type: string
+            booking_session_uuid:
+              type: string
+            card_payload:
+              type: object
+              additionalProperties: true
+            matched:
+              type: boolean
+            match_method:
+              type: string
+              enum: [offer_id, segment_signature]
+        price_delta:
+          type: object
+          properties:
+            cached_total:
+              type: string
+            live_total:
+              type: string
+            currency:
+              type: string
+            changed:
+              type: boolean
+    FlightEnsureSessionSuccessEnvelope:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/FlightEnsureSessionData'
+    OfferUnavailableEnvelope:
+      type: object
+      required: [success, code, message]
+      properties:
+        success:
+          type: boolean
+          enum: [false]
+        code:
+          type: string
+          enum: [offer_unavailable]
+        message:
+          type: string
+        data:
+          type: object
+          properties:
+            offer_signature:
+              type: string
+            alternatives_hint:
+              type: string
+  examples:
+    SearchCacheRequest:
+      summary: Round-trip MJI→TUN
+      externalValue: ../examples/flight-search-cache/search-cache.request.json
+    SearchCacheFreshHit:
+      summary: Fresh cache hit
+      externalValue: ../examples/flight-search-cache/search-cache.fresh-hit.response.json
+    SearchCacheStaleHit:
+      summary: Stale hit with SWR
+      externalValue: ../examples/flight-search-cache/search-cache.stale-hit.response.json
+    SearchCacheAsyncMiss:
+      summary: Async miss 202
+      externalValue: ../examples/flight-search-cache/search-cache.async-miss.response.json
+    EnsureSessionRequest:
+      summary: Remap before select
+      externalValue: ../examples/flight-search-cache/ensure-session.request.json
+    EnsureSessionSuccess:
+      summary: Live session minted
+      externalValue: ../examples/flight-search-cache/ensure-session.success.response.json
+    EnsureSessionUnavailable:
+      summary: Offer gone
+      externalValue: ../examples/flight-search-cache/ensure-session.unavailable.response.json

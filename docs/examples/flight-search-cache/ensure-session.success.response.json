@@ -1,0 +1,35 @@
+{
+  "success": true,
+  "data": {
+    "session": {
+      "search_uuid": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "started_at": "2026-12-06T12:55:01Z",
+      "session_usable": true,
+      "expires_hint_seconds": 720
+    },
+    "offer": {
+      "offer_signature": "8U|801|MJI|TUN|2026-12-24T08:30:00",
+      "provider_id": 12,
+      "provider_code": "8U",
+      "booking_session_uuid": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "card_payload": {
+        "offer_id": "off_live_999",
+        "airline_code": "8U",
+        "pricing": {
+          "total": 875,
+          "currency": "LYD",
+          "cabin": "economy",
+          "method": "roundtrip"
+        }
+      },
+      "matched": true,
+      "match_method": "offer_id"
+    },
+    "price_delta": {
+      "cached_total": "850.00",
+      "live_total": "875.00",
+      "currency": "LYD",
+      "changed": true
+    }
+  }
+}

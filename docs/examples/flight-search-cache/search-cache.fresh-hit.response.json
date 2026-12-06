@@ -1,0 +1,61 @@
+{
+  "success": true,
+  "data": {
+    "cache": {
+      "status": "fresh",
+      "cache_key": "MJI|TUN|2026-12-24|2026-12-31|1|0|0|economy",
+      "cached_at": "2026-12-06T12:50:00Z",
+      "expires_at": "2026-12-06T13:50:00Z",
+      "refreshing": false,
+      "age_seconds": 180
+    },
+    "offers": [
+      {
+        "offer_signature": "8U|801|MJI|TUN|2026-12-24T08:30:00",
+        "provider_id": 12,
+        "provider_code": "8U",
+        "provider_name": "Africana",
+        "one_way": false,
+        "trip_type": "roundtrip",
+        "display": {
+          "airline_code": "8U",
+          "flight_number": "801",
+          "origin": "MJI",
+          "destination": "TUN",
+          "departure_at": "2026-12-24T08:30:00",
+          "arrival_at": "2026-12-24T10:45:00",
+          "duration_minutes": 135,
+          "stops": 0,
+          "cabin": "economy",
+          "seats_left": 4,
+          "price": {
+            "total": "850.00",
+            "currency": "LYD",
+            "base": "800.00",
+            "tax": "50.00"
+          },
+          "baggage": {
+            "cabin": "1×7kg",
+            "checked": "1×23kg"
+          }
+        },
+        "itineraries": [],
+        "card_payload": {
+          "offer_id": "off_abc123",
+          "airline_code": "8U",
+          "pricing": {
+            "total": 850,
+            "currency": "LYD",
+            "cabin": "economy",
+            "method": "roundtrip"
+          }
+        }
+      }
+    ],
+    "booking": {
+      "session_usable": false,
+      "next": "ensure-session",
+      "message": "Call POST /flights/ensure-session before select/price"
+    }
+  }
+}

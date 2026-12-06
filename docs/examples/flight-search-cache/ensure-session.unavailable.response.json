@@ -1,0 +1,9 @@
+{
+  "success": false,
+  "message": "Selected offer is no longer available",
+  "code": "offer_unavailable",
+  "data": {
+    "offer_signature": "8U|801|MJI|TUN|2026-12-24T08:30:00",
+    "alternatives_hint": "Re-run search-cache or show fum_fare_expired"
+  }
+}

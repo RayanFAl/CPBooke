@@ -1,0 +1,24 @@
+{
+  "success": true,
+  "message": "Calendar hints fetched successfully.",
+  "data": {
+    "origin": "MJI",
+    "destination": "TUN",
+    "month": "2026-12",
+    "currency": "LYD",
+    "hints": {
+      "2026-12-01": null,
+      "2026-12-02": 920.0,
+      "2026-12-24": 850.0
+    },
+    "meta": {
+      "ttl_seconds": 1209600,
+      "stale_seconds": 86400,
+      "cabin_class": "economy",
+      "adults": 1,
+      "children": 0,
+      "infants": 0,
+      "updated_policy": "min_price_with_stale_overwrite"
+    }
+  }
+}

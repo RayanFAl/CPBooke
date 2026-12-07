@@ -35,5 +35,7 @@ Route::prefix('admin')
         require base_path('routes/admin/catalog.php');
         require base_path('routes/admin/content.php');
         require base_path('routes/admin/airports.php');
+        require base_path('routes/admin/flight-calendar.php');
         require base_path('routes/admin/mobile-app.php');
+        require base_path('routes/admin/debug-logs.php'); // TEMPORARY — remove after review
     });

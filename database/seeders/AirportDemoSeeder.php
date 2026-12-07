@@ -2,12 +2,21 @@
 
 namespace Database\Seeders;
 
+use App\Models\FeaturedAirport;
+use App\Support\Airports\AirportKey;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 class AirportDemoSeeder extends Seeder
 {
+    /**
+     * Minimum featured set for local/mobile (order matches product list).
+     *
+     * @var list<string>
+     */
+    private const FEATURED_IATA = ['MJI', 'BEN', 'MRA', 'SEB', 'TUN', 'IST'];
+
     public function run(): void
     {
         if (! Schema::hasTable('booknow_airports')) {
@@ -35,7 +44,36 @@ class AirportDemoSeeder extends Seeder
             }
         }
 
-        $this->command?->info("Airport demo data ready. Inserted: {$imported}, updated: {$updated}.");
+        $featured = $this->seedFeatured();
+
+        $this->command?->info(
+            "Airport demo data ready. Inserted: {$imported}, updated: {$updated}, featured: {$featured}."
+        );
+    }
+
+    private function seedFeatured(): int
+    {
+        if (! Schema::hasTable('featured_airports')) {
+            return 0;
+        }
+
+        FeaturedAirport::query()->delete();
+
+        $count = 0;
+        foreach (self::FEATURED_IATA as $index => $iata) {
+            $key = AirportKey::fromCodes($iata, null);
+            if ($key === null) {
+                continue;
+            }
+
+            FeaturedAirport::query()->create([
+                'airport_key' => $key,
+                'sort_order' => $index + 1,
+            ]);
+            $count++;
+        }
+
+        return $count;
     }
 
     /**
@@ -72,6 +110,8 @@ class AirportDemoSeeder extends Seeder
             'country_name_fr' => $airport['country_name_fr'] ?? null,
             'type' => $airport['type'] ?? null,
             'scheduled_service' => $airport['scheduled_service'] ?? null,
+            'latitude_deg' => $airport['latitude_deg'] ?? null,
+            'longitude_deg' => $airport['longitude_deg'] ?? null,
             'translation_status' => 'complete',
         ];
     }

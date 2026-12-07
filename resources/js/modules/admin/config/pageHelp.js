@@ -149,6 +149,11 @@ export const pageHelpEntries = [
         ar: 'هل واجهات المزوّدين سليمة؟ تظهر هنا المهلات ونسب الأخطاء حتى يتدخل التشغيل قبل فشل الحجوزات.',
     },
     {
+        match: 'admin.flight-calendar',
+        en: 'Preview calendar fares by route and month. Fill missing days via the queue, and adjust cache TTL from the side rail.',
+        ar: 'معاينة أسعار التقويم حسب المسار والشهر. عبّئ الأيام الناقصة عبر الطابور، وعدّل مدة الكاش من الشريط الجانبي.',
+    },
+    {
         match: 'admin.airports.create',
         en: 'Add an airport used in search and featured lists.',
         ar: 'أضف مطاراً يُستخدم في البحث والقوائم المميزة.',

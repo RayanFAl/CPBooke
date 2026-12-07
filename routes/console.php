@@ -9,6 +9,7 @@ use App\Jobs\RetryFailedNotificationsJob;
 use App\Jobs\RunSystemHealthProbesJob;
 use App\Jobs\SendBookingReminderNotificationsJob;
 use App\Jobs\SendDailyFxSalesReportJob;
+use App\Modules\Api\Flights\Jobs\WarmFlightCalendarHintsJob;
 use App\Modules\Notifications\Services\TravelMarketingService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -32,3 +33,10 @@ Schedule::job(new CleanupMonitoringDataJob)->dailyAt('02:30');
 Schedule::job(new ProcessScheduledAccountDeletionsJob)->dailyAt('03:30');
 Schedule::command('backup:database --keep=14')->dailyAt('01:15');
 Schedule::command('saved-passengers:purge-passport-images')->dailyAt('03:10');
+
+// Flight calendar fare hints warm (opt-in via FLIGHT_CALENDAR_HINTS_WARM_ENABLED).
+Schedule::job(new WarmFlightCalendarHintsJob)
+    ->dailyAt('00:00')
+    ->timezone((string) config('flights.calendar_hints.warm_timezone', 'Africa/Tripoli'))
+    ->when(fn (): bool => (bool) config('flights.calendar_hints.warm_enabled', false))
+    ->name('flights-calendar-hints-warm');

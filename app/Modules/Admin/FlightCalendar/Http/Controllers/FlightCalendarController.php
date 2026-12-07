@@ -1,0 +1,326 @@
+<?php
+
+namespace App\Modules\Admin\FlightCalendar\Http\Controllers;
+
+use App\Http\Controllers\Controller;
+use App\Models\FeaturedAirport;
+use App\Modules\Admin\FlightCalendar\Jobs\FillFlightCalendarDayJob;
+use App\Modules\Admin\FlightCalendar\Support\FlightCalendarFillProgress;
+use App\Modules\Admin\FlightCalendar\Support\FlightCalendarQueueWorker;
+use App\Modules\Api\Flights\Services\FlightCacheSettings;
+use App\Modules\Api\Flights\Services\FlightCalendarHintsService;
+use App\Modules\Api\Flights\Services\FlightSearchCacheRepository;
+use App\Modules\Api\Flights\Support\FlightSearchCacheKey;
+use App\Support\Airports\AirportKey;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class FlightCalendarController extends Controller
+{
+    public function index(Request $request, FlightCalendarHintsService $hints): Response
+    {
+        $airportOptions = $this->airportOptions();
+        $validCodes = collect($airportOptions)->pluck('code')->filter()->values()->all();
+
+        $origin = strtoupper(trim((string) $request->query('origin', 'MJI')));
+        $destination = strtoupper(trim((string) $request->query('destination', 'TUN')));
+        $month = trim((string) $request->query('month', Carbon::now('Africa/Tripoli')->format('Y-m')));
+        $cabin = strtolower(trim((string) $request->query('cabin_class', 'economy')));
+        $adults = max(1, (int) $request->query('adults', 1));
+
+        if (! preg_match('/^\d{4}-\d{2}$/', $month)) {
+            $month = Carbon::now('Africa/Tripoli')->format('Y-m');
+        }
+        if (! in_array($cabin, ['economy', 'business', 'first', 'all'], true)) {
+            $cabin = 'economy';
+        }
+
+        if ($validCodes !== []) {
+            if (! in_array($origin, $validCodes, true)) {
+                $origin = in_array('MJI', $validCodes, true) ? 'MJI' : $validCodes[0];
+            }
+            if (! in_array($destination, $validCodes, true) || $destination === $origin) {
+                $destination = in_array('TUN', $validCodes, true) && 'TUN' !== $origin
+                    ? 'TUN'
+                    : (collect($validCodes)->first(fn (string $code): bool => $code !== $origin) ?? $origin);
+            }
+        }
+
+        $result = $hints->hintsForMonth([
+            'origin' => $origin,
+            'destination' => $destination,
+            'month' => $month,
+            'cabin_class' => $cabin,
+            'adults' => $adults,
+            'children' => 0,
+            'infants' => 0,
+        ]);
+
+        $hintMap = is_array($result['data']['hints'] ?? null) ? $result['data']['hints'] : [];
+        $priced = 0;
+        $days = [];
+        foreach ($hintMap as $date => $price) {
+            $has = is_numeric($price);
+            if ($has) {
+                $priced++;
+            }
+            $days[] = [
+                'date' => $date,
+                'day' => (int) substr((string) $date, -2),
+                'price' => $has ? (float) $price : null,
+                'has_search_cache' => $this->hasSearchCache($origin, $destination, (string) $date, $cabin, $adults),
+            ];
+        }
+
+        return Inertia::render('admin/flight-calendar/pages/Index', [
+            'filters' => [
+                'origin' => $origin,
+                'destination' => $destination,
+                'month' => $month,
+                'cabin_class' => $cabin,
+                'adults' => $adults,
+            ],
+            'airports' => $airportOptions,
+            'currency' => $result['data']['currency'] ?? 'LYD',
+            'meta' => $result['data']['meta'] ?? [],
+            'days' => $days,
+            'stats' => [
+                'priced' => $priced,
+                'total' => count($days),
+                'missing' => max(0, count($days) - $priced),
+            ],
+            'fillProgress' => FlightCalendarFillProgress::refreshIfStale(),
+            'cacheInfo' => app(FlightCacheSettings::class)->snapshot(),
+            'queue' => FlightCalendarQueueWorker::snapshot(),
+        ]);
+    }
+
+    public function runQueue(Request $request): RedirectResponse
+    {
+        $result = FlightCalendarQueueWorker::kick(
+            maxTimeSeconds: (int) $request->input('max_time', 3600),
+            force: $request->boolean('force'),
+        );
+
+        return redirect()
+            ->back()
+            ->with('success', $result['message']);
+    }
+
+    public function updateCacheSettings(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'calendar_ttl_days' => ['required', 'integer', 'min:1', 'max:90'],
+            'search_ttl_hours' => ['required', 'integer', 'min:1', 'max:72'],
+            'stale_days' => ['required', 'integer', 'min:1', 'max:30'],
+        ]);
+
+        $snapshot = app(FlightCacheSettings::class)->update(
+            $data,
+            $request->user()?->id,
+        );
+
+        return redirect()
+            ->back()
+            ->with(
+                'success',
+                "Cache updated: calendar {$snapshot['calendar_ttl_label']}, search {$snapshot['search_ttl_label']}.",
+            );
+    }
+
+    public function fill(Request $request): RedirectResponse
+    {
+        $codes = collect($this->airportOptions())->pluck('code')->filter()->values()->all();
+
+        $data = $request->validate([
+            'origin' => ['required', 'string', 'size:3', Rule::in($codes)],
+            'destination' => ['required', 'string', 'size:3', Rule::in($codes), 'different:origin'],
+            'month' => ['required', 'regex:/^\d{4}-\d{2}$/'],
+            'cabin_class' => ['required', 'in:economy,business,first,all'],
+            'adults' => ['required', 'integer', 'min:1', 'max:9'],
+            'delay' => ['nullable', 'integer', 'min:5', 'max:120'],
+            'skip_existing' => ['nullable', 'boolean'],
+            'from_day' => ['nullable', 'integer', 'min:1', 'max:31'],
+            'to_day' => ['nullable', 'integer', 'min:1', 'max:31'],
+        ]);
+
+        $origin = strtoupper(trim($data['origin']));
+        $destination = strtoupper(trim($data['destination']));
+        $month = $data['month'];
+        $cabin = $data['cabin_class'];
+        $adults = (int) $data['adults'];
+        $delay = max(5, (int) ($data['delay'] ?? 25));
+        $skipExisting = filter_var($data['skip_existing'] ?? true, FILTER_VALIDATE_BOOL);
+        $fromDay = max(1, (int) ($data['from_day'] ?? 1));
+
+        $start = Carbon::createFromFormat('Y-m', $month, 'UTC')->startOfMonth();
+        $toDay = min((int) ($data['to_day'] ?? $start->daysInMonth), $start->daysInMonth);
+        $fromDay = min($fromDay, $toDay);
+
+        $hints = app(FlightCalendarHintsService::class);
+        $existing = $hints->hintsForMonth([
+            'origin' => $origin,
+            'destination' => $destination,
+            'month' => $month,
+            'cabin_class' => $cabin,
+            'adults' => $adults,
+        ]);
+        $hintMap = is_array($existing['data']['hints'] ?? null) ? $existing['data']['hints'] : [];
+
+        $queued = 0;
+        $skipped = 0;
+        $offset = 0;
+        $queuedDates = [];
+
+        for ($day = $fromDay; $day <= $toDay; $day++) {
+            $date = sprintf('%s-%02d', $month, $day);
+            if ($skipExisting && is_numeric($hintMap[$date] ?? null)) {
+                $skipped++;
+                continue;
+            }
+
+            FillFlightCalendarDayJob::dispatch([
+                'origin' => $origin,
+                'destination' => $destination,
+                'date' => $date,
+                'adults' => $adults,
+                'children' => 0,
+                'infants' => 0,
+                'cabin_class' => $cabin,
+            ])->delay(now()->addSeconds($offset));
+
+            $queuedDates[] = $date;
+            $offset += $delay;
+            $queued++;
+        }
+
+        FlightCalendarFillProgress::start(
+            $origin,
+            $destination,
+            $month,
+            $queued,
+            $skipped,
+            $queuedDates,
+        );
+
+        $workerMessage = '';
+        if ($queued > 0) {
+            // Estimate worker lifetime: delay between days + agency time buffer.
+            $kick = FlightCalendarQueueWorker::kick(
+                maxTimeSeconds: max(600, ($queued * max(5, $delay)) + 300),
+                force: true,
+            );
+            $workerMessage = ' '.$kick['message'];
+        }
+
+        $flash = $queued > 0
+            ? "Started filling {$queued} day(s), skipped {$skipped}.{$workerMessage}"
+            : "Nothing to fill — skipped {$skipped} day(s) already priced.";
+
+        return redirect()
+            ->route('admin.flight-calendar.index', [
+                'origin' => $origin,
+                'destination' => $destination,
+                'month' => $month,
+                'cabin_class' => $cabin,
+                'adults' => $adults,
+            ])
+            ->with('success', $flash);
+    }
+
+    /**
+     * Featured airports first, then remaining IATA airports from booknow_airports.
+     *
+     * @return list<array{code: string, name: string, city: string, country: string, label: string, featured: bool}>
+     */
+    private function airportOptions(): array
+    {
+        if (! Schema::hasTable('booknow_airports')) {
+            return [];
+        }
+
+        $featuredCodes = [];
+        if (Schema::hasTable('featured_airports')) {
+            foreach (FeaturedAirport::query()->orderBy('sort_order')->get(['airport_key']) as $row) {
+                $parsed = AirportKey::parse((string) $row->airport_key);
+                if ($parsed !== null && $parsed['type'] === 'IATA') {
+                    $featuredCodes[] = $parsed['value'];
+                }
+            }
+        }
+
+        $rows = DB::table('booknow_airports')
+            ->whereNotNull('iata_code')
+            ->where('iata_code', '!=', '')
+            ->orderBy('iata_code')
+            ->get([
+                'iata_code',
+                'name_en',
+                'city_en',
+                'country_name_en',
+            ]);
+
+        $featuredSet = array_flip($featuredCodes);
+        $byCode = [];
+        foreach ($rows as $row) {
+            $code = strtoupper(trim((string) $row->iata_code));
+            if (strlen($code) !== 3) {
+                continue;
+            }
+            $name = (string) ($row->name_en ?? $code);
+            $city = (string) ($row->city_en ?? '');
+            $country = (string) ($row->country_name_en ?? '');
+            $byCode[$code] = [
+                'code' => $code,
+                'name' => $name,
+                'city' => $city,
+                'country' => $country,
+                'label' => trim($code.' — '.$name.($city !== '' ? ' · '.$city : '')),
+                'featured' => isset($featuredSet[$code]),
+            ];
+        }
+
+        $ordered = [];
+        foreach ($featuredCodes as $code) {
+            if (isset($byCode[$code])) {
+                $ordered[] = $byCode[$code];
+                unset($byCode[$code]);
+            }
+        }
+        foreach ($byCode as $item) {
+            $ordered[] = $item;
+        }
+
+        return $ordered;
+    }
+
+    private function hasSearchCache(
+        string $origin,
+        string $destination,
+        string $date,
+        string $cabin,
+        int $adults,
+    ): bool {
+        $criteria = FlightSearchCacheKey::normalize([
+            'origin' => $origin,
+            'destination' => $destination,
+            'date' => $date,
+            'adults' => $adults,
+            'children' => 0,
+            'infants' => 0,
+            'cabin_class' => $cabin,
+        ]);
+
+        $entry = app(FlightSearchCacheRepository::class)->get($criteria['storage_key']);
+
+        return is_array($entry)
+            && is_array($entry['offers'] ?? null)
+            && ($entry['offers'] ?? []) !== [];
+    }
+}

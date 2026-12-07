@@ -23,6 +23,8 @@ class ApiFlightsSearchCacheTest extends TestCase
         config([
             'flights.enabled' => true,
             'flights.swr_enabled' => false,
+            // Most cases seed cache via sync fill; async path has its own test.
+            'flights.async_miss_enabled' => false,
             'flights.agency_fill_timeout_seconds' => 5,
             'flights.agency_result_polls' => 1,
             'flights.agency_result_poll_sleep_ms' => 1,
@@ -82,18 +84,58 @@ class ApiFlightsSearchCacheTest extends TestCase
         $this->assertContains($second->json('data.cache.status'), ['fresh', 'stale']);
     }
 
+    public function test_async_miss_returns_202_immediately_then_second_call_hits_cache(): void
+    {
+        config(['flights.async_miss_enabled' => true]);
+
+        $this->configureProvider();
+        $this->actingAsCustomer();
+        $this->fakeAgencyRoundtrip();
+
+        $sw = microtime(true);
+        $first = $this->postJson('/api/v1/flights/search-cache', $this->searchPayload())
+            ->assertStatus(202)
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.cache.status', 'miss')
+            ->assertJsonPath('data.cache.refreshing', true)
+            ->assertJsonPath('data.booking.next', 'poll')
+            ->assertJsonPath('data.offers', []);
+        $this->assertLessThan(
+            2.0,
+            microtime(true) - $sw,
+            'Async miss must not wait on agency collect',
+        );
+
+        $this->assertNotEmpty($first->json('data.cache.search_id'));
+
+        // Job is pushed to an async queue (not run inline). Fill explicitly.
+        $criteria = FlightSearchCacheKey::normalize($this->searchPayload());
+        app(\App\Modules\Api\Flights\Services\FlightSearchCacheService::class)
+            ->refreshFromAgency($criteria);
+
+        $second = $this->postJson('/api/v1/flights/search-cache', $this->searchPayload())
+            ->assertOk()
+            ->assertJsonPath('data.booking.session_usable', false);
+
+        $this->assertNotEmpty($second->json('data.offers'));
+        $this->assertContains($second->json('data.cache.status'), ['fresh', 'stale']);
+    }
+
     public function test_ensure_session_returns_live_uuid_and_match(): void
     {
         $this->configureProvider();
         $this->actingAsCustomer();
-        $this->fakeAgencyRoundtrip();
+
+        $searchCalls = 0;
+        $this->fakeAgencyRoundtripWithSearchCounter($searchCalls, [
+            1 => 'cache-fill-uuid',
+            2 => 'live-session-uuid-001',
+        ]);
 
         $search = $this->postJson('/api/v1/flights/search-cache', $this->searchPayload())
             ->assertOk();
         $signature = $search->json('data.offers.0.offer_signature');
         $this->assertIsString($signature);
-
-        $this->fakeAgencyRoundtrip(liveUuid: 'live-session-uuid-001');
 
         $this->postJson('/api/v1/flights/ensure-session', [
             ...$this->searchPayload(),
@@ -203,6 +245,15 @@ class ApiFlightsSearchCacheTest extends TestCase
 
     private function fakeAgencyRoundtrip(string $liveUuid = 'cache-fill-uuid'): void
     {
+        $calls = 0;
+        $this->fakeAgencyRoundtripWithSearchCounter($calls, [1 => $liveUuid]);
+    }
+
+    /**
+     * @param  array<int, string>  $uuidBySearchCall
+     */
+    private function fakeAgencyRoundtripWithSearchCounter(int &$searchCalls, array $uuidBySearchCall): void
+    {
         $offer = [
             'offer_id' => 'off_abc123',
             'provider_id' => 12,
@@ -231,37 +282,35 @@ class ApiFlightsSearchCacheTest extends TestCase
             ]],
         ];
 
-        Http::fake([
-            '*/flights/roundtrip-search' => Http::response([
-                'success' => true,
-                'data' => [
-                    'uuid' => $liveUuid,
-                    'providers' => [
-                        ['id' => 12, 'code' => '8U', 'name' => 'Africana'],
+        Http::fake(function (\Illuminate\Http\Client\Request $request) use (&$searchCalls, $uuidBySearchCall, $offer) {
+            $url = $request->url();
+            $isSearch = str_contains($url, '/flights/roundtrip-search')
+                || (str_contains($url, '/flights/search') && ! str_contains($url, 'results'));
+
+            if ($isSearch) {
+                $searchCalls++;
+                $uuid = $uuidBySearchCall[$searchCalls]
+                    ?? $uuidBySearchCall[array_key_last($uuidBySearchCall)]
+                    ?? 'cache-fill-uuid';
+
+                return Http::response([
+                    'success' => true,
+                    'data' => [
+                        'uuid' => $uuid,
+                        'providers' => [
+                            ['id' => 12, 'code' => '8U', 'name' => 'Africana'],
+                        ],
                     ],
-                ],
-            ], 200),
-            '*/flights/roundtrip-results/*' => Http::response([
+                ], 200);
+            }
+
+            return Http::response([
                 'success' => true,
                 'data' => [
                     'status' => 'complete',
                     'offers' => [$offer],
                 ],
-            ], 200),
-            '*/flights/search' => Http::response([
-                'success' => true,
-                'data' => [
-                    'uuid' => $liveUuid,
-                    'providers' => [['id' => 12, 'code' => '8U']],
-                ],
-            ], 200),
-            '*/flights/results/*' => Http::response([
-                'success' => true,
-                'data' => [
-                    'status' => 'complete',
-                    'offers' => [$offer],
-                ],
-            ], 200),
-        ]);
+            ], 200);
+        });
     }
 }

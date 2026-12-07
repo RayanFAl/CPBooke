@@ -71,9 +71,9 @@ Constants (backend config, overridable via env):
 
 | Name | Default |
 |---|---|
-| `FLIGHT_SEARCH_CACHE_TTL_SECONDS` | `3600` |
-| `FLIGHT_SEARCH_CACHE_FRESH_SECONDS` | `900` |
-| `FLIGHT_SEARCH_CACHE_SWR_SECONDS` | `900` (age after which background refresh starts) |
+| `FLIGHT_SEARCH_CACHE_TTL_SECONDS` | `21600` (6h) |
+| `FLIGHT_SEARCH_CACHE_FRESH_SECONDS` | `3600` (1h) |
+| `FLIGHT_SEARCH_CACHE_SWR_SECONDS` | `3600` (age after which background refresh starts) |
 
 ---
 
@@ -174,9 +174,13 @@ Same shape with `cache.status = "miss"` then rewritten to stored entry; after wr
 - `cache.cached_at` / `expires_at`: just set
 - `booking.session_usable`: **still `false`** for the cached payload (session tokens are stripped before store)
 
-### Response `202` — async miss (optional path)
+### Response `202` — async miss (default cold path)
 
-When agency search exceeds the gateway budget (~8–12s), return a poll handle:
+Cold miss **must not** block the HTTP request on agency collect (~45–55s).
+CPBooke returns `202` immediately, dispatches `RefreshFlightSearchCacheJob`
+(`afterResponse`), and the next `POST search-cache` is a Redis HIT.
+
+Optional poll handle shape:
 
 ```json
 {
@@ -199,7 +203,7 @@ When agency search exceeds the gateway budget (~8–12s), return a poll handle:
 
 **`GET /api/v1/flights/search-cache/{search_id}`** — poll until `200` with offers or `404`/`410` if expired job.
 
-Mobile v1 may block on `200` only; `202` is reserved so CPBooke can add it without a contract break.
+Mobile v1 treats `202` / empty `offers` as a soft miss and starts agency immediately; the background job still warms Redis for the next search.
 
 ### Offer card rules
 

@@ -154,6 +154,13 @@ export const navigationItems = [
                 icon: 'airports',
             },
             {
+                label: 'Flight Calendar',
+                route: 'admin.flight-calendar.index',
+                startsWith: '/admin/flight-calendar',
+                permission: 'settings.manage',
+                icon: 'airports',
+            },
+            {
                 label: 'Products',
                 route: 'admin.home.index',
                 startsWith: '/admin/home',
@@ -260,6 +267,13 @@ export const navigationItems = [
                 label: 'API Traffic',
                 route: 'admin.api-traffic.index',
                 startsWith: '/admin/api-traffic',
+                permission: 'audit.view',
+                icon: 'monitoring',
+            },
+            {
+                label: '🔧 Debug Logs',
+                route: 'admin.debug-logs.index',
+                startsWith: '/admin/debug-logs',
                 permission: 'audit.view',
                 icon: 'monitoring',
             },

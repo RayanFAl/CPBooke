@@ -1,0 +1,10 @@
+{
+  "date": "2026-12-24",
+  "min_price": 850.0,
+  "currency": "LYD",
+  "trip_type": "roundtrip",
+  "sample_cache_key": "MJI|TUN|2026-12-24|2026-12-31|1|0|0|economy",
+  "updated_at": "2026-12-07T10:00:00Z",
+  "expires_at": "2026-12-21T10:00:00Z",
+  "source": "search_cache_write"
+}

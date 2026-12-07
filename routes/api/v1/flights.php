@@ -15,4 +15,8 @@ Route::middleware('auth:sanctum')
         Route::post('/ensure-session', 'ensureSession')
             ->middleware('throttle:30,1')
             ->name('ensure-session');
+
+        Route::get('/calendar-hints', 'calendarHints')
+            ->middleware('throttle:120,1')
+            ->name('calendar-hints');
     });

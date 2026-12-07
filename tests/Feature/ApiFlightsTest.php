@@ -23,6 +23,7 @@ class ApiFlightsTest extends TestCase
         config([
             'flights.enabled' => true,
             'flights.swr_enabled' => false,
+            'flights.async_miss_enabled' => false,
             'flights.use_locks' => false,
             'flights.agency_result_polls' => 1,
             'flights.agency_result_poll_sleep_ms' => 0,

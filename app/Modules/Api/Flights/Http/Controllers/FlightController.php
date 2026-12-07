@@ -3,8 +3,10 @@
 namespace App\Modules\Api\Flights\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Api\Flights\Http\Requests\CalendarHintsRequest;
 use App\Modules\Api\Flights\Http\Requests\EnsureSessionRequest;
 use App\Modules\Api\Flights\Http\Requests\SearchCacheRequest;
+use App\Modules\Api\Flights\Services\FlightCalendarHintsService;
 use App\Modules\Api\Flights\Services\FlightEnsureSessionService;
 use App\Modules\Api\Flights\Services\FlightSearchCacheService;
 use App\Modules\Api\Support\Http\Responses\ApiResponse;
@@ -15,6 +17,7 @@ class FlightController extends Controller
     public function __construct(
         private readonly FlightSearchCacheService $searchCache,
         private readonly FlightEnsureSessionService $ensureSession,
+        private readonly FlightCalendarHintsService $calendarHintsService,
     ) {}
 
     public function searchCache(SearchCacheRequest $request): JsonResponse
@@ -61,6 +64,25 @@ class FlightController extends Controller
         return ApiResponse::success(
             $result['data'] ?? [],
             'Booking session ready.',
+        );
+    }
+
+    public function calendarHints(CalendarHintsRequest $request): JsonResponse
+    {
+        $result = $this->calendarHintsService->hintsForMonth($request->validated());
+
+        if (! ($result['ok'] ?? false)) {
+            return ApiResponse::error(
+                $result['error'] ?? 'Unable to load calendar hints.',
+                [],
+                $result['code'] ?? 'validation_failed',
+                (int) ($result['status'] ?? 422),
+            );
+        }
+
+        return ApiResponse::success(
+            $result['data'] ?? [],
+            'Calendar hints fetched successfully.',
         );
     }
 }

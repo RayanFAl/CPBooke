@@ -6,12 +6,16 @@ use App\Modules\Api\Flights\Jobs\RefreshFlightSearchCacheJob;
 use App\Modules\Api\Flights\Support\FlightOfferCardMapper;
 use App\Modules\Api\Flights\Support\FlightSearchCacheKey;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class FlightSearchCacheService
 {
     public function __construct(
         private readonly FlightSearchCacheRepository $repository,
         private readonly AgencyFlightGateway $agency,
+        private readonly FlightCalendarHintsService $calendarHints,
+        private readonly FlightCacheSettings $cacheSettings,
     ) {}
 
     /**
@@ -51,6 +55,9 @@ class FlightSearchCacheService
                     $refreshing = true;
                     RefreshFlightSearchCacheJob::dispatch($criteria);
                 }
+
+                // Hit path also seeds calendar hints (sync; no queue worker required).
+                $this->safeIngestCalendarHints($criteria, array_values($entry['offers'] ?? []));
 
                 return [
                     'ok' => true,
@@ -123,10 +130,54 @@ class FlightSearchCacheService
     }
 
     /**
+     * Cold / forced miss. Default path returns immediately (202 or stale 200)
+     * and fills Redis via queue so the mobile warm-wait (~4s) is never blocked
+     * on a 45–55s agency collect.
+     *
      * @param  array<string, mixed>  $criteria
      * @return array{ok: bool, status?: int, data?: array<string, mixed>, error?: string, code?: string}
      */
     private function fillMiss(array $criteria, bool $force): array
+    {
+        if (! (bool) config('flights.async_miss_enabled', true)) {
+            return $this->fillMissSynchronously($criteria);
+        }
+
+        $this->dispatchFillAfterResponse($criteria);
+
+        // force_refresh with a still-usable entry → paint it + SWR refresh.
+        if ($force) {
+            $entry = $this->repository->get($criteria['storage_key']);
+            if ($entry !== null && $this->isUsable($entry)) {
+                $age = $this->ageSeconds($entry);
+
+                return [
+                    'ok' => true,
+                    'status' => 200,
+                    'data' => $this->responsePayload(
+                        $criteria,
+                        $entry,
+                        $this->statusForAge($age),
+                        true,
+                    ),
+                ];
+            }
+        }
+
+        return [
+            'ok' => true,
+            'status' => 202,
+            'data' => $this->asyncMissPayload($criteria),
+        ];
+    }
+
+    /**
+     * Legacy blocking fill — kept for tests / emergency sync mode.
+     *
+     * @param  array<string, mixed>  $criteria
+     * @return array{ok: bool, status?: int, data?: array<string, mixed>, error?: string, code?: string}
+     */
+    private function fillMissSynchronously(array $criteria): array
     {
         $result = $this->refreshFromAgency($criteria);
         if (! ($result['ok'] ?? false)) {
@@ -163,13 +214,88 @@ class FlightSearchCacheService
     }
 
     /**
+     * Push agency fill onto an async queue connection and return immediately.
+     *
+     * Important: do NOT use the `sync` driver (or afterResponse+sync). On
+     * `php artisan serve` that still holds the HTTP socket until agency
+     * finishes (~45–60s), which is exactly the cold-miss hang we must avoid.
+     *
+     * @param  array<string, mixed>  $criteria
+     */
+    private function dispatchFillAfterResponse(array $criteria): void
+    {
+        if (! $this->acquireRefreshLock($criteria['storage_key'])) {
+            return;
+        }
+
+        $connection = (string) (config('flights.fill_queue_connection') ?? '');
+        if ($connection === '') {
+            $default = (string) config('queue.default', 'database');
+            $connection = in_array($default, ['sync', 'deferred', 'null'], true)
+                ? 'database'
+                : $default;
+        }
+
+        try {
+            RefreshFlightSearchCacheJob::dispatch($criteria)->onConnection($connection);
+            Log::info('flights.cache.async_miss_queued', [
+                'cache_key' => $criteria['cache_key'] ?? null,
+                'connection' => $connection,
+            ]);
+        } catch (Throwable $e) {
+            $this->releaseRefreshLock($criteria['storage_key']);
+            Log::warning('flights.cache.async_miss_dispatch_failed', [
+                'cache_key' => $criteria['cache_key'] ?? null,
+                'connection' => $connection,
+                'message' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $criteria
+     * @return array<string, mixed>
+     */
+    private function asyncMissPayload(array $criteria): array
+    {
+        $pollAfter = max(200, (int) config('flights.async_miss_poll_after_ms', 1500));
+
+        return [
+            'cache' => [
+                'status' => 'miss',
+                'cache_key' => $criteria['cache_key'],
+                'cached_at' => null,
+                'expires_at' => null,
+                'refreshing' => true,
+                'search_id' => $this->searchIdFor($criteria),
+                'poll_after_ms' => $pollAfter,
+                'age_seconds' => null,
+            ],
+            'offers' => [],
+            'booking' => [
+                'session_usable' => false,
+                'next' => 'poll',
+                'message' => 'Background fill started — retry POST search-cache or poll when ready',
+            ],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $criteria
+     */
+    private function searchIdFor(array $criteria): string
+    {
+        return 'fsc_'.substr(hash('sha256', (string) $criteria['cache_key']), 0, 26);
+    }
+
+    /**
      * @param  array<string, mixed>  $criteria
      * @param  list<array<string, mixed>>  $cards
      */
     private function storeCards(array $criteria, array $cards): void
     {
         $now = Carbon::now('UTC');
-        $ttl = max(60, (int) config('flights.ttl_seconds', 3600));
+        $ttl = $this->cacheSettings->searchTtlSeconds();
         $entry = [
             'cache_key' => $criteria['cache_key'],
             'cached_at' => $now->toIso8601String(),
@@ -180,6 +306,27 @@ class FlightSearchCacheService
         ];
 
         $this->repository->put($criteria['storage_key'], $entry, $ttl);
+        $this->safeIngestCalendarHints($criteria, $cards);
+    }
+
+    /**
+     * @param  array<string, mixed>  $criteria
+     * @param  list<array<string, mixed>>  $cards
+     */
+    private function safeIngestCalendarHints(array $criteria, array $cards): void
+    {
+        if ($cards === []) {
+            return;
+        }
+
+        try {
+            $this->calendarHints->ingestFromSearchCacheWrite($criteria, $cards);
+        } catch (Throwable $e) {
+            Log::warning('flights.calendar_hints.sync_ingest_failed', [
+                'cache_key' => $criteria['cache_key'] ?? null,
+                'message' => $e->getMessage(),
+            ]);
+        }
     }
 
     /**

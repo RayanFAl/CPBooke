@@ -1,0 +1,2 @@
+GET /api/v1/flights/calendar-hints?origin=MJI&destination=TUN&month=2026-12
+Authorization: Bearer {token}

@@ -3,21 +3,55 @@
 namespace App\Modules\Providers\Services;
 
 use App\Models\ProviderApiConfig;
+use App\Support\Logging\RequestCorrelation;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Throwable;
 
 class ProviderApiHttpClient
 {
+    public function __construct(
+        private readonly ProviderApiOutboundMetaLogger $outboundMetaLogger,
+        private readonly RequestCorrelation $correlation,
+    ) {
+    }
+
     /**
      * @param  array<string, mixed>  $query
      */
     public function get(ProviderApiConfig $config, string $path, array $query = []): Response
     {
-        $pending = $this->pending($config);
+        $started = microtime(true);
 
-        return $query === []
-            ? $pending->get($this->url($config, $path))
-            : $pending->get($this->url($config, $path), $query);
+        try {
+            $pending = $this->pending($config);
+            $response = $query === []
+                ? $pending->get($this->url($config, $path))
+                : $pending->get($this->url($config, $path), $query);
+        } catch (Throwable $exception) {
+            $this->safeLogFlightCall(
+                config: $config,
+                method: 'GET',
+                path: $path,
+                query: $query,
+                response: null,
+                durationMs: (int) max(0, round((microtime(true) - $started) * 1000)),
+                exception: $exception,
+            );
+
+            throw $exception;
+        }
+
+        $this->safeLogFlightCall(
+            config: $config,
+            method: 'GET',
+            path: $path,
+            query: $query,
+            response: $response,
+            durationMs: (int) max(0, round((microtime(true) - $started) * 1000)),
+        );
+
+        return $response;
     }
 
     /**
@@ -25,7 +59,61 @@ class ProviderApiHttpClient
      */
     public function post(ProviderApiConfig $config, string $path, array $data = []): Response
     {
-        return $this->pending($config)->post($this->url($config, $path), $data);
+        $started = microtime(true);
+
+        try {
+            $response = $this->pending($config)->post($this->url($config, $path), $data);
+        } catch (Throwable $exception) {
+            $this->safeLogFlightCall(
+                config: $config,
+                method: 'POST',
+                path: $path,
+                query: [],
+                response: null,
+                durationMs: (int) max(0, round((microtime(true) - $started) * 1000)),
+                exception: $exception,
+            );
+
+            throw $exception;
+        }
+
+        $this->safeLogFlightCall(
+            config: $config,
+            method: 'POST',
+            path: $path,
+            query: [],
+            response: $response,
+            durationMs: (int) max(0, round((microtime(true) - $started) * 1000)),
+        );
+
+        return $response;
+    }
+
+    /**
+     * @param  array<string, mixed>  $query
+     */
+    private function safeLogFlightCall(
+        ProviderApiConfig $config,
+        string $method,
+        string $path,
+        array $query,
+        ?Response $response,
+        int $durationMs,
+        ?Throwable $exception = null,
+    ): void {
+        try {
+            $this->outboundMetaLogger->logFlightCall(
+                config: $config,
+                method: $method,
+                path: $path,
+                query: $query,
+                response: $response,
+                durationMs: $durationMs,
+                exception: $exception,
+            );
+        } catch (Throwable) {
+            // Metadata logging must never break provider HTTP calls.
+        }
     }
 
     private function pending(ProviderApiConfig $config): \Illuminate\Http\Client\PendingRequest
@@ -47,6 +135,10 @@ class ProviderApiHttpClient
     }
 
     /**
+     * Build outbound headers from provider custom headers, then attach X-Correlation-Id
+     * from the shared request resolver when a valid custom correlation header is not already set.
+     * Valid configured custom X-Correlation-Id / X-Request-Id values take precedence.
+     *
      * @return array<string, string>
      */
     private function buildHeaders(ProviderApiConfig $config): array
@@ -59,7 +151,35 @@ class ProviderApiHttpClient
             }
         }
 
+        if ($this->hasValidConfiguredCorrelationHeader($headers)) {
+            return $headers;
+        }
+
+        $correlationId = $this->correlation->current();
+        if ($correlationId !== null) {
+            $headers[RequestCorrelation::RESPONSE_HEADER] = $correlationId;
+        }
+
         return $headers;
+    }
+
+    /**
+     * @param  array<string, string>  $headers
+     */
+    private function hasValidConfiguredCorrelationHeader(array $headers): bool
+    {
+        foreach ($headers as $key => $value) {
+            $normalized = strtolower(str_replace('_', '-', $key));
+            if (! in_array($normalized, ['x-correlation-id', 'x-request-id'], true)) {
+                continue;
+            }
+
+            if ($this->correlation->isValid($value)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function applyAuthentication(\Illuminate\Http\Client\PendingRequest $pending, ProviderApiConfig $config): \Illuminate\Http\Client\PendingRequest

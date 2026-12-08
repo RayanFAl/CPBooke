@@ -10,6 +10,7 @@ use App\Models\ProviderApiConfig;
 use App\Models\ProviderWallet;
 use App\Models\User;
 use App\Modules\Providers\Services\ProviderApiLogService;
+use App\Modules\Providers\Services\ProviderApiMonitoringService;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -276,6 +277,41 @@ class ProviderApiConfigurationTest extends TestCase
         Http::assertSent(fn ($request) => str_starts_with($request->url(), 'https://api.provider.test'));
     }
 
+    public function test_connection_test_persists_sanitized_urls_only(): void
+    {
+        $provider = $this->makeProvider();
+
+        $config = ProviderApiConfig::query()->create([
+            'provider_id' => $provider->id,
+            'environment' => 'sandbox',
+            'base_url' => 'https://user:conn-secret@sandbox.provider.test/health?api_key=conn-key&token=conn-tok&ping=1',
+            'auth_type' => ProviderApiConfig::AUTH_API_KEY,
+            'api_key' => 'valid-key',
+            'status' => ProviderApiConfig::STATUS_ACTIVE,
+            'timeout' => 5,
+        ]);
+        $config->load('provider');
+
+        Http::fake(fn () => Http::response(['ok' => true], 200));
+
+        app(\App\Modules\Providers\Services\ProviderConnectionTestService::class)->test($config);
+
+        $connLog = \App\Models\ProviderApiLog::query()
+            ->where('endpoint_key', 'provider.connection_test')
+            ->where('provider_id', $provider->id)
+            ->latest('id')
+            ->first();
+
+        $this->assertNotNull($connLog);
+        $storedUrl = (string) ($connLog->request_body['url'] ?? '');
+        $this->assertStringContainsString('sandbox.provider.test/health', $storedUrl);
+        $this->assertStringContainsString('ping=1', $storedUrl);
+        $this->assertStringContainsString('REDACTED:REDACTED@', $storedUrl);
+        $this->assertStringNotContainsString('conn-secret', $storedUrl);
+        $this->assertStringNotContainsString('conn-key', $storedUrl);
+        $this->assertStringNotContainsString('conn-tok', $storedUrl);
+    }
+
     public function test_services_can_be_enabled_and_disabled(): void
     {
         $admin = $this->makeAdmin('super_admin');
@@ -332,9 +368,8 @@ class ProviderApiConfigurationTest extends TestCase
         ]);
     }
 
-    public function test_provider_api_logs_and_monitoring_are_visible_in_supplier_show(): void
+    public function test_provider_api_logs_are_recorded_and_queryable_via_monitoring_service(): void
     {
-        $admin = $this->makeAdmin('super_admin');
         $provider = $this->makeProvider();
 
         app(ProviderApiLogService::class)->record(
@@ -364,18 +399,24 @@ class ProviderApiConfigurationTest extends TestCase
             referenceId: '1250',
         );
 
-        $this->actingAs($admin)
-            ->get(route('admin.suppliers.show', $provider))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('admin/suppliers/pages/Show', false)
-                ->where('supplier.id', $provider->id)
-            );
+        $this->assertDatabaseCount('provider_api_logs', 2);
+
+        $monitor = app(ProviderApiMonitoringService::class);
+        $logs = $monitor->recentLogs($provider);
+        $this->assertCount(2, $logs);
+        $this->assertSame('flight.search', $logs[0]['endpoint_key']);
+        $this->assertContains(false, array_column($logs, 'success'));
+        $this->assertContains(true, array_column($logs, 'success'));
+
+        $metrics = $monitor->endpointMetrics($provider);
+        $flightMetric = collect($metrics)->firstWhere('endpoint_key', 'flight.search');
+        $this->assertNotNull($flightMetric);
+        $this->assertSame(2, $flightMetric['requests']);
+        $this->assertSame(50.0, $flightMetric['success_rate']);
     }
 
-    public function test_supplier_api_logs_can_be_filtered_by_service_status_and_date(): void
+    public function test_provider_api_logs_can_be_filtered_by_service_status_and_date(): void
     {
-        $admin = $this->makeAdmin('super_admin');
         $provider = $this->makeProvider();
 
         app(ProviderApiLogService::class)->record(
@@ -397,19 +438,18 @@ class ProviderApiConfigurationTest extends TestCase
             correlationId: 'CP-FILTER-2',
         );
 
-        $this->actingAs($admin)
-            ->get(route('admin.suppliers.show', [
-                'supplier' => $provider->id,
-                'service' => 'hotel',
-                'success' => 'failed',
-                'date_from' => now()->toDateString(),
-                'date_to' => now()->toDateString(),
-            ]))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('admin/suppliers/pages/Show', false)
-                ->where('supplier.id', $provider->id)
-            );
+        $monitor = app(ProviderApiMonitoringService::class);
+        $filtered = $monitor->recentLogs($provider, 50, [
+            'service' => 'hotel',
+            'success' => 'failed',
+            'date_from' => now()->toDateString(),
+            'date_to' => now()->toDateString(),
+        ]);
+
+        $this->assertCount(1, $filtered);
+        $this->assertSame('hotel.search', $filtered[0]['endpoint_key']);
+        $this->assertFalse($filtered[0]['success']);
+        $this->assertSame('CP-FILTER-2', $filtered[0]['correlation_id']);
     }
 
     public function test_regression_modules_still_work_after_provider_api_changes(): void

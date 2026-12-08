@@ -3,6 +3,8 @@
 namespace App\Modules\Monitoring\Services;
 
 use App\Models\UserApiLog;
+use App\Support\Logging\PayloadRedactor;
+use App\Support\Logging\RequestCorrelation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Symfony\Component\HttpFoundation\Response;
@@ -10,6 +12,12 @@ use Throwable;
 
 class UserApiLogService
 {
+    public function __construct(
+        private readonly PayloadRedactor $redactor,
+        private readonly RequestCorrelation $correlation,
+    ) {
+    }
+
     public function enabled(): bool
     {
         return (bool) config('user_api_logging.enabled', true);
@@ -61,7 +69,7 @@ class UserApiLogService
                 'duration_ms' => max(0, $durationMs),
                 'ip_address' => $request->ip(),
                 'user_agent' => mb_substr((string) $request->userAgent(), 0, 500) ?: null,
-                'correlation_id' => $this->correlationId($request),
+                'correlation_id' => $this->correlation->current($request),
                 'request_headers' => $this->safeHeaders($request),
                 'request_query' => $this->redact($request->query->all()) ?: null,
                 'request_body' => $requestBody,
@@ -205,18 +213,6 @@ class UserApiLogService
         return $headers;
     }
 
-    private function correlationId(Request $request): ?string
-    {
-        $value = $request->headers->get('X-Request-Id')
-            ?? $request->headers->get('X-Correlation-Id');
-
-        if (! is_string($value) || trim($value) === '') {
-            return null;
-        }
-
-        return mb_substr(trim($value), 0, 64);
-    }
-
     /**
      * Prefer the authenticated request user; fall back to user id embedded in auth responses.
      *
@@ -250,30 +246,11 @@ class UserApiLogService
 
     private function redact(mixed $value): mixed
     {
-        $keys = array_map('strtolower', config('user_api_logging.redact_keys', []));
-
-        return $this->redactRecursive($value, $keys);
-    }
-
-    /**
-     * @param  list<string>  $keys
-     */
-    private function redactRecursive(mixed $value, array $keys): mixed
-    {
-        if (! is_array($value)) {
-            return $value;
-        }
-
-        $out = [];
-        foreach ($value as $key => $item) {
-            if (is_string($key) && in_array(strtolower($key), $keys, true)) {
-                $out[$key] = '[REDACTED]';
-                continue;
-            }
-
-            $out[$key] = $this->redactRecursive($item, $keys);
-        }
-
-        return $out;
+        return $this->redactor
+            ->withKeys(
+                config('user_api_logging.redact_keys', []),
+                (int) config('user_api_logging.max_body_chars', 50000),
+            )
+            ->redact($value);
     }
 }

@@ -19,6 +19,7 @@ use App\Modules\Orders\Services\OrderCostService;
 use App\Modules\ProviderHealth\Services\ProviderApiEventRecorder;
 use App\Modules\Providers\Services\ProviderApiLogService;
 use App\Modules\Wallets\Services\WalletService;
+use App\Support\Logging\RequestCorrelation;
 use App\Support\Orders\BooknowOrderStatusMapper;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -36,6 +37,7 @@ class BooknowOrderSyncService
         private readonly OrderCostService $orderCostService,
         private readonly ProviderApiEventRecorder $apiEventRecorder,
         private readonly ProviderApiLogService $providerApiLogService,
+        private readonly RequestCorrelation $correlation,
     ) {}
 
     /**
@@ -820,6 +822,12 @@ class BooknowOrderSyncService
 
     private function buildCorrelationId(string $seed): string
     {
+        $fromRequest = $this->correlation->current();
+        if ($fromRequest !== null) {
+            return $fromRequest;
+        }
+
+        // Background / non-HTTP fallback — unique per sync; does not imply a link to flight search.
         $prefix = strtoupper(Str::substr(preg_replace('/[^A-Za-z0-9]+/', '', $seed) ?: 'SYNC', 0, 6));
 
         return 'CP-'.$prefix.'-'.strtoupper(Str::random(5));

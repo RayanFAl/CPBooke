@@ -10,8 +10,8 @@
 
 | Cache | Purpose | TTL |
 |---|---|---|
-| `POST /flights/search-cache` | Display offer cards | **1 hour** + SWR ~15m |
-| `GET /flights/calendar-hints` | Indicative **min price per day** | **14 days** (stale overwrite after 1 day) |
+| `POST /flights/search-cache` | Display offer cards | **6 hours** (`FLIGHT_SEARCH_CACHE_TTL_SECONDS`); `fresh` for 1 hour, then SWR when enabled |
+| `GET /flights/calendar-hints` | Indicative **min price per day** | **14 days** (`FLIGHT_CALENDAR_HINTS_TTL_SECONDS=1209600`); stale overwrite after **1 day** (`STALE_SECONDS=86400`) |
 
 Hints are **never** used for booking. Booking still goes through `ensure-session` + agency.
 
@@ -27,15 +27,29 @@ Normalization matches search-cache (uppercase IATA, sorted multi-airport, cabin 
 
 **GET defaults** when pax/cabin omitted: `economy`, adults `1`, children/infants `0`.
 
-## Update on every search-cache write
+## Update on every search-cache write (synchronous)
 
-After a successful `storeCards` (miss fill, force refresh, SWR refresh), CPBooke **synchronously** updates calendar hints via `FlightCalendarHintsService::ingestFromSearchCacheWrite` (does **not** depend on `queue:work` — important when `QUEUE_CONNECTION=database`).
+After a successful `storeCards` (miss fill, force refresh, SWR refresh — and also after a usable cache hit that re-touches hints), CPBooke **synchronously** updates calendar hints via `FlightCalendarHintsService::ingestFromSearchCacheWrite`.
+
+- Does **not** dispatch `UpdateFlightCalendarHintsJob` (removed; ingest is inline).
+- Does **not** depend on `queue:work` for hint updates — important when `QUEUE_CONNECTION=database`.
+
+Merge rules:
 
 1. Take `min(display.price.total)` from cached cards for that departure `date`.
 2. Round-trip: update the **outbound date** hint with the full-trip min price.
-3. Merge: write if missing; lower price always wins; higher price only if existing hint age ≥ `FLIGHT_CALENDAR_HINTS_STALE_SECONDS`.
+3. Write if missing; lower price always wins; higher price only if existing hint age ≥ `FLIGHT_CALENDAR_HINTS_STALE_SECONDS`.
 
-Gentle offline fill: `php artisan flights:fill-calendar-hints --origin=MJI --destination=TUN --month=2026-12 --delay=20 --skip-existing`
+### Other population paths (unchanged)
+
+These remain available and are **not** mutually exclusive:
+
+| Path | When |
+|---|---|
+| Search-cache write → sync ingest | Normal app/search traffic |
+| Admin Flight Calendar → Fill day | Ops UI (`FillFlightCalendarDayJob`) |
+| Artisan `flights:fill-calendar-hints` | Manual/offline fill |
+| Scheduled warm | Only if enabled (see below) |
 
 ## API
 
@@ -45,10 +59,14 @@ Query: `origin`, `destination`, `month` (`YYYY-MM`); optional `cabin_class`, `ad
 
 See [`examples/flight-calendar-hints/`](examples/flight-calendar-hints/).
 
-## Warm job (optional)
+## Warm job (optional, off by default)
 
-`WarmFlightCalendarHintsJob` daily `00:00` `Africa/Tripoli` when `FLIGHT_CALENDAR_HINTS_WARM_ENABLED=true`.  
-Queues per-day search-cache fills for `FLIGHT_CALENDAR_HINTS_WARM_ROUTES` over `WARM_DAYS` with `WARM_DELAY_SECONDS` between jobs.
+- `FLIGHT_CALENDAR_HINTS_WARM_ENABLED` defaults to **`false`**.
+- When enabled, `WarmFlightCalendarHintsJob` runs daily at `00:00` in `FLIGHT_CALENDAR_HINTS_WARM_TIMEZONE` (default `Africa/Tripoli`).
+- It queues per-day `WarmFlightCalendarHintsDayJob` fills for `FLIGHT_CALENDAR_HINTS_WARM_ROUTES` over `WARM_DAYS` with `WARM_DELAY_SECONDS` between jobs.
+- Each day job calls `searchCache()` (may return `202` async miss if the fill queue is idle); successful writes still ingest calendar hints synchronously.
+
+Leaving warm disabled means the calendar fills from real searches, Admin Fill, or artisan only.
 
 ## Mobile note
 

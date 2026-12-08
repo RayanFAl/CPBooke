@@ -19,12 +19,10 @@ return [
     /** Display TTL — 6 hours (was 1h; short TTL caused frequent cold agency runs) */
     'ttl_seconds' => (int) env('FLIGHT_SEARCH_CACHE_TTL_SECONDS', 21600),
 
-    /** Age under this → cache.status = fresh */
+    /** Age under this → cache.status = fresh; at/after this → stale (SWR may refresh) */
     'fresh_seconds' => (int) env('FLIGHT_SEARCH_CACHE_FRESH_SECONDS', 3600),
 
-    /** Age over this → SWR background refresh when serving stale hits */
-    'swr_seconds' => (int) env('FLIGHT_SEARCH_CACHE_SWR_SECONDS', 3600),
-
+    /** When true, stale search-cache hits trigger background agency refresh */
     'swr_enabled' => (bool) env('FLIGHT_SEARCH_CACHE_SWR_ENABLED', true),
 
     /**

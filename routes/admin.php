@@ -22,6 +22,7 @@ Route::prefix('admin')
         require base_path('routes/admin/monitoring.php');
         require base_path('routes/admin/audit.php');
         require base_path('routes/admin/api-traffic.php');
+        require base_path('routes/admin/provider-api-logs.php');
         require base_path('routes/admin/search.php');
         require base_path('routes/admin/governance.php');
         require base_path('routes/admin/loyalty.php');
@@ -37,5 +38,4 @@ Route::prefix('admin')
         require base_path('routes/admin/airports.php');
         require base_path('routes/admin/flight-calendar.php');
         require base_path('routes/admin/mobile-app.php');
-        require base_path('routes/admin/debug-logs.php'); // TEMPORARY — remove after review
     });

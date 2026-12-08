@@ -9,6 +9,7 @@ const props = defineProps({
     logs: { type: Object, required: true },
     filters: { type: Object, required: true },
     logging_enabled: { type: Boolean, default: true },
+    retention_days: { type: Number, default: 30 },
 });
 
 const { t } = useAdminLocale();
@@ -61,6 +62,10 @@ const statusClass = (code) => {
                 class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
             >
                 {{ t('User API logging is currently disabled.') }}
+            </div>
+
+            <div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+                {{ t('Customer API movement logs are kept for :days days only.', { days: retention_days }) }}
             </div>
 
             <form class="grid gap-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-6" @submit.prevent="applyFilters">

@@ -10,8 +10,8 @@
 
 | Layer | TTL / rule |
 |---|---|
-| **Display cache** | Up to **1 hour** — return cards immediately (kill the ~37s cold search) |
-| **SWR refresh** | If age &gt; **15 minutes**, return cache + `refreshing: true`, refresh agency in background |
+| **Display cache** | Up to **6 hours** (`FLIGHT_SEARCH_CACHE_TTL_SECONDS=21600`) — return cards immediately (kill the ~37s cold search) |
+| **SWR refresh** | When age ≥ **1 hour** (`FLIGHT_SEARCH_CACHE_FRESH_SECONDS`), status is `stale`; if `FLIGHT_SEARCH_CACHE_SWR_ENABLED=true`, return cache + `refreshing: true` and refresh agency in background |
 | **Booking session** | **Never** select/price on a stale agency `search_uuid`. Always `ensure-session` (or mobile `_refreshStaleOffer`) first |
 
 Mobile keeps `OfferFreshness` as a client-side safety net for mid-flight 410s.
@@ -48,7 +48,7 @@ Value (JSON):
 {
   "cache_key": "MJI|TUN|2026-12-24|2026-12-31|1|0|0|economy",
   "cached_at": "2026-12-06T12:00:00Z",
-  "expires_at": "2026-12-06T13:00:00Z",
+  "expires_at": "2026-12-06T18:00:00Z",
   "trip_type": "roundtrip",
   "offers": [],
   "refreshing_since": null
@@ -63,17 +63,19 @@ Value (JSON):
 
 | `cache.status` | Meaning | Client action |
 |---|---|---|
-| `fresh` | Age &lt; 15 min | Render offers; still **do not** select unless `booking.session_usable` |
-| `stale` | 15 min ≤ age &lt; 60 min | Render immediately; expect background refresh (`refreshing` may be true) |
+| `fresh` | Age &lt; 1 hour (`FRESH_SECONDS`) | Render offers; still **do not** select unless `booking.session_usable` |
+| `stale` | 1 hour ≤ age &lt; 6 hours (TTL) | Render immediately; expect background refresh when SWR is enabled (`refreshing` may be true) |
 | `miss` | No usable cache | Wait for filled response **or** poll `search_id` after `202` |
 
 Constants (backend config, overridable via env):
 
 | Name | Default |
 |---|---|
-| `FLIGHT_SEARCH_CACHE_TTL_SECONDS` | `21600` (6h) |
-| `FLIGHT_SEARCH_CACHE_FRESH_SECONDS` | `3600` (1h) |
-| `FLIGHT_SEARCH_CACHE_SWR_SECONDS` | `3600` (age after which background refresh starts) |
+| `FLIGHT_SEARCH_CACHE_TTL_SECONDS` | `21600` (6h display TTL) |
+| `FLIGHT_SEARCH_CACHE_FRESH_SECONDS` | `3600` (1h → `fresh`; at/after this → `stale`, SWR may refresh) |
+| `FLIGHT_SEARCH_CACHE_SWR_ENABLED` | `true` (background refresh on stale hits) |
+
+> Note: there is **no** separate `FLIGHT_SEARCH_CACHE_SWR_SECONDS`. Stale/SWR threshold is `FRESH_SECONDS`.
 
 ---
 

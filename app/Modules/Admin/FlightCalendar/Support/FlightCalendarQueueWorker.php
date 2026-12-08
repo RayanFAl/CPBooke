@@ -81,22 +81,22 @@ class FlightCalendarQueueWorker
         $cwd = base_path();
 
         try {
-            if (PHP_OS_FAMILY === 'Windows') {
+            if (\PHP_OS_FAMILY === 'Windows') {
                 $cmd = 'start /B "" '
                     .self::winQuote($php).' '
                     .self::winQuote($artisan)
                     .' queue:work --stop-when-empty --max-time='.$maxTimeSeconds
                     .' --sleep=1 --tries=1';
-                pclose(popen('cd /D '.self::winQuote($cwd).' && '.$cmd, 'r'));
+                \pclose(\popen('cd /D '.self::winQuote($cwd).' && '.$cmd, 'r'));
             } else {
                 $cmd = sprintf(
                     'cd %s && %s %s queue:work --stop-when-empty --max-time=%d --sleep=1 --tries=1 > /dev/null 2>&1 &',
-                    escapeshellarg($cwd),
-                    escapeshellarg($php),
-                    escapeshellarg($artisan),
+                    \escapeshellarg($cwd),
+                    \escapeshellarg($php),
+                    \escapeshellarg($artisan),
                     $maxTimeSeconds,
                 );
-                exec($cmd);
+                \exec($cmd);
             }
         } catch (\Throwable $e) {
             Cache::forget(self::LOCK_KEY);

@@ -3,6 +3,7 @@
 namespace App\Modules\Providers\Services;
 
 use App\Models\ProviderApiConfig;
+use App\Support\Logging\PayloadRedactor;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -12,6 +13,7 @@ class ProviderConnectionTestService
 {
     public function __construct(
         private readonly ProviderApiLogService $providerApiLogService,
+        private readonly PayloadRedactor $redactor,
     ) {
     }
 
@@ -60,7 +62,10 @@ class ProviderConnectionTestService
                 statusCode: $response->status(),
                 success: $success,
                 responseTimeMs: $latencyMs,
-                requestBody: ['url' => $url, 'environment' => $config->environment],
+                requestBody: [
+                    'url' => $this->redactor->sanitizeUrl($url),
+                    'environment' => $config->environment,
+                ],
                 responseBody: $this->safeJsonBody($response->body()),
                 errorMessage: $success ? null : $message,
                 correlationId: 'CP-CONN-'.strtoupper(Str::random(5)),
@@ -97,7 +102,10 @@ class ProviderConnectionTestService
                 statusCode: null,
                 success: false,
                 responseTimeMs: $latencyMs,
-                requestBody: ['url' => $url, 'environment' => $config->environment],
+                requestBody: [
+                    'url' => $this->redactor->sanitizeUrl($url),
+                    'environment' => $config->environment,
+                ],
                 responseBody: null,
                 errorMessage: $message,
                 correlationId: 'CP-CONN-'.strtoupper(Str::random(5)),

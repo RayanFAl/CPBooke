@@ -4,9 +4,15 @@ namespace App\Modules\Providers\Services;
 
 use App\Models\Provider;
 use App\Models\ProviderApiLog;
+use App\Support\Logging\PayloadRedactor;
 
 class ProviderApiLogService
 {
+    public function __construct(
+        private readonly PayloadRedactor $redactor,
+    ) {
+    }
+
     /**
      * @param  array<string, mixed>|null  $requestBody
      * @param  array<string, mixed>|null  $responseBody
@@ -27,6 +33,9 @@ class ProviderApiLogService
         ?array $context = null,
     ): ProviderApiLog {
         $meta = $this->endpointMeta($endpointKey);
+        [$safeRequest] = $this->redactor->sanitizePayload($requestBody);
+        [$safeResponse] = $this->redactor->sanitizePayload($responseBody);
+        [$safeContext] = $this->redactor->sanitizePayload($context);
 
         return ProviderApiLog::query()->create([
             'provider_id' => $provider->id,
@@ -41,10 +50,10 @@ class ProviderApiLogService
             'response_time_ms' => $responseTimeMs,
             'reference_type' => $referenceType,
             'reference_id' => $referenceId,
-            'request_body' => $requestBody,
-            'response_body' => $responseBody,
-            'context' => $context,
-            'error_message' => $errorMessage ? mb_substr($errorMessage, 0, 500) : null,
+            'request_body' => $safeRequest,
+            'response_body' => $safeResponse,
+            'context' => $safeContext,
+            'error_message' => $this->redactor->sanitizeErrorMessage($errorMessage),
             'occurred_at' => now(),
         ]);
     }

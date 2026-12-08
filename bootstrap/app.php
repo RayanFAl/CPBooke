@@ -44,9 +44,24 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->api(prepend: [
             \App\Http\Middleware\ForceJsonResponse::class,
+            \App\Http\Middleware\AssignRequestCorrelation::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->respond(function (\Symfony\Component\HttpFoundation\Response $response, \Throwable $exception, \Illuminate\Http\Request $request) {
+            if ($request->is('api/*') && ! $response->headers->has(\App\Support\Logging\RequestCorrelation::RESPONSE_HEADER)) {
+                try {
+                    $correlation = app(\App\Support\Logging\RequestCorrelation::class);
+                    $id = $correlation->current($request) ?? $correlation->resolve($request);
+                    $response->headers->set(\App\Support\Logging\RequestCorrelation::RESPONSE_HEADER, $id);
+                } catch (\Throwable) {
+                    // Never break exception responses.
+                }
+            }
+
+            return $response;
+        });
+
         $exceptions->reportable(function (\Throwable $exception): void {
             try {
                 app(\App\Modules\Monitoring\Services\ApplicationEventRecorder::class)

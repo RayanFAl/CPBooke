@@ -271,9 +271,9 @@ export const navigationItems = [
                 icon: 'monitoring',
             },
             {
-                label: '🔧 Debug Logs',
-                route: 'admin.debug-logs.index',
-                startsWith: '/admin/debug-logs',
+                label: 'Provider API Logs',
+                route: 'admin.provider-api-logs.index',
+                startsWith: '/admin/provider-api-logs',
                 permission: 'audit.view',
                 icon: 'monitoring',
             },

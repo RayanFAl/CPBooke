@@ -20,6 +20,12 @@ const props = defineProps({
             calendar_ttl_label: '14 days',
             search_ttl_label: '6 hours',
             stale_label: '1 day',
+            fresh_seconds: 3600,
+            fresh_label: '1 hour',
+            swr_enabled: true,
+            async_miss_enabled: true,
+            async_miss_poll_after_ms: 1500,
+            search_ttl_exceeds_fresh: false,
         }),
     },
     queue: { type: Object, default: () => ({}) },
@@ -100,6 +106,12 @@ const calendarTtlLabel = computed(() => {
 const searchTtlLabel = computed(() => {
     const hours = Number(props.cacheInfo.search_ttl_hours || 6);
     return t(hours === 1 ? ':count hour' : ':count hours', { count: hours });
+});
+
+const searchTtlExceedsFresh = computed(() => {
+    const searchSeconds = Number(cacheForm.search_ttl_hours || 0) * 3600;
+    const freshSeconds = Number(props.cacheInfo.fresh_seconds || 3600);
+    return searchSeconds > freshSeconds;
 });
 
 let pollTimer = null;
@@ -517,6 +529,26 @@ onUnmounted(() => stopPolling());
                             {{ t('Save cache') }}
                         </AdminButton>
                     </form>
+                    <div class="space-y-1.5 border-t border-slate-100 pt-2 text-[11px] leading-snug text-slate-500">
+                        <p class="font-semibold text-slate-700">{{ t('Runtime (env)') }}</p>
+                        <p>
+                            {{ t('TTL is how long offers stay in cache. Freshness is how long they stay “fresh” before SWR may refresh.') }}
+                        </p>
+                        <p>
+                            {{ t('Fresh') }}: {{ cacheInfo.fresh_label || '—' }}
+                            · {{ t('SWR') }}: {{ cacheInfo.swr_enabled ? t('On') : t('Off') }}
+                        </p>
+                        <p>
+                            {{ t('Async miss') }}: {{ cacheInfo.async_miss_enabled ? t('On') : t('Off') }}
+                            · {{ t('Poll after') }}: {{ cacheInfo.async_miss_poll_after_ms ?? '—' }}ms
+                        </p>
+                        <p
+                            v-if="searchTtlExceedsFresh"
+                            class="rounded-lg border border-amber-200 bg-amber-50 px-2 py-1.5 text-amber-900"
+                        >
+                            {{ t('Search TTL is longer than freshness — entries will be served as stale for part of the TTL window.') }}
+                        </p>
+                    </div>
                     <div class="border-t border-slate-100 pt-2">
                         <AdminButton
                             type="button"
@@ -576,6 +608,26 @@ onUnmounted(() => stopPolling());
                             {{ t('Save cache') }}
                         </AdminButton>
                     </form>
+                    <div class="mt-2 space-y-1.5 border-t border-slate-100 pt-2 text-[11px] leading-snug text-slate-500">
+                        <p class="font-semibold text-slate-700">{{ t('Runtime (env)') }}</p>
+                        <p>
+                            {{ t('TTL is how long offers stay in cache. Freshness is how long they stay “fresh” before SWR may refresh.') }}
+                        </p>
+                        <p>
+                            {{ t('Fresh') }}: {{ cacheInfo.fresh_label || '—' }}
+                            · {{ t('SWR') }}: {{ cacheInfo.swr_enabled ? t('On') : t('Off') }}
+                        </p>
+                        <p>
+                            {{ t('Async miss') }}: {{ cacheInfo.async_miss_enabled ? t('On') : t('Off') }}
+                            · {{ t('Poll after') }}: {{ cacheInfo.async_miss_poll_after_ms ?? '—' }}ms
+                        </p>
+                        <p
+                            v-if="searchTtlExceedsFresh"
+                            class="rounded-lg border border-amber-200 bg-amber-50 px-2 py-1.5 text-amber-900"
+                        >
+                            {{ t('Search TTL is longer than freshness — entries will be served as stale for part of the TTL window.') }}
+                        </p>
+                    </div>
                     <AdminButton
                         type="button"
                         size="sm"

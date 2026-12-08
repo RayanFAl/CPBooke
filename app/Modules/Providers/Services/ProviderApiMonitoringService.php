@@ -4,9 +4,15 @@ namespace App\Modules\Providers\Services;
 
 use App\Models\Provider;
 use App\Models\ProviderApiLog;
+use App\Support\Logging\PayloadRedactor;
 
 class ProviderApiMonitoringService
 {
+    public function __construct(
+        private readonly PayloadRedactor $redactor,
+    ) {
+    }
+
     /**
      * @param  array<string, mixed>  $filters
      * @return array<int, array<string, mixed>>
@@ -44,7 +50,7 @@ class ProviderApiMonitoringService
                     'average_latency_ms' => $averageLatency !== null ? (int) round((float) $averageLatency) : null,
                     'last_failure' => $lastFailure ? [
                         'status_code' => $lastFailure->status_code,
-                        'message' => $lastFailure->error_message,
+                        'message' => $this->redactor->sanitizeErrorMessage($lastFailure->error_message),
                         'occurred_at' => optional($lastFailure->occurred_at)->toIso8601String(),
                     ] : null,
                 ];
@@ -65,25 +71,32 @@ class ProviderApiMonitoringService
             ->latest('occurred_at')
             ->limit($limit)
             ->get()
-            ->map(fn (ProviderApiLog $log): array => [
-                'id' => $log->id,
-                'service' => $log->service,
-                'endpoint_key' => $log->endpoint_key,
-                'correlation_id' => $log->correlation_id,
-                'endpoint_label' => $log->endpoint_label,
-                'endpoint_path' => $log->endpoint_path,
-                'http_method' => $log->http_method,
-                'status_code' => $log->status_code,
-                'success' => $log->success,
-                'response_time_ms' => $log->response_time_ms,
-                'reference_type' => $log->reference_type,
-                'reference_id' => $log->reference_id,
-                'error_message' => $log->error_message,
-                'request_body' => $log->request_body,
-                'response_body' => $log->response_body,
-                'context' => $log->context,
-                'occurred_at' => optional($log->occurred_at)->toIso8601String(),
-            ])
+            ->map(function (ProviderApiLog $log): array {
+                [$requestBody] = $this->redactor->sanitizePayload($log->request_body);
+                [$responseBody] = $this->redactor->sanitizePayload($log->response_body);
+                [$context] = $this->redactor->sanitizePayload($log->context);
+
+                return [
+                    'id' => $log->id,
+                    'service' => $log->service,
+                    'endpoint_key' => $log->endpoint_key,
+                    'correlation_id' => $log->correlation_id,
+                    'endpoint_label' => $log->endpoint_label,
+                    'endpoint_path' => $log->endpoint_path,
+                    'http_method' => $log->http_method,
+                    'status_code' => $log->status_code,
+                    'success' => $log->success,
+                    'response_time_ms' => $log->response_time_ms,
+                    'reference_type' => $log->reference_type,
+                    'reference_id' => $log->reference_id,
+                    'error_message' => $this->redactor->sanitizeErrorMessage($log->error_message),
+                    'request_body' => $requestBody,
+                    'response_body' => $responseBody,
+                    'context' => $context,
+                    'bodies_sanitized' => true,
+                    'occurred_at' => optional($log->occurred_at)->toIso8601String(),
+                ];
+            })
             ->all();
     }
 

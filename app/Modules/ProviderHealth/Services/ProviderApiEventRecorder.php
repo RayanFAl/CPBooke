@@ -4,10 +4,18 @@ namespace App\Modules\ProviderHealth\Services;
 
 use App\Models\Provider;
 use App\Models\ProviderApiEvent;
+use App\Support\Logging\PayloadRedactor;
+use App\Support\Logging\RequestCorrelation;
 use Throwable;
 
 class ProviderApiEventRecorder
 {
+    public function __construct(
+        private readonly PayloadRedactor $redactor,
+        private readonly RequestCorrelation $correlation,
+    ) {
+    }
+
     public function recordSyncSuccess(Provider $provider, int $latencyMs, ?int $orderId = null): ProviderApiEvent
     {
         return $this->record(
@@ -28,7 +36,7 @@ class ProviderApiEventRecorder
             eventType: ProviderApiEvent::TYPE_SYNC_FAILURE,
             success: false,
             latencyMs: $latencyMs,
-            message: mb_substr($exception->getMessage(), 0, 240),
+            message: $this->redactor->sanitizeErrorMessage($exception->getMessage()),
             metadata: ['exception' => $exception::class],
         );
     }
@@ -46,6 +54,15 @@ class ProviderApiEventRecorder
         ?string $message = null,
         array $metadata = [],
     ): ProviderApiEvent {
+        $correlationId = $this->correlation->current();
+        if ($correlationId !== null) {
+            $metadata = array_merge(['correlation_id' => $correlationId], $metadata);
+        }
+
+        [$safeMetadata] = $metadata === []
+            ? [null]
+            : $this->redactor->sanitizePayload($metadata);
+
         return ProviderApiEvent::query()->create([
             'provider_id' => $provider->id,
             'event_type' => $eventType,
@@ -53,8 +70,8 @@ class ProviderApiEventRecorder
             'success' => $success,
             'reference_type' => $referenceType,
             'reference_id' => $referenceId,
-            'message' => $message,
-            'metadata' => $metadata === [] ? null : $metadata,
+            'message' => $this->redactor->sanitizeErrorMessage($message),
+            'metadata' => $safeMetadata,
             'created_at' => now(),
         ]);
     }

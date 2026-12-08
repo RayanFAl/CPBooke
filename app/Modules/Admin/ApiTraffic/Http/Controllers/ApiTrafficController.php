@@ -34,6 +34,7 @@ class ApiTrafficController
             'logs' => $payload['logs'],
             'filters' => $payload['filters'],
             'logging_enabled' => (bool) config('user_api_logging.enabled', true),
+            'retention_days' => (int) config('user_api_logging.retention_days', 30),
         ]);
     }
 

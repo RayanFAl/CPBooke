@@ -3,12 +3,18 @@
 namespace App\Modules\Monitoring\Services;
 
 use App\Models\UserApiLog;
+use App\Support\Logging\PayloadRedactor;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\LengthAwarePaginator as Paginator;
 use Illuminate\Support\Facades\Schema;
 
 class UserApiTrafficAdminService
 {
+    public function __construct(
+        private readonly PayloadRedactor $redactor,
+    ) {
+    }
+
     /**
      * @param  array{user_id?: int|null, method?: string|null, path?: string|null, status_code?: int|null, search?: string|null}  $filters
      * @return array{logs: LengthAwarePaginator, filters: array<string, mixed>}
@@ -80,17 +86,25 @@ class UserApiTrafficAdminService
     {
         $log->loadMissing(['user:id,name,full_name,email,phone']);
 
+        $sanitizer = $this->detailSanitizer();
+
+        [$requestBody, $requestTruncated] = $sanitizer->sanitizePayload($log->request_body);
+        [$responseBody, $responseTruncated] = $sanitizer->sanitizePayload($log->response_body);
+        [$requestQuery] = $sanitizer->sanitizePayload($log->request_query);
+        [$requestHeaders] = $sanitizer->sanitizePayload($log->request_headers);
+
         return [
             ...$this->serializeSummary($log),
-            'request_headers' => $log->request_headers,
-            'request_query' => $log->request_query,
-            'request_body' => $log->request_body,
-            'response_body' => $log->response_body,
-            'request_truncated' => (bool) $log->request_truncated,
-            'response_truncated' => (bool) $log->response_truncated,
-            'user_agent' => $log->user_agent,
+            'request_headers' => $requestHeaders,
+            'request_query' => $requestQuery,
+            'request_body' => $requestBody,
+            'response_body' => $responseBody,
+            'request_truncated' => (bool) $log->request_truncated || $requestTruncated,
+            'response_truncated' => (bool) $log->response_truncated || $responseTruncated,
+            'user_agent' => $sanitizer->sanitizeErrorMessage($log->user_agent),
             'correlation_id' => $log->correlation_id,
             'route_name' => $log->route_name,
+            'bodies_sanitized' => true,
         ];
     }
 
@@ -116,5 +130,13 @@ class UserApiTrafficAdminService
                 'phone' => $log->user->phone,
             ] : null,
         ];
+    }
+
+    private function detailSanitizer(): PayloadRedactor
+    {
+        return $this->redactor->withKeys(
+            config('user_api_logging.redact_keys', []),
+            (int) config('user_api_logging.max_body_chars', 50000),
+        );
     }
 }

@@ -244,6 +244,11 @@ export const pageHelpEntries = [
         ar: 'كل طلب واستجابة API لكل مستخدم للمراجعة التقنية. الأسرار تُخفى تلقائياً.',
     },
     {
+        match: 'admin.provider-api-logs',
+        en: 'Provider sync and connection-test logs. Bodies are sanitized. Flight search/agency HTTP are not logged here yet.',
+        ar: 'لوقات مزامنة المزوّد واختبار الاتصال. الأجسام مُنقّاة. بحث الطيران واستدعاءات الوكالة غير مسجّلة هنا بعد.',
+    },
+    {
         match: 'admin.partners.show',
         en: 'This partner’s API keys and webhooks. Keys let their system query orders. Webhooks notify them of payments and refunds.',
         ar: 'مفاتيح هذا الشريك وويب هوكه. المفتاح يسمح لنظامهم بالاستعلام عن الطلبات. الويب هوك يُعلمهم بالدفع والاسترداد.',

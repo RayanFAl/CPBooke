@@ -29,7 +29,10 @@ Schedule::job(new SendBookingReminderNotificationsJob)->everyFifteenMinutes();
 Schedule::call(function (): void {
     app(TravelMarketingService::class)->dispatchDue(now());
 })->everyMinute()->name('travel-marketing-seat-alerts');
-Schedule::job(new CleanupMonitoringDataJob)->dailyAt('02:30');
+Schedule::job(new CleanupMonitoringDataJob)
+    ->dailyAt('02:30')
+    ->withoutOverlapping(180)
+    ->name('cleanup-monitoring-data');
 Schedule::job(new ProcessScheduledAccountDeletionsJob)->dailyAt('03:30');
 Schedule::command('backup:database --keep=14')->dailyAt('01:15');
 Schedule::command('saved-passengers:purge-passport-images')->dailyAt('03:10');

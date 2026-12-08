@@ -34,7 +34,7 @@ class WarmFlightCalendarHintsDayJob implements ShouldQueue
         }
 
         try {
-            // Miss / stale fill writes search-cache then dispatches calendar hint ingest.
+            // Miss / stale fill writes search-cache; calendar hints ingest synchronously on write.
             $searchCache->searchCache($this->payload);
         } catch (Throwable $e) {
             Log::warning('flights.calendar_hints.warm_day_failed', [

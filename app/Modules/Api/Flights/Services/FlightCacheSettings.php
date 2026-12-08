@@ -38,6 +38,12 @@ class FlightCacheSettings
         $stale = $this->staleSeconds();
         $stored = $this->stored();
 
+        // Runtime knobs stay env/config-only (not persisted by admin TTL overrides).
+        $fresh = max(0, (int) config('flights.fresh_seconds', 3600));
+        $swrEnabled = (bool) config('flights.swr_enabled', true);
+        $asyncMissEnabled = (bool) config('flights.async_miss_enabled', true);
+        $asyncMissPollMs = max(0, (int) config('flights.async_miss_poll_after_ms', 1500));
+
         return [
             'calendar_ttl_seconds' => $calendar,
             'calendar_ttl_days' => max(1, (int) round($calendar / 86_400)),
@@ -49,6 +55,12 @@ class FlightCacheSettings
             'stale_days' => max(1, (int) round(max(86_400, $stale) / 86_400)),
             'stale_label' => $this->formatDuration(max(60, $stale)),
             'source' => $stored === [] ? 'config' : 'admin',
+            'fresh_seconds' => $fresh,
+            'fresh_label' => $this->formatDuration(max(60, $fresh)),
+            'swr_enabled' => $swrEnabled,
+            'async_miss_enabled' => $asyncMissEnabled,
+            'async_miss_poll_after_ms' => $asyncMissPollMs,
+            'search_ttl_exceeds_fresh' => $search > $fresh,
         ];
     }
 

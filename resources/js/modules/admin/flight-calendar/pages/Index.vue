@@ -26,6 +26,13 @@ const props = defineProps({
             async_miss_enabled: true,
             async_miss_poll_after_ms: 1500,
             search_ttl_exceeds_fresh: false,
+            warm_enabled: false,
+            warm_days: 30,
+            warm_source: 'config',
+            fresh_hours: 1,
+            warm_routes_text: 'MJI|TUN',
+            cache_store: 'database',
+            queue_connection: 'database',
         }),
     },
     queue: { type: Object, default: () => ({}) },
@@ -60,7 +67,16 @@ const cacheForm = useForm({
     calendar_ttl_days: props.cacheInfo.calendar_ttl_days || 14,
     search_ttl_hours: props.cacheInfo.search_ttl_hours || 6,
     stale_days: props.cacheInfo.stale_days || 1,
+    fresh_hours: props.cacheInfo.fresh_hours || 1,
+    swr_enabled: Boolean(props.cacheInfo.swr_enabled),
+    async_miss_enabled: Boolean(props.cacheInfo.async_miss_enabled),
+    async_miss_poll_after_ms: props.cacheInfo.async_miss_poll_after_ms || 1500,
+    warm_enabled: Boolean(props.cacheInfo.warm_enabled),
+    warm_days: props.cacheInfo.warm_days || 30,
+    warm_routes_text: props.cacheInfo.warm_routes_text || '',
 });
+
+const warmForm = useForm({});
 
 watch(
     () => props.cacheInfo,
@@ -69,6 +85,13 @@ watch(
         cacheForm.calendar_ttl_days = info.calendar_ttl_days || 14;
         cacheForm.search_ttl_hours = info.search_ttl_hours || 6;
         cacheForm.stale_days = info.stale_days || 1;
+        cacheForm.fresh_hours = info.fresh_hours || 1;
+        cacheForm.swr_enabled = Boolean(info.swr_enabled);
+        cacheForm.async_miss_enabled = Boolean(info.async_miss_enabled);
+        cacheForm.async_miss_poll_after_ms = info.async_miss_poll_after_ms || 1500;
+        cacheForm.warm_enabled = Boolean(info.warm_enabled);
+        cacheForm.warm_days = info.warm_days || 30;
+        cacheForm.warm_routes_text = info.warm_routes_text || '';
     },
     { deep: true },
 );
@@ -110,7 +133,7 @@ const searchTtlLabel = computed(() => {
 
 const searchTtlExceedsFresh = computed(() => {
     const searchSeconds = Number(cacheForm.search_ttl_hours || 0) * 3600;
-    const freshSeconds = Number(props.cacheInfo.fresh_seconds || 3600);
+    const freshSeconds = Number(cacheForm.fresh_hours || 0) * 3600;
     return searchSeconds > freshSeconds;
 });
 
@@ -187,6 +210,10 @@ const runQueue = () => {
 
 const saveCacheSettings = () => {
     cacheForm.post(route('admin.flight-calendar.cache-settings'), { preserveScroll: true });
+};
+
+const runWarmNow = () => {
+    warmForm.post(route('admin.flight-calendar.warm-now'), { preserveScroll: true });
 };
 
 const formatPrice = (value) => {
@@ -481,7 +508,7 @@ onUnmounted(() => stopPolling());
                 </button>
                 <div
                     v-else
-                    class="flex w-56 flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm"
+                    class="flex max-h-[calc(100vh-6rem)] w-72 flex-col gap-3 overflow-y-auto rounded-xl border border-slate-200 bg-white p-3 shadow-sm"
                 >
                     <div class="flex items-start justify-between gap-2">
                         <div>
@@ -525,31 +552,99 @@ onUnmounted(() => stopPolling());
                             max="30"
                             class="[&_input]:h-9 [&_input]:py-0"
                         />
+                        <AdminInput
+                            v-model="cacheForm.fresh_hours"
+                            :label="t('Fresh (hours)')"
+                            type="number"
+                            min="1"
+                            max="24"
+                            class="[&_input]:h-9 [&_input]:py-0"
+                        />
+                        <label class="flex items-start gap-2 rounded-lg border border-slate-100 bg-slate-50/80 px-2.5 py-2 text-[11px] text-slate-700">
+                            <input
+                                v-model="cacheForm.swr_enabled"
+                                type="checkbox"
+                                class="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#2f6db8] focus:ring-[#2f6db8]/30"
+                            />
+                            <span class="font-semibold text-slate-900">{{ t('SWR refresh') }}</span>
+                        </label>
+                        <label class="flex items-start gap-2 rounded-lg border border-slate-100 bg-slate-50/80 px-2.5 py-2 text-[11px] text-slate-700">
+                            <input
+                                v-model="cacheForm.async_miss_enabled"
+                                type="checkbox"
+                                class="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#2f6db8] focus:ring-[#2f6db8]/30"
+                            />
+                            <span>
+                                <span class="block font-semibold text-slate-900">{{ t('Async miss') }}</span>
+                                <span class="mt-0.5 block leading-snug text-slate-500">{{ t('Return 202 immediately and fill cache after response.') }}</span>
+                            </span>
+                        </label>
+                        <AdminInput
+                            v-model="cacheForm.async_miss_poll_after_ms"
+                            :label="t('Poll after (ms)')"
+                            type="number"
+                            min="200"
+                            max="60000"
+                            class="[&_input]:h-9 [&_input]:py-0"
+                        />
+                        <label class="flex items-start gap-2 rounded-lg border border-slate-100 bg-slate-50/80 px-2.5 py-2 text-[11px] text-slate-700">
+                            <input
+                                v-model="cacheForm.warm_enabled"
+                                type="checkbox"
+                                class="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#2f6db8] focus:ring-[#2f6db8]/30"
+                            />
+                            <span>
+                                <span class="block font-semibold text-slate-900">{{ t('Nightly warm') }}</span>
+                                <span class="mt-0.5 block leading-snug text-slate-500">{{ t('Refill top routes every night (00:00). Needs scheduler + queue on server.') }}</span>
+                            </span>
+                        </label>
+                        <AdminInput
+                            v-model="cacheForm.warm_days"
+                            :label="t('Warm horizon (days)')"
+                            type="number"
+                            min="1"
+                            max="60"
+                            class="[&_input]:h-9 [&_input]:py-0"
+                        />
+                        <label class="block text-[11px] font-medium text-slate-700">
+                            {{ t('Warm routes') }}
+                            <textarea
+                                v-model="cacheForm.warm_routes_text"
+                                rows="3"
+                                class="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-2 font-mono text-[11px] text-slate-800 shadow-sm focus:border-[#2f6db8] focus:outline-none focus:ring-2 focus:ring-[#2f6db8]/20"
+                                :placeholder="t('One per line: MJI|TUN')"
+                            />
+                        </label>
+                        <p
+                            v-if="searchTtlExceedsFresh"
+                            class="rounded-lg border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-900"
+                        >
+                            {{ t('Search TTL is longer than freshness — entries will be served as stale for part of the TTL window.') }}
+                        </p>
                         <AdminButton type="submit" size="sm" class="h-9 w-full" :processing="cacheForm.processing">
                             {{ t('Save cache') }}
                         </AdminButton>
                     </form>
                     <div class="space-y-1.5 border-t border-slate-100 pt-2 text-[11px] leading-snug text-slate-500">
-                        <p class="font-semibold text-slate-700">{{ t('Runtime (env)') }}</p>
-                        <p>
-                            {{ t('TTL is how long offers stay in cache. Freshness is how long they stay “fresh” before SWR may refresh.') }}
+                        <p class="font-semibold text-slate-700">{{ t('Server (read-only)') }}</p>
+                        <p>{{ t('Cache store') }}: {{ cacheInfo.cache_store || '—' }}</p>
+                        <p>{{ t('Queue') }}: {{ cacheInfo.queue_connection || queue.connection || '—' }}
+                            <span v-if="pendingJobs > 0"> · {{ pendingJobs }} {{ t('pending jobs') }}</span>
                         </p>
-                        <p>
-                            {{ t('Fresh') }}: {{ cacheInfo.fresh_label || '—' }}
-                            · {{ t('SWR') }}: {{ cacheInfo.swr_enabled ? t('On') : t('Off') }}
-                        </p>
-                        <p>
-                            {{ t('Async miss') }}: {{ cacheInfo.async_miss_enabled ? t('On') : t('Off') }}
-                            · {{ t('Poll after') }}: {{ cacheInfo.async_miss_poll_after_ms ?? '—' }}ms
-                        </p>
-                        <p
-                            v-if="searchTtlExceedsFresh"
-                            class="rounded-lg border border-amber-200 bg-amber-50 px-2 py-1.5 text-amber-900"
-                        >
-                            {{ t('Search TTL is longer than freshness — entries will be served as stale for part of the TTL window.') }}
-                        </p>
+                        <p>{{ t('Cron schedule:run must be set once on the server. Use Run queue here if the worker is idle.') }}</p>
                     </div>
-                    <div class="border-t border-slate-100 pt-2">
+                    <div class="flex flex-col gap-2 border-t border-slate-100 pt-2">
+                        <AdminButton
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            class="h-9 w-full"
+                            :processing="warmForm.processing"
+                            :disabled="!cacheForm.warm_enabled"
+                            @click="runWarmNow"
+                        >
+                            {{ t('Warm now') }}
+                        </AdminButton>
                         <AdminButton
                             type="button"
                             size="sm"
@@ -576,7 +671,7 @@ onUnmounted(() => stopPolling());
                 </button>
                 <div
                     v-if="settingsOpen"
-                    class="absolute bottom-12 end-0 w-56 rounded-xl border border-slate-200 bg-white p-3 shadow-xl"
+                    class="absolute bottom-12 end-0 max-h-[70vh] w-72 overflow-y-auto rounded-xl border border-slate-200 bg-white p-3 shadow-xl"
                 >
                     <p class="mb-2 text-xs font-semibold text-slate-900">{{ t('Cache & queue') }}</p>
                     <form class="flex flex-col gap-2.5" @submit.prevent="saveCacheSettings">
@@ -604,30 +699,90 @@ onUnmounted(() => stopPolling());
                             max="30"
                             class="[&_input]:h-9 [&_input]:py-0"
                         />
+                        <AdminInput
+                            v-model="cacheForm.fresh_hours"
+                            :label="t('Fresh (hours)')"
+                            type="number"
+                            min="1"
+                            max="24"
+                            class="[&_input]:h-9 [&_input]:py-0"
+                        />
+                        <label class="flex items-start gap-2 rounded-lg border border-slate-100 bg-slate-50/80 px-2.5 py-2 text-[11px] text-slate-700">
+                            <input
+                                v-model="cacheForm.swr_enabled"
+                                type="checkbox"
+                                class="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#2f6db8] focus:ring-[#2f6db8]/30"
+                            />
+                            <span class="font-semibold text-slate-900">{{ t('SWR refresh') }}</span>
+                        </label>
+                        <label class="flex items-start gap-2 rounded-lg border border-slate-100 bg-slate-50/80 px-2.5 py-2 text-[11px] text-slate-700">
+                            <input
+                                v-model="cacheForm.async_miss_enabled"
+                                type="checkbox"
+                                class="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#2f6db8] focus:ring-[#2f6db8]/30"
+                            />
+                            <span>
+                                <span class="block font-semibold text-slate-900">{{ t('Async miss') }}</span>
+                                <span class="mt-0.5 block leading-snug text-slate-500">{{ t('Return 202 immediately and fill cache after response.') }}</span>
+                            </span>
+                        </label>
+                        <AdminInput
+                            v-model="cacheForm.async_miss_poll_after_ms"
+                            :label="t('Poll after (ms)')"
+                            type="number"
+                            min="200"
+                            max="60000"
+                            class="[&_input]:h-9 [&_input]:py-0"
+                        />
+                        <label class="flex items-start gap-2 rounded-lg border border-slate-100 bg-slate-50/80 px-2.5 py-2 text-[11px] text-slate-700">
+                            <input
+                                v-model="cacheForm.warm_enabled"
+                                type="checkbox"
+                                class="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#2f6db8] focus:ring-[#2f6db8]/30"
+                            />
+                            <span>
+                                <span class="block font-semibold text-slate-900">{{ t('Nightly warm') }}</span>
+                                <span class="mt-0.5 block leading-snug text-slate-500">{{ t('Refill top routes every night (00:00). Needs scheduler + queue on server.') }}</span>
+                            </span>
+                        </label>
+                        <AdminInput
+                            v-model="cacheForm.warm_days"
+                            :label="t('Warm horizon (days)')"
+                            type="number"
+                            min="1"
+                            max="60"
+                            class="[&_input]:h-9 [&_input]:py-0"
+                        />
+                        <label class="block text-[11px] font-medium text-slate-700">
+                            {{ t('Warm routes') }}
+                            <textarea
+                                v-model="cacheForm.warm_routes_text"
+                                rows="3"
+                                class="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-2 font-mono text-[11px] text-slate-800 shadow-sm focus:border-[#2f6db8] focus:outline-none focus:ring-2 focus:ring-[#2f6db8]/20"
+                                :placeholder="t('One per line: MJI|TUN')"
+                            />
+                        </label>
                         <AdminButton type="submit" size="sm" class="h-9 w-full" :processing="cacheForm.processing">
                             {{ t('Save cache') }}
                         </AdminButton>
                     </form>
                     <div class="mt-2 space-y-1.5 border-t border-slate-100 pt-2 text-[11px] leading-snug text-slate-500">
-                        <p class="font-semibold text-slate-700">{{ t('Runtime (env)') }}</p>
-                        <p>
-                            {{ t('TTL is how long offers stay in cache. Freshness is how long they stay “fresh” before SWR may refresh.') }}
-                        </p>
-                        <p>
-                            {{ t('Fresh') }}: {{ cacheInfo.fresh_label || '—' }}
-                            · {{ t('SWR') }}: {{ cacheInfo.swr_enabled ? t('On') : t('Off') }}
-                        </p>
-                        <p>
-                            {{ t('Async miss') }}: {{ cacheInfo.async_miss_enabled ? t('On') : t('Off') }}
-                            · {{ t('Poll after') }}: {{ cacheInfo.async_miss_poll_after_ms ?? '—' }}ms
-                        </p>
-                        <p
-                            v-if="searchTtlExceedsFresh"
-                            class="rounded-lg border border-amber-200 bg-amber-50 px-2 py-1.5 text-amber-900"
-                        >
-                            {{ t('Search TTL is longer than freshness — entries will be served as stale for part of the TTL window.') }}
-                        </p>
+                        <p class="font-semibold text-slate-700">{{ t('Server (read-only)') }}</p>
+                        <p>{{ t('Cache store') }}: {{ cacheInfo.cache_store || '—' }}</p>
+                        <p>{{ t('Queue') }}: {{ cacheInfo.queue_connection || queue.connection || '—' }}</p>
+                        <p>{{ t('Cron schedule:run must be set once on the server. Use Run queue here if the worker is idle.') }}</p>
                     </div>
+                    <AdminButton
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        class="mt-2 h-9 w-full"
+                        :processing="warmForm.processing"
+                        :disabled="!cacheForm.warm_enabled"
+                        @click="runWarmNow"
+                    >
+                        {{ t('Warm now') }}
+                    </AdminButton>
                     <AdminButton
                         type="button"
                         size="sm"

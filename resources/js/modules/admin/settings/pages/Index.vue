@@ -77,6 +77,7 @@ const form = useForm({
     hotel_provider_base_url: props.settings.hotel_provider_base_url ?? '',
     hotel_provider_token: '',
     clear_hotel_provider_token: false,
+    provider_api_ssl_verify: props.settings.provider_api_ssl_verify !== false,
     feature_maintenance_mode: Boolean(props.settings.feature_maintenance_mode),
     feature_chat_enabled: Boolean(props.settings.feature_chat_enabled),
     feature_legacy_order_create: Boolean(props.settings.feature_legacy_order_create),
@@ -142,6 +143,7 @@ const submit = () => {
         whatsapp_token: data.clear_whatsapp_token ? null : (data.whatsapp_token || null),
         hotel_provider_base_url: data.hotel_provider_base_url || null,
         hotel_provider_token: data.clear_hotel_provider_token ? null : (data.hotel_provider_token || null),
+        provider_api_ssl_verify: Boolean(data.provider_api_ssl_verify),
         mail_mailer: data.mail_mailer || null,
         mail_host: data.mail_host || null,
         mail_port:
@@ -688,6 +690,17 @@ const modeBadgeClass = (mode) => {
                                             <input v-model="form.clear_hotel_provider_token" type="checkbox" class="rounded border-slate-300" />
                                             {{ t('Clear token') }}
                                         </label>
+                                    </span>
+                                </label>
+                                <label class="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-3 text-sm text-amber-950 md:col-span-2">
+                                    <input
+                                        v-model="form.provider_api_ssl_verify"
+                                        type="checkbox"
+                                        class="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#2f6db8] focus:ring-[#2f6db8]/30"
+                                    />
+                                    <span>
+                                        <span class="block font-medium">{{ t('Verify agency SSL certificate') }}</span>
+                                        <span class="mt-1 block text-xs leading-snug text-amber-900/80">{{ t('Uncheck only if city/hotel search fails because the agency certificate does not match agency.atom.ly. Re-enable after the certificate is fixed.') }}</span>
                                     </span>
                                 </label>
                             </div>

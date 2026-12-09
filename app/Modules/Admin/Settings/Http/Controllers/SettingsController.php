@@ -64,6 +64,7 @@ class SettingsController
                 'hotel_provider_base_url' => $this->systemSettingsService->hotelProviderBaseUrl(),
                 'hotel_provider_token_set' => $this->systemSettingsService->hotelProviderToken() !== null,
                 'hotel_provider_configured' => $this->systemSettingsService->isHotelProviderConfigured(),
+                'provider_api_ssl_verify' => $this->systemSettingsService->providerApiSslVerify(),
                 'feature_maintenance_mode' => (bool) $settings->feature_maintenance_mode,
                 'feature_chat_enabled' => (bool) $settings->feature_chat_enabled,
                 'feature_legacy_order_create' => (bool) $settings->feature_legacy_order_create,

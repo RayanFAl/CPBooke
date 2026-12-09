@@ -332,7 +332,41 @@ class SystemSettingsTest extends TestCase
                 ->where('settings.hotel_provider_token_set', true)
                 ->where('settings.hotel_provider_configured', true)
                 ->where('settings.hotel_provider_base_url', 'https://agency.example.test/agency/median/api/v1')
+                ->where('settings.provider_api_ssl_verify', true)
                 ->missing('settings.hotel_provider_token'));
+    }
+
+    public function test_super_admin_can_disable_provider_api_ssl_verify(): void
+    {
+        $this->seed(RolesAndPermissionsSeeder::class);
+
+        $actor = User::factory()->create([
+            'account_type' => User::ACCOUNT_TYPE_ADMIN,
+            'is_admin' => true,
+        ]);
+        $actor->syncRolesByName([RbacRegistry::ROLE_SUPER_ADMIN]);
+
+        SystemSetting::query()->create(SystemSetting::defaultAttributes());
+
+        $this->actingAs($actor)
+            ->put(route('admin.settings.update'), [
+                'section' => 'integrations',
+                'provider_api_ssl_verify' => false,
+                'default_currency' => 'LYD',
+                'timezone' => 'UTC',
+                'locale' => 'en',
+            ])
+            ->assertRedirect(route('admin.settings.index'));
+
+        $service = app(SystemSettingsService::class);
+        $service->forgetCache();
+        $this->assertFalse($service->providerApiSslVerify());
+
+        $this->actingAs($actor)
+            ->get(route('admin.settings.index'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('settings.provider_api_ssl_verify', false));
     }
 
     public function test_super_admin_can_update_company_and_currency_settings(): void

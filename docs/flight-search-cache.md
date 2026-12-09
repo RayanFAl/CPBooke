@@ -179,8 +179,10 @@ Same shape with `cache.status = "miss"` then rewritten to stored entry; after wr
 ### Response `202` — async miss (default cold path)
 
 Cold miss **must not** block the HTTP request on agency collect (~45–55s).
-CPBooke returns `202` immediately, dispatches `RefreshFlightSearchCacheJob`
-(`afterResponse`), and the next `POST search-cache` is a Redis HIT.
+CPBooke returns `202` immediately, schedules the agency fill via `afterResponse`
+(so Redis/DB is written without requiring `queue:work`), and the next
+`POST search-cache` is a HIT. Nested console/queue callers (warm, artisan fill)
+fill synchronously instead.
 
 Optional poll handle shape:
 

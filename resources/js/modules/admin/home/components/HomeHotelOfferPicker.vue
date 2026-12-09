@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useAdminLocale } from '../../composables/useAdminLocale';
+import SmartDateRangePicker from './SmartDateRangePicker.vue';
 
 const props = defineProps({
     modelValue: { type: String, default: '' },
@@ -17,7 +18,10 @@ const step = ref(1);
 
 const cityQuery = ref('');
 const cities = ref([]);
+const suggestedCities = ref([]);
+const cityPickerOpen = ref(true);
 const hotels = ref([]);
+const hotelFilter = ref('');
 const offers = ref([]);
 const selectedOfferLabel = ref('');
 const selectedHotelImage = ref('');
@@ -26,6 +30,7 @@ const selected = reactive({
     city: '',
     city_ar: '',
     city_id: '',
+    country: '',
     hotel_id: '',
     hotel_name: '',
     source: '',
@@ -57,19 +62,36 @@ const defaultDates = () => {
 
 const cityDisplay = (city) => {
     if (!city) return '';
-    if (isArabic.value) {
-        return city.city_ar || city.city;
-    }
-    return city.city_ar ? `${city.city} (${city.city_ar})` : city.city;
+    if (isArabic.value) return city.city_ar || city.city;
+    return city.city || city.city_ar || '';
 };
 
 const selectedCityLabel = computed(() => {
-    if (!selected.city) return '';
-    if (selected.city_ar) return `${selected.city} · ${selected.city_ar}`;
-    return selected.city;
+    if (!selected.city && !selected.city_ar) return '';
+    return cityDisplay({ city: selected.city, city_ar: selected.city_ar });
 });
 
 const isReady = computed(() => Boolean(selected.hotel_id && selected.city_id));
+
+const filteredSuggestedCities = computed(() => {
+    const q = cityQuery.value.trim().toLowerCase();
+    if (!q) return suggestedCities.value;
+    return suggestedCities.value.filter((city) => {
+        const hay = `${city.city || ''} ${city.city_ar || ''} ${city.country || ''}`.toLowerCase();
+        return hay.includes(q);
+    });
+});
+
+const agencyCities = computed(() => {
+    const suggestedIds = new Set(filteredSuggestedCities.value.map((c) => String(c.city_id)));
+    return cities.value.filter((city) => !suggestedIds.has(String(city.city_id)));
+});
+
+const filteredHotels = computed(() => {
+    const q = hotelFilter.value.trim().toLowerCase();
+    if (!q) return hotels.value;
+    return hotels.value.filter((hotel) => String(hotel.hotel_name || '').toLowerCase().includes(q));
+});
 
 const parsePayload = (raw) => {
     if (!raw || !String(raw).trim()) return {};
@@ -86,6 +108,7 @@ const hydrateFromModel = () => {
     selected.city = String(parsed.city ?? '');
     selected.city_ar = String(parsed.city_ar ?? '');
     selected.city_id = String(parsed.city_id ?? parsed.cityId ?? '');
+    selected.country = String(parsed.country ?? '');
     selected.hotel_id = String(parsed.hotel_id ?? parsed.hotelId ?? '');
     selected.hotel_name = String(parsed.hotel_name ?? parsed.hotelName ?? '');
     selected.source = String(parsed.source ?? '');
@@ -99,13 +122,19 @@ const hydrateFromModel = () => {
         if (!selected.check_out) selected.check_out = defaults.check_out;
     }
 
-    if (selected.city) {
-        cityQuery.value = selectedCityLabel.value;
-    }
+    cityQuery.value = '';
+    cities.value = [];
+    cityPickerOpen.value = !selected.city_id;
 
-    if (isReady.value) {
-        step.value = selected.offer_id ? 3 : 2;
+    // Hotel already chosen → room step. Do not bounce back to hotel list after emitPayload.
+    if (selected.hotel_id) {
+        step.value = 3;
+    } else if (selected.city_id && hotels.value.length) {
+        step.value = 2;
     } else if (selected.city_id) {
+        step.value = 1;
+        cityPickerOpen.value = false;
+    } else {
         step.value = 1;
     }
 };
@@ -146,8 +175,12 @@ const loadStatus = async () => {
     try {
         const { body } = await apiFetch(route('admin.home.hotel-lookup.status'));
         configured.value = Boolean(body?.data?.configured);
+        suggestedCities.value = Array.isArray(body?.data?.suggested_cities)
+            ? body.data.suggested_cities
+            : [];
     } catch {
         configured.value = false;
+        suggestedCities.value = [];
     }
 };
 
@@ -185,6 +218,7 @@ const pickCity = (city) => {
     selected.city = city.city;
     selected.city_ar = city.city_ar || '';
     selected.city_id = String(city.city_id);
+    selected.country = city.country || '';
     selected.hotel_id = '';
     selected.hotel_name = '';
     selected.source = '';
@@ -194,9 +228,16 @@ const pickCity = (city) => {
     hotels.value = [];
     offers.value = [];
     cities.value = [];
-    cityQuery.value = cityDisplay(city);
+    cityQuery.value = '';
+    cityPickerOpen.value = false;
     step.value = 1;
     emitPayload();
+};
+
+const changeCity = () => {
+    cityQuery.value = '';
+    cities.value = [];
+    cityPickerOpen.value = true;
 };
 
 const searchHotels = async () => {
@@ -207,6 +248,7 @@ const searchHotels = async () => {
     busy.value = 'hotels';
     error.value = '';
     hotels.value = [];
+    hotelFilter.value = '';
     offers.value = [];
     selected.hotel_id = '';
     selected.hotel_name = '';
@@ -252,15 +294,18 @@ const pickHotel = async (hotel) => {
     if (selectedHotelImage.value) {
         emit('hotel-image', selectedHotelImage.value);
     }
-    emitPayload();
-    step.value = 3;
 
-    if (Array.isArray(hotel.offers) && hotel.offers.length > 0) {
-        offers.value = hotel.offers;
+    // Move to rooms first so hydrateFromModel (from emitPayload) cannot leave us on hotel list.
+    step.value = 3;
+    offers.value = Array.isArray(hotel.offers) ? hotel.offers : [];
+    emitPayload();
+
+    if (offers.value.length > 0) {
         return;
     }
 
     busy.value = 'offers';
+    error.value = '';
     try {
         const params = new URLSearchParams({
             hotel_id: selected.hotel_id,
@@ -273,11 +318,18 @@ const pickHotel = async (hotel) => {
         const { response, body } = await apiFetch(
             `${route('admin.home.hotel-lookup.offers')}?${params.toString()}`,
         );
-        offers.value = (!response.ok || body.success === false) ? [] : (body.data?.offers ?? []);
+        if (!response.ok || body.success === false) {
+            offers.value = [];
+            error.value = body.message || t('Could not load rooms for this hotel.');
+            return;
+        }
+        offers.value = body.data?.offers ?? [];
     } catch {
         offers.value = [];
+        error.value = t('Could not load rooms for this hotel.');
     } finally {
         busy.value = '';
+        step.value = 3;
     }
 };
 
@@ -302,6 +354,7 @@ const resetAll = () => {
     selected.city = '';
     selected.city_ar = '';
     selected.city_id = '';
+    selected.country = '';
     selected.hotel_id = '';
     selected.hotel_name = '';
     selected.source = '';
@@ -310,6 +363,7 @@ const resetAll = () => {
     selectedHotelImage.value = '';
     cityQuery.value = '';
     cities.value = [];
+    cityPickerOpen.value = true;
     hotels.value = [];
     offers.value = [];
     const defaults = defaultDates();
@@ -393,50 +447,76 @@ onMounted(loadStatus);
                     <label class="mb-1.5 block text-sm font-semibold text-slate-900">
                         1) {{ t('Where is the hotel?') }}
                     </label>
-                    <input
-                        v-model="cityQuery"
-                        type="search"
-                        class="w-full rounded-xl border border-slate-300 px-3 py-3 text-base"
-                        :placeholder="t('Enter city name')"
-                        :disabled="configured === false"
-                        @input="searchCities"
+
+                    <div
+                        v-if="selected.city_id && !cityPickerOpen"
+                        class="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3"
                     >
-                    <p class="mt-1.5 text-xs text-slate-500">
-                        {{ t('You can search in Arabic or English, for example Tunis or Sousse.') }}
-                    </p>
-                    <div v-if="busy === 'cities'" class="mt-2 text-sm text-slate-500">{{ t('Searching…') }}</div>
-                    <div v-if="cities.length" class="mt-2 max-h-52 overflow-auto rounded-xl border border-slate-200">
+                        <div class="min-w-0">
+                            <p class="text-sm font-semibold text-slate-950">{{ selectedCityLabel }}</p>
+                            <p v-if="selected.country" class="text-xs text-slate-500">{{ selected.country }}</p>
+                        </div>
                         <button
-                            v-for="city in cities"
-                            :key="city.city_id"
                             type="button"
-                            class="flex w-full items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 text-left last:border-b-0 hover:bg-slate-50"
-                            @click="pickCity(city)"
+                            class="shrink-0 text-sm font-medium text-[#2f6db8] hover:underline"
+                            @click="changeCity"
                         >
-                            <span class="text-base font-medium text-slate-900">
-                                {{ city.city_ar || city.city }}
-                                <span v-if="city.city_ar && city.city !== city.city_ar" class="text-sm font-normal text-slate-500">
-                                    ({{ city.city }})
-                                </span>
-                            </span>
-                            <span v-if="city.country" class="text-xs text-slate-400">{{ city.country }}</span>
+                            {{ t('Change') }}
                         </button>
                     </div>
-                    <p v-if="selected.city_id" class="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">
-                        {{ t('Selected city') }}: <strong>{{ selectedCityLabel }}</strong>
-                    </p>
+
+                    <template v-else>
+                        <p class="mb-2 text-xs text-slate-500">
+                            {{ t('Pick from the list, or type to find any other city.') }}
+                        </p>
+                        <input
+                            v-model="cityQuery"
+                            type="search"
+                            class="w-full rounded-xl border border-slate-300 px-3 py-3 text-base"
+                            :placeholder="t('Search city…')"
+                            :disabled="configured === false"
+                            @input="searchCities"
+                        >
+                        <div v-if="busy === 'cities'" class="mt-2 text-sm text-slate-500">{{ t('Searching…') }}</div>
+                        <div
+                            v-if="filteredSuggestedCities.length || agencyCities.length"
+                            class="mt-2 max-h-56 overflow-auto rounded-xl border border-slate-200"
+                        >
+                            <button
+                                v-for="city in filteredSuggestedCities"
+                                :key="`s-${city.city_id}`"
+                                type="button"
+                                class="flex w-full items-center justify-between gap-3 border-b border-slate-100 px-4 py-2.5 text-left last:border-b-0 hover:bg-slate-50"
+                                :disabled="configured === false"
+                                @click="pickCity(city)"
+                            >
+                                <span class="text-sm font-medium text-slate-900">{{ cityDisplay(city) }}</span>
+                                <span v-if="city.country" class="text-xs text-slate-400">{{ city.country }}</span>
+                            </button>
+                            <button
+                                v-for="city in agencyCities"
+                                :key="`a-${city.city_id}`"
+                                type="button"
+                                class="flex w-full items-center justify-between gap-3 border-b border-slate-100 px-4 py-2.5 text-left last:border-b-0 hover:bg-slate-50"
+                                @click="pickCity(city)"
+                            >
+                                <span class="text-sm font-medium text-slate-900">{{ cityDisplay(city) }}</span>
+                                <span v-if="city.country" class="text-xs text-slate-400">{{ city.country }}</span>
+                            </button>
+                        </div>
+                        <p
+                            v-else-if="cityQuery.trim() && busy !== 'cities'"
+                            class="mt-2 rounded-xl border border-dashed border-slate-200 px-4 py-5 text-center text-sm text-slate-500"
+                        >
+                            {{ t('No cities match this filter.') }}
+                        </p>
+                    </template>
                 </div>
 
-                <div class="grid gap-3 sm:grid-cols-2">
-                    <div>
-                        <label class="mb-1.5 block text-sm font-semibold text-slate-900">{{ t('Check-in') }}</label>
-                        <input v-model="selected.check_in" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-3 text-base">
-                    </div>
-                    <div>
-                        <label class="mb-1.5 block text-sm font-semibold text-slate-900">{{ t('Check-out') }}</label>
-                        <input v-model="selected.check_out" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-3 text-base">
-                    </div>
-                </div>
+                <SmartDateRangePicker
+                    v-model:check-in="selected.check_in"
+                    v-model:check-out="selected.check_out"
+                />
 
                 <button
                     type="button"
@@ -464,9 +544,17 @@ onMounted(loadStatus);
                     {{ t('No hotel list yet. Go back and tap “Next: show hotels”.') }}
                 </div>
 
-                <div v-else class="max-h-72 overflow-auto rounded-xl border border-slate-200">
+                <template v-else>
+                <input
+                    v-model="hotelFilter"
+                    type="search"
+                    class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+                    :placeholder="t('Filter hotels by name…')"
+                >
+                <p class="text-xs text-slate-500">{{ filteredHotels.length }} / {{ hotels.length }}</p>
+                <div class="max-h-72 overflow-auto rounded-xl border border-slate-200">
                     <button
-                        v-for="hotel in hotels"
+                        v-for="hotel in filteredHotels"
                         :key="hotel.hotel_id"
                         type="button"
                         class="flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3.5 text-left last:border-b-0 hover:bg-slate-50"
@@ -493,7 +581,11 @@ onMounted(loadStatus);
                             <p class="text-sm text-slate-500">{{ t('Tap to select') }}</p>
                         </div>
                     </button>
+                    <p v-if="!filteredHotels.length" class="px-4 py-6 text-center text-sm text-slate-500">
+                        {{ t('No hotels match this name.') }}
+                    </p>
                 </div>
+                </template>
             </div>
 
             <!-- Step 3 -->

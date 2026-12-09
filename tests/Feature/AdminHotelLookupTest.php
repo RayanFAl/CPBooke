@@ -158,7 +158,9 @@ class AdminHotelLookupTest extends TestCase
         $this->actingAs($this->adminUser())
             ->getJson(route('admin.home.hotel-lookup.status'))
             ->assertOk()
-            ->assertJsonPath('data.configured', false);
+            ->assertJsonPath('data.configured', false)
+            ->assertJsonPath('data.suggested_cities.0.city', 'Tunis')
+            ->assertJsonPath('data.suggested_cities.0.city_id', '4530');
     }
 
     private function configureProvider(): void

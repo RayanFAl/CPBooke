@@ -2,7 +2,6 @@
 
 namespace App\Modules\Api\Flights\Services;
 
-use App\Modules\Api\Flights\Jobs\RefreshFlightSearchCacheJob;
 use App\Modules\Api\Flights\Support\FlightOfferCardMapper;
 use App\Modules\Api\Flights\Support\FlightSearchCacheKey;
 use Illuminate\Support\Carbon;
@@ -49,11 +48,11 @@ class FlightSearchCacheService
 
                 if (
                     $status === 'stale'
-                    && (bool) config('flights.swr_enabled', true)
+                    && $this->cacheSettings->swrEnabled()
                     && $this->acquireRefreshLock($criteria['storage_key'])
                 ) {
                     $refreshing = true;
-                    RefreshFlightSearchCacheJob::dispatch($criteria);
+                    $this->dispatchBackgroundFill($criteria, lockAlreadyAcquired: true);
                 }
 
                 // Hit path also seeds calendar hints (sync; no queue worker required).
@@ -131,19 +130,24 @@ class FlightSearchCacheService
 
     /**
      * Cold / forced miss. Default path returns immediately (202 or stale 200)
-     * and fills Redis via queue so the mobile warm-wait (~4s) is never blocked
-     * on a 45–55s agency collect.
+     * and fills the cache via afterResponse so the mobile warm-wait (~4s) is
+     * never blocked on a 45–55s agency collect.
      *
      * @param  array<string, mixed>  $criteria
      * @return array{ok: bool, status?: int, data?: array<string, mixed>, error?: string, code?: string}
      */
     private function fillMiss(array $criteria, bool $force): array
     {
-        if (! (bool) config('flights.async_miss_enabled', true)) {
+        if (! $this->cacheSettings->asyncMissEnabled()) {
             return $this->fillMissSynchronously($criteria);
         }
 
-        $this->dispatchFillAfterResponse($criteria);
+        // Queue/console jobs (warm, artisan fill) cannot rely on afterResponse — fill inline.
+        if ($this->mustFillInline()) {
+            return $this->fillMissSynchronously($criteria);
+        }
+
+        $this->dispatchBackgroundFill($criteria);
 
         // force_refresh with a still-usable entry → paint it + SWR refresh.
         if ($force) {
@@ -214,42 +218,59 @@ class FlightSearchCacheService
     }
 
     /**
-     * Push agency fill onto an async queue connection and return immediately.
+     * Run agency fill after the HTTP response is sent (contract: afterResponse).
      *
-     * Important: do NOT use the `sync` driver (or afterResponse+sync). On
-     * `php artisan serve` that still holds the HTTP socket until agency
-     * finishes (~45–60s), which is exactly the cold-miss hang we must avoid.
+     * Do NOT push to a durable queue here: without queue:work the mobile keeps
+     * seeing status=miss refreshing=true forever. afterResponse fills Redis/DB
+     * on PHP-FPM without a worker. Nested queue/console callers use mustFillInline().
      *
      * @param  array<string, mixed>  $criteria
      */
-    private function dispatchFillAfterResponse(array $criteria): void
+    private function dispatchBackgroundFill(array $criteria, bool $lockAlreadyAcquired = false): void
     {
-        if (! $this->acquireRefreshLock($criteria['storage_key'])) {
+        if (! $lockAlreadyAcquired && ! $this->acquireRefreshLock($criteria['storage_key'])) {
             return;
         }
 
-        $connection = (string) (config('flights.fill_queue_connection') ?? '');
-        if ($connection === '') {
-            $default = (string) config('queue.default', 'database');
-            $connection = in_array($default, ['sync', 'deferred', 'null'], true)
-                ? 'database'
-                : $default;
-        }
+        $cacheKey = $criteria['cache_key'] ?? null;
 
         try {
-            RefreshFlightSearchCacheJob::dispatch($criteria)->onConnection($connection);
-            Log::info('flights.cache.async_miss_queued', [
-                'cache_key' => $criteria['cache_key'] ?? null,
-                'connection' => $connection,
+            dispatch(function () use ($criteria, $cacheKey): void {
+                try {
+                    app(FlightSearchCacheService::class)->refreshFromAgency($criteria);
+                } catch (Throwable $e) {
+                    Log::warning('flights.cache.background_fill_failed', [
+                        'cache_key' => $cacheKey,
+                        'message' => $e->getMessage(),
+                    ]);
+                }
+            })->afterResponse();
+
+            Log::info('flights.cache.async_miss_scheduled', [
+                'cache_key' => $cacheKey,
+                'via' => 'after_response',
             ]);
         } catch (Throwable $e) {
             $this->releaseRefreshLock($criteria['storage_key']);
             Log::warning('flights.cache.async_miss_dispatch_failed', [
-                'cache_key' => $criteria['cache_key'] ?? null,
-                'connection' => $connection,
+                'cache_key' => $cacheKey,
                 'message' => $e->getMessage(),
             ]);
         }
+    }
+
+    /**
+     * Queue workers / artisan commands have no HTTP terminate → afterResponse never runs.
+     */
+    private function mustFillInline(): bool
+    {
+        if (! app()->runningInConsole()) {
+            return false;
+        }
+
+        // PHPUnit HTTP tests still report runningInConsole=true, but Kernel::terminate
+        // runs afterResponse — keep the async 202 path in Feature tests.
+        return ! app()->environment('testing');
     }
 
     /**
@@ -258,7 +279,7 @@ class FlightSearchCacheService
      */
     private function asyncMissPayload(array $criteria): array
     {
-        $pollAfter = max(200, (int) config('flights.async_miss_poll_after_ms', 1500));
+        $pollAfter = max(200, $this->cacheSettings->asyncMissPollAfterMs());
 
         return [
             'cache' => [
@@ -395,7 +416,7 @@ class FlightSearchCacheService
 
     private function statusForAge(int $age): string
     {
-        $fresh = max(0, (int) config('flights.fresh_seconds', 900));
+        $fresh = max(0, $this->cacheSettings->freshSeconds());
 
         return $age < $fresh ? 'fresh' : 'stale';
     }

@@ -39,7 +39,10 @@ const selectedCustomer = ref(props.preselected_customer);
 const hotelBusy = ref('');
 const hotelError = ref('');
 const cities = ref([]);
+const suggestedCities = ref([]);
+const suggestedFilter = ref('');
 const hotels = ref([]);
+const hotelFilter = ref('');
 const offers = ref([]);
 const searchUuid = ref('');
 let customerSearchTimer = null;
@@ -121,6 +124,21 @@ const hotelReady = computed(() => Boolean(
     && form.total_amount,
 ));
 
+const filteredSuggestedCities = computed(() => {
+    const q = suggestedFilter.value.trim().toLowerCase();
+    if (!q) return suggestedCities.value;
+    return suggestedCities.value.filter((city) => {
+        const hay = `${city.city || ''} ${city.city_ar || ''} ${city.country || ''}`.toLowerCase();
+        return hay.includes(q);
+    });
+});
+
+const filteredHotels = computed(() => {
+    const q = hotelFilter.value.trim().toLowerCase();
+    if (!q) return hotels.value;
+    return hotels.value.filter((hotel) => String(hotel.hotel_name || hotel.name || '').toLowerCase().includes(q));
+});
+
 const canGoNext = computed(() => {
     if (step.value === 1) {
         return Boolean(selectedCustomer.value?.id);
@@ -195,10 +213,28 @@ watch(customerQuery, () => {
     customerSearchTimer = setTimeout(() => loadCustomers(customerQuery.value), 250);
 });
 
+const loadSuggestedCities = async () => {
+    try {
+        const response = await fetch(route('admin.orders.book.hotel-lookup.status'), {
+            headers: {
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+        });
+        const payload = await response.json();
+        suggestedCities.value = Array.isArray(payload?.data?.suggested_cities)
+            ? payload.data.suggested_cities
+            : [];
+    } catch {
+        suggestedCities.value = [];
+    }
+};
+
 onMounted(() => {
     if (!selectedCustomer.value) {
         loadCustomers();
     }
+    loadSuggestedCities();
 });
 
 const goNext = () => {
@@ -279,6 +315,7 @@ const clearHotelSelection = () => {
     form.board = '';
     form.total_amount = '';
     hotels.value = [];
+    hotelFilter.value = '';
     offers.value = [];
     searchUuid.value = '';
 };
@@ -521,12 +558,41 @@ const changeService = (name) => {
 
                 <template v-if="form.service_type === 'hotel'">
                     <div class="space-y-4">
-                        <AdminInput
-                            v-model="form.city_name"
-                            :label="t('City')"
-                            :placeholder="t('Type a city name')"
-                            @update:model-value="form.city_id = ''"
-                        />
+                        <div>
+                            <p class="mb-2 text-sm font-medium text-slate-800">{{ t('City') }}</p>
+                            <p class="mb-2 text-xs text-slate-500">{{ t('Pick from the list, or type to find any other city.') }}</p>
+                            <div v-if="suggestedCities.length" class="mb-3 space-y-2">
+                                <AdminInput
+                                    v-model="suggestedFilter"
+                                    :placeholder="t('Filter city list…')"
+                                />
+                                <p class="text-xs text-slate-500">
+                                    {{ filteredSuggestedCities.length }} / {{ suggestedCities.length }}
+                                </p>
+                                <div class="max-h-48 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200">
+                                    <button
+                                        v-for="city in filteredSuggestedCities"
+                                        :key="`s-${city.city_id}`"
+                                        type="button"
+                                        class="admin-row-hover block w-full px-3 py-2.5 text-start text-sm"
+                                        :class="form.city_id === String(city.city_id) ? 'bg-emerald-50' : ''"
+                                        @click="pickCity(city)"
+                                    >
+                                        {{ cityDisplay(city) }}
+                                        <span v-if="city.country" class="text-slate-500"> · {{ city.country }}</span>
+                                    </button>
+                                    <p v-if="!filteredSuggestedCities.length" class="px-3 py-5 text-center text-sm text-slate-500">
+                                        {{ t('No cities match this filter.') }}
+                                    </p>
+                                </div>
+                            </div>
+                            <AdminInput
+                                v-model="form.city_name"
+                                :label="t('Or search the agency for another city…')"
+                                :placeholder="t('Type a city name')"
+                                @update:model-value="form.city_id = ''"
+                            />
+                        </div>
 
                         <div v-if="cities.length" class="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200">
                             <button
@@ -562,9 +628,14 @@ const changeService = (name) => {
 
                         <div v-if="hotels.length" class="space-y-2">
                             <p class="text-sm font-semibold text-slate-900">{{ t('Choose hotel') }}</p>
+                            <AdminInput
+                                v-model="hotelFilter"
+                                :placeholder="t('Filter hotels by name…')"
+                            />
+                            <p class="text-xs text-slate-500">{{ filteredHotels.length }} / {{ hotels.length }}</p>
                             <div class="max-h-64 space-y-2 overflow-y-auto">
                                 <button
-                                    v-for="hotel in hotels"
+                                    v-for="hotel in filteredHotels"
                                     :key="hotel.hotel_id || hotel.id"
                                     type="button"
                                     class="admin-row-hover block w-full rounded-xl border border-slate-200 px-3 py-3 text-start"
@@ -572,6 +643,9 @@ const changeService = (name) => {
                                 >
                                     <p class="font-medium text-slate-950">{{ hotel.hotel_name || hotel.name }}</p>
                                 </button>
+                                <p v-if="!filteredHotels.length" class="py-4 text-center text-sm text-slate-500">
+                                    {{ t('No hotels match this name.') }}
+                                </p>
                             </div>
                         </div>
 

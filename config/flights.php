@@ -27,14 +27,14 @@ return [
 
     /**
      * Cold miss must not block the mobile request on agency collect (~45–55s).
-     * When true: return 202 (empty + refreshing) and fill via async queue.
+     * When true: return 202 (empty + refreshing) and fill via afterResponse.
      * Set false only for emergency sync fill / older test harnesses.
      */
     'async_miss_enabled' => (bool) env('FLIGHT_SEARCH_CACHE_ASYNC_MISS', true),
 
     /**
-     * Queue connection for cold-miss fill jobs. Leave null to use QUEUE_CONNECTION,
-     * but never fall back to `sync` (that re-blocks the HTTP request).
+     * @deprecated Unused — cold miss fills via afterResponse (not a durable queue).
+     * Kept so existing env keys do not break config:cache.
      */
     'fill_queue_connection' => env('FLIGHT_SEARCH_CACHE_FILL_QUEUE'),
 

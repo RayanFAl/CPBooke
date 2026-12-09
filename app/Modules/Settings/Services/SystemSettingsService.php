@@ -259,6 +259,20 @@ class SystemSettingsService
         return $this->hotelProviderBaseUrl() !== null && $this->hotelProviderToken() !== null;
     }
 
+    /**
+     * When false, ProviderApiHttpClient skips TLS certificate verification.
+     * Temporary workaround for agency cert hostname mismatch (e.g. atom.ly vs agency.atom.ly).
+     */
+    public function providerApiSslVerify(): bool
+    {
+        $metadata = $this->current()->metadata;
+        if (! is_array($metadata) || ! array_key_exists('provider_api_ssl_verify', $metadata)) {
+            return true;
+        }
+
+        return filter_var($metadata['provider_api_ssl_verify'], FILTER_VALIDATE_BOOL);
+    }
+
     public function isMailDeliveryConfigured(): bool
     {
         return app(MailSettingsConfigurator::class)->isDeliveryConfigured($this->current());

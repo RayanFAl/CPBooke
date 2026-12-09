@@ -7,6 +7,7 @@ use App\Models\ProviderApiConfig;
 use App\Modules\Providers\Services\ProviderApiConfigFromEnvService;
 use App\Modules\Providers\Services\ProviderApiConfigFromSettingsService;
 use App\Modules\Providers\Services\ProviderApiHttpClient;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 class AdminHotelLookupService
@@ -62,7 +63,7 @@ class AdminHotelLookupService
             return [
                 'ok' => false,
                 'cities' => [],
-                'error' => 'Unable to reach the hotel provider for city search.',
+                'error' => $this->providerReachabilityError($exception->getMessage(), 'city search'),
             ];
         }
     }
@@ -109,7 +110,11 @@ class AdminHotelLookupService
         ];
 
         try {
-            $response = $this->httpClient->post($config, '/hotels/search', $payload);
+            // Agency hotel payloads are large; 30s often times out mid-download.
+            if (function_exists('set_time_limit')) {
+                @set_time_limit(120);
+            }
+            $response = $this->httpClient->post($config, '/hotels/search', $payload, 90);
             $body = $response->json();
 
             if (! $response->successful() || ! is_array($body)) {
@@ -139,7 +144,7 @@ class AdminHotelLookupService
             return [
                 'ok' => false,
                 'hotels' => [],
-                'error' => 'Unable to reach the hotel provider for search.',
+                'error' => $this->providerReachabilityError($exception->getMessage(), 'search'),
             ];
         }
     }
@@ -248,7 +253,7 @@ class AdminHotelLookupService
                 'ok' => false,
                 'booking_uuid' => null,
                 'payload' => [],
-                'error' => 'Unable to reach the hotel provider to select the offer.',
+                'error' => $this->providerReachabilityError($exception->getMessage(), 'offer selection'),
             ];
         }
     }
@@ -372,7 +377,7 @@ class AdminHotelLookupService
             return [
                 'ok' => false,
                 'booking' => [],
-                'error' => 'Unable to reach the hotel provider to confirm the booking.',
+                'error' => $this->providerReachabilityError($exception->getMessage(), 'booking confirmation'),
             ];
         }
     }
@@ -452,6 +457,26 @@ class AdminHotelLookupService
             $key => [],
             'error' => 'Hotel provider API is not configured. Set the Agency base URL and token under Admin → Settings → Integrations.',
         ];
+    }
+
+    private function providerReachabilityError(string $message, string $action): string
+    {
+        $lower = strtolower($message);
+
+        if (str_contains($lower, 'timed out')
+            || str_contains($lower, 'timeout')
+            || str_contains($lower, 'operation timed out')) {
+            return 'Hotel provider timed out during '.$action.'. The agency response is slow or very large — try again.';
+        }
+
+        if (str_contains($lower, 'ssl')
+            || str_contains($lower, 'certificate')
+            || str_contains($lower, 'wrong_principal')
+            || str_contains($lower, 'cn=')) {
+            return 'Hotel provider SSL failed during '.$action.'. In Admin → Settings, temporarily uncheck “Verify agency SSL certificate”.';
+        }
+
+        return 'Unable to reach the hotel provider for '.$action.'.';
     }
 
     /**
@@ -555,6 +580,61 @@ class AdminHotelLookupService
             || str_contains($needle, 'tunis')
             || str_contains($needle, 'tunisia')
             || str_contains($needle, 'tunisie');
+    }
+
+    /**
+     * Ready-to-tap cities for admin UI.
+     * Starts with curated Tunisia ids, then merges live agency results for
+     * common countries/cities when the provider is reachable.
+     *
+     * @return list<array{city_id: string, city: string, city_ar: string|null, country: string|null}>
+     */
+    public function suggestedCities(): array
+    {
+        $curated = $this->expandTunisiaCities();
+        $config = $this->resolveApiConfig();
+        if ($config === null) {
+            return $this->attachArabicLabels($curated);
+        }
+
+        try {
+            return Cache::remember('admin.hotel_lookup.suggested_cities.v2', now()->addHours(12), function () use ($config, $curated): array {
+                $live = [];
+                foreach ([
+                    'Tunisia',
+                    'Libya',
+                    'Tripoli',
+                    'Benghazi',
+                    'Misrata',
+                    'Egypt',
+                    'Cairo',
+                    'Alexandria',
+                    'Morocco',
+                    'Casablanca',
+                    'Marrakech',
+                    'Istanbul',
+                    'Turkey',
+                ] as $query) {
+                    try {
+                        $live = $this->mergeCities($live, $this->fetchCities($config, $query));
+                    } catch (\Throwable) {
+                        // Keep going — curated list remains available.
+                    }
+                }
+
+                return array_slice(
+                    $this->attachArabicLabels($this->mergeCities($curated, $live)),
+                    0,
+                    150,
+                );
+            });
+        } catch (\Throwable $e) {
+            Log::warning('admin.hotel_lookup.suggested_cities_failed', [
+                'message' => $e->getMessage(),
+            ]);
+
+            return $this->attachArabicLabels($curated);
+        }
     }
 
     /**

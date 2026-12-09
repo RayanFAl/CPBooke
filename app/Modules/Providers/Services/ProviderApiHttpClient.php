@@ -19,12 +19,12 @@ class ProviderApiHttpClient
     /**
      * @param  array<string, mixed>  $query
      */
-    public function get(ProviderApiConfig $config, string $path, array $query = []): Response
+    public function get(ProviderApiConfig $config, string $path, array $query = [], ?int $timeout = null): Response
     {
         $started = microtime(true);
 
         try {
-            $pending = $this->pending($config);
+            $pending = $this->pending($config, $timeout);
             $response = $query === []
                 ? $pending->get($this->url($config, $path))
                 : $pending->get($this->url($config, $path), $query);
@@ -57,12 +57,12 @@ class ProviderApiHttpClient
     /**
      * @param  array<string, mixed>  $data
      */
-    public function post(ProviderApiConfig $config, string $path, array $data = []): Response
+    public function post(ProviderApiConfig $config, string $path, array $data = [], ?int $timeout = null): Response
     {
         $started = microtime(true);
 
         try {
-            $response = $this->pending($config)->post($this->url($config, $path), $data);
+            $response = $this->pending($config, $timeout)->post($this->url($config, $path), $data);
         } catch (Throwable $exception) {
             $this->safeLogFlightCall(
                 config: $config,
@@ -116,9 +116,9 @@ class ProviderApiHttpClient
         }
     }
 
-    private function pending(ProviderApiConfig $config): \Illuminate\Http\Client\PendingRequest
+    private function pending(ProviderApiConfig $config, ?int $timeoutOverride = null): \Illuminate\Http\Client\PendingRequest
     {
-        $timeout = max(1, (int) ($config->timeout ?? config('provider_api.default_timeout', 30)));
+        $timeout = max(1, (int) ($timeoutOverride ?? $config->timeout ?? config('provider_api.default_timeout', 30)));
 
         $pending = Http::timeout($timeout)
             ->acceptJson()
@@ -206,10 +206,16 @@ class ProviderApiHttpClient
 
     private function sslVerifyOption(): bool|string
     {
+        // Admin Settings can temporarily disable verify when agency TLS hostname mismatches.
+        if (! $this->settingsAllowSslVerify()) {
+            return false;
+        }
+
         $configured = config('provider_api.ssl_verify');
 
+        // Explicit env false must win in all environments (broken agency cert workaround).
         if ($configured === false || $configured === 'false' || $configured === '0') {
-            return app()->environment('local') ? false : true;
+            return false;
         }
 
         if ($configured === true || $configured === 'true' || $configured === '1') {
@@ -230,5 +236,14 @@ class ProviderApiHttpClient
         }
 
         return true;
+    }
+
+    private function settingsAllowSslVerify(): bool
+    {
+        try {
+            return app(\App\Modules\Settings\Services\SystemSettingsService::class)->providerApiSslVerify();
+        } catch (\Throwable) {
+            return true;
+        }
     }
 }

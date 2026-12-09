@@ -50,6 +50,14 @@ export function actionValueExample({ actionType, category = null, catalogKey = n
         return MOBILE_SCREEN_PATHS.esim;
     }
 
+    if (actionType === 'search_hotels') {
+        return MOBILE_SCREEN_PATHS.hotels;
+    }
+
+    if (actionType === 'search_insurance') {
+        return MOBILE_SCREEN_PATHS.travelInsurance;
+    }
+
     if (actionType === 'route') {
         if (catalogKey && CATALOG_KEY_PATHS[catalogKey]) {
             return CATALOG_KEY_PATHS[catalogKey];

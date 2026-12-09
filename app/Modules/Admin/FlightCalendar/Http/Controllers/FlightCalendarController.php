@@ -7,6 +7,7 @@ use App\Models\FeaturedAirport;
 use App\Modules\Admin\FlightCalendar\Jobs\FillFlightCalendarDayJob;
 use App\Modules\Admin\FlightCalendar\Support\FlightCalendarFillProgress;
 use App\Modules\Admin\FlightCalendar\Support\FlightCalendarQueueWorker;
+use App\Modules\Api\Flights\Jobs\WarmFlightCalendarHintsJob;
 use App\Modules\Api\Flights\Services\FlightCacheSettings;
 use App\Modules\Api\Flights\Services\FlightCalendarHintsService;
 use App\Modules\Api\Flights\Services\FlightSearchCacheRepository;
@@ -119,18 +120,59 @@ class FlightCalendarController extends Controller
             'calendar_ttl_days' => ['required', 'integer', 'min:1', 'max:90'],
             'search_ttl_hours' => ['required', 'integer', 'min:1', 'max:72'],
             'stale_days' => ['required', 'integer', 'min:1', 'max:30'],
+            'fresh_hours' => ['required', 'integer', 'min:1', 'max:24'],
+            'swr_enabled' => ['nullable', 'boolean'],
+            'async_miss_enabled' => ['nullable', 'boolean'],
+            'async_miss_poll_after_ms' => ['nullable', 'integer', 'min:200', 'max:60000'],
+            'warm_enabled' => ['nullable', 'boolean'],
+            'warm_days' => ['nullable', 'integer', 'min:1', 'max:60'],
+            'warm_routes_text' => ['nullable', 'string', 'max:4000'],
         ]);
+
+        $data['swr_enabled'] = $request->boolean('swr_enabled');
+        $data['async_miss_enabled'] = $request->boolean('async_miss_enabled');
+        $data['warm_enabled'] = $request->boolean('warm_enabled');
+        if (! array_key_exists('warm_days', $data) || $data['warm_days'] === null) {
+            unset($data['warm_days']);
+        }
+        if (! array_key_exists('async_miss_poll_after_ms', $data) || $data['async_miss_poll_after_ms'] === null) {
+            unset($data['async_miss_poll_after_ms']);
+        }
+        $data['warm_routes_text'] = (string) ($data['warm_routes_text'] ?? '');
 
         $snapshot = app(FlightCacheSettings::class)->update(
             $data,
             $request->user()?->id,
         );
 
+        $warmLabel = $snapshot['warm_enabled'] ? 'warm ON' : 'warm OFF';
+        $routesCount = count($snapshot['warm_routes'] ?? []);
+
         return redirect()
             ->back()
             ->with(
                 'success',
-                "Cache updated: calendar {$snapshot['calendar_ttl_label']}, search {$snapshot['search_ttl_label']}.",
+                "Cache updated: calendar {$snapshot['calendar_ttl_label']}, search {$snapshot['search_ttl_label']}, fresh {$snapshot['fresh_label']}, {$warmLabel} ({$routesCount} routes).",
+            );
+    }
+
+    public function warmNow(Request $request): RedirectResponse
+    {
+        $settings = app(FlightCacheSettings::class);
+        if (! $settings->warmEnabled()) {
+            return redirect()
+                ->back()
+                ->with('success', 'Turn on nightly warm in Cache settings first, then try again.');
+        }
+
+        WarmFlightCalendarHintsJob::dispatch();
+        $kick = FlightCalendarQueueWorker::kick(maxTimeSeconds: 3600, force: true);
+
+        return redirect()
+            ->back()
+            ->with(
+                'success',
+                "Warm queued for {$settings->warmDays()} day(s). {$kick['message']}",
             );
     }
 

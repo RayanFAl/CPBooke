@@ -2,6 +2,7 @@
 
 namespace App\Modules\Api\Flights\Jobs;
 
+use App\Modules\Api\Flights\Services\FlightCacheSettings;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -20,18 +21,18 @@ class WarmFlightCalendarHintsJob implements ShouldQueue
     use Queueable;
     use SerializesModels;
 
-    public function handle(): void
+    public function handle(FlightCacheSettings $cacheSettings): void
     {
-        if (! (bool) config('flights.calendar_hints.warm_enabled', false)) {
+        if (! $cacheSettings->warmEnabled()) {
             return;
         }
 
-        $routes = $this->parsedRoutes();
+        $routes = $cacheSettings->warmRoutes();
         if ($routes === []) {
             return;
         }
 
-        $days = max(1, min(60, (int) config('flights.calendar_hints.warm_days', 30)));
+        $days = $cacheSettings->warmDays();
         $delay = max(1, (int) config('flights.calendar_hints.warm_delay_seconds', 15));
         $tz = (string) config('flights.calendar_hints.warm_timezone', 'Africa/Tripoli');
         $start = Carbon::now($tz)->startOfDay();
@@ -63,61 +64,5 @@ class WarmFlightCalendarHintsJob implements ShouldQueue
             'jobs' => count($routes) * $days,
             'delay_seconds' => $delay,
         ]);
-    }
-
-    /**
-     * @return list<array{origin: string, destination: string, adults: int, children: int, infants: int, cabin_class: string}>
-     */
-    private function parsedRoutes(): array
-    {
-        $raw = config('flights.calendar_hints.warm_routes', '[]');
-        if (is_string($raw)) {
-            $decoded = json_decode($raw, true);
-            $raw = is_array($decoded) ? $decoded : [];
-        }
-        if (! is_array($raw)) {
-            return [];
-        }
-
-        $defaults = [
-            'adults' => (int) config('flights.calendar_hints.default_adults', 1),
-            'children' => (int) config('flights.calendar_hints.default_children', 0),
-            'infants' => (int) config('flights.calendar_hints.default_infants', 0),
-            'cabin_class' => (string) config('flights.calendar_hints.default_cabin_class', 'economy'),
-        ];
-
-        $out = [];
-        foreach ($raw as $item) {
-            if (is_string($item)) {
-                $parts = explode('|', $item);
-                if (count($parts) < 2) {
-                    continue;
-                }
-                $out[] = [
-                    'origin' => strtoupper(trim($parts[0])),
-                    'destination' => strtoupper(trim($parts[1])),
-                    ...$defaults,
-                ];
-                continue;
-            }
-            if (! is_array($item)) {
-                continue;
-            }
-            $origin = strtoupper(trim((string) ($item['origin'] ?? '')));
-            $destination = strtoupper(trim((string) ($item['destination'] ?? '')));
-            if ($origin === '' || $destination === '') {
-                continue;
-            }
-            $out[] = [
-                'origin' => $origin,
-                'destination' => $destination,
-                'adults' => max(1, (int) ($item['adults'] ?? $defaults['adults'])),
-                'children' => max(0, (int) ($item['children'] ?? $defaults['children'])),
-                'infants' => max(0, (int) ($item['infants'] ?? $defaults['infants'])),
-                'cabin_class' => (string) ($item['cabin_class'] ?? $defaults['cabin_class']),
-            ];
-        }
-
-        return $out;
     }
 }

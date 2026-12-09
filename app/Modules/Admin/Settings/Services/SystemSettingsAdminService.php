@@ -137,6 +137,13 @@ class SystemSettingsAdminService
         }
 
         $settings->forceFill($fillable);
+
+        if (array_key_exists('provider_api_ssl_verify', $payload)) {
+            $metadata = is_array($settings->metadata) ? $settings->metadata : [];
+            $metadata['provider_api_ssl_verify'] = filter_var($payload['provider_api_ssl_verify'], FILTER_VALIDATE_BOOL);
+            $settings->metadata = $metadata;
+        }
+
         $settings->settings_version = max(1, (int) ($settings->settings_version ?? 1)) + 1;
         $settings->updated_by_user_id = $actor->id;
         $settings->save();

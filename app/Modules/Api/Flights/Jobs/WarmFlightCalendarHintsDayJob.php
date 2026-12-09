@@ -2,7 +2,9 @@
 
 namespace App\Modules\Api\Flights\Jobs;
 
+use App\Modules\Api\Flights\Services\FlightCacheSettings;
 use App\Modules\Api\Flights\Services\FlightSearchCacheService;
+use App\Modules\Api\Flights\Support\FlightSearchCacheKey;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -27,15 +29,16 @@ class WarmFlightCalendarHintsDayJob implements ShouldQueue
         public array $payload,
     ) {}
 
-    public function handle(FlightSearchCacheService $searchCache): void
+    public function handle(FlightSearchCacheService $searchCache, FlightCacheSettings $cacheSettings): void
     {
-        if (! (bool) config('flights.calendar_hints.warm_enabled', false)) {
+        if (! $cacheSettings->warmEnabled()) {
             return;
         }
 
         try {
-            // Miss / stale fill writes search-cache; calendar hints ingest synchronously on write.
-            $searchCache->searchCache($this->payload);
+            // Direct agency write — do not go through async search-cache miss (afterResponse).
+            $criteria = FlightSearchCacheKey::normalize($this->payload);
+            $searchCache->refreshFromAgency($criteria);
         } catch (Throwable $e) {
             Log::warning('flights.calendar_hints.warm_day_failed', [
                 'origin' => $this->payload['origin'] ?? null,

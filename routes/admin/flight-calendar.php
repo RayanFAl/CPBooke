@@ -18,3 +18,7 @@ Route::post('/flight-calendar/run-queue', [FlightCalendarController::class, 'run
 Route::post('/flight-calendar/cache-settings', [FlightCalendarController::class, 'updateCacheSettings'])
     ->middleware('permission:settings.manage')
     ->name('flight-calendar.cache-settings');
+
+Route::post('/flight-calendar/warm-now', [FlightCalendarController::class, 'warmNow'])
+    ->middleware('permission:settings.manage')
+    ->name('flight-calendar.warm-now');

@@ -16,15 +16,14 @@ class HomeOffer extends Model
         'route',
         'url',
         'search_flights',
+        'search_hotels',
         'open_hotel',
         'search_esim',
+        'search_insurance',
     ];
 
     /** Kept for existing rows / API payloads; not shown in new admin forms. */
-    public const LEGACY_ACTION_TYPES = [
-        'search_hotels',
-        'search_insurance',
-    ];
+    public const LEGACY_ACTION_TYPES = [];
 
     public const CATEGORIES = [
         'flights',

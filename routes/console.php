@@ -37,9 +37,9 @@ Schedule::job(new ProcessScheduledAccountDeletionsJob)->dailyAt('03:30');
 Schedule::command('backup:database --keep=14')->dailyAt('01:15');
 Schedule::command('saved-passengers:purge-passport-images')->dailyAt('03:10');
 
-// Flight calendar fare hints warm (opt-in via FLIGHT_CALENDAR_HINTS_WARM_ENABLED).
+// Flight calendar fare hints warm (admin Flight Calendar toggle, else env default).
 Schedule::job(new WarmFlightCalendarHintsJob)
     ->dailyAt('00:00')
     ->timezone((string) config('flights.calendar_hints.warm_timezone', 'Africa/Tripoli'))
-    ->when(fn (): bool => (bool) config('flights.calendar_hints.warm_enabled', false))
+    ->when(fn (): bool => app(\App\Modules\Api\Flights\Services\FlightCacheSettings::class)->warmEnabled())
     ->name('flights-calendar-hints-warm');

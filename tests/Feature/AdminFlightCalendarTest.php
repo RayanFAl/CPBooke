@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\SystemSetting;
 use App\Models\User;
 use App\Modules\Admin\FlightCalendar\Jobs\FillFlightCalendarDayJob;
+use App\Modules\Api\Flights\Jobs\WarmFlightCalendarHintsJob;
 use App\Modules\Api\Flights\Services\FlightCacheSettings;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -149,6 +150,13 @@ class AdminFlightCalendarTest extends TestCase
                 'calendar_ttl_days' => 10,
                 'search_ttl_hours' => 8,
                 'stale_days' => 2,
+                'fresh_hours' => 2,
+                'swr_enabled' => false,
+                'async_miss_enabled' => false,
+                'async_miss_poll_after_ms' => 3000,
+                'warm_enabled' => true,
+                'warm_days' => 21,
+                'warm_routes_text' => "MJI|TUN\nMJI|IST",
             ])
             ->assertRedirect(route('admin.flight-calendar.index', absolute: false))
             ->assertSessionHas('success');
@@ -158,15 +166,60 @@ class AdminFlightCalendarTest extends TestCase
         $this->assertSame(8 * 3_600, $snapshot['search_ttl_seconds']);
         $this->assertSame(2 * 86_400, $snapshot['stale_seconds']);
         $this->assertSame('admin', $snapshot['source']);
-        $this->assertSame(3600, $snapshot['fresh_seconds']);
+        $this->assertSame(7200, $snapshot['fresh_seconds']);
+        $this->assertFalse($snapshot['swr_enabled']);
+        $this->assertFalse($snapshot['async_miss_enabled']);
+        $this->assertSame(3000, $snapshot['async_miss_poll_after_ms']);
         $this->assertTrue($snapshot['search_ttl_exceeds_fresh']);
+        $this->assertTrue($snapshot['warm_enabled']);
+        $this->assertSame(21, $snapshot['warm_days']);
+        $this->assertSame('admin', $snapshot['warm_source']);
+        $this->assertSame(['MJI|TUN', 'MJI|IST'], $snapshot['warm_routes']);
 
         $settings = SystemSetting::query()->first();
         $this->assertNotNull($settings);
         $this->assertSame(10 * 86_400, $settings->metadata['flight_cache']['calendar_ttl_seconds'] ?? null);
-        $this->assertArrayNotHasKey('fresh_seconds', $settings->metadata['flight_cache'] ?? []);
-        $this->assertArrayNotHasKey('swr_enabled', $settings->metadata['flight_cache'] ?? []);
-        $this->assertArrayNotHasKey('async_miss_enabled', $settings->metadata['flight_cache'] ?? []);
+        $this->assertTrue($settings->metadata['flight_cache']['warm_enabled'] ?? false);
+        $this->assertSame(21, $settings->metadata['flight_cache']['warm_days'] ?? null);
+        $this->assertSame(7200, $settings->metadata['flight_cache']['fresh_seconds'] ?? null);
+        $this->assertFalse($settings->metadata['flight_cache']['swr_enabled'] ?? true);
+        $this->assertFalse($settings->metadata['flight_cache']['async_miss_enabled'] ?? true);
+    }
+
+    public function test_warm_now_queues_job_when_warm_enabled(): void
+    {
+        Queue::fake();
+        $admin = $this->makeAdmin('super_admin');
+
+        app(FlightCacheSettings::class)->update([
+            'warm_enabled' => true,
+            'warm_days' => 14,
+        ], $admin->id);
+
+        $this->actingAs($admin)
+            ->from(route('admin.flight-calendar.index', absolute: false))
+            ->post(route('admin.flight-calendar.warm-now', absolute: false))
+            ->assertRedirect(route('admin.flight-calendar.index', absolute: false))
+            ->assertSessionHas('success');
+
+        Queue::assertPushed(WarmFlightCalendarHintsJob::class);
+    }
+
+    public function test_warm_now_requires_warm_enabled(): void
+    {
+        Queue::fake();
+        $admin = $this->makeAdmin('super_admin');
+
+        config(['flights.calendar_hints.warm_enabled' => false]);
+        app(FlightCacheSettings::class)->update(['warm_enabled' => false], $admin->id);
+
+        $this->actingAs($admin)
+            ->from(route('admin.flight-calendar.index', absolute: false))
+            ->post(route('admin.flight-calendar.warm-now', absolute: false))
+            ->assertRedirect(route('admin.flight-calendar.index', absolute: false))
+            ->assertSessionHas('success', 'Turn on nightly warm in Cache settings first, then try again.');
+
+        Queue::assertNothingPushed();
     }
 
     public function test_cache_settings_validation_rejects_out_of_range_values(): void
@@ -179,9 +232,10 @@ class AdminFlightCalendarTest extends TestCase
                 'calendar_ttl_days' => 0,
                 'search_ttl_hours' => 100,
                 'stale_days' => 0,
+                'fresh_hours' => 0,
             ])
             ->assertRedirect(route('admin.flight-calendar.index', absolute: false))
-            ->assertSessionHasErrors(['calendar_ttl_days', 'search_ttl_hours', 'stale_days']);
+            ->assertSessionHasErrors(['calendar_ttl_days', 'search_ttl_hours', 'stale_days', 'fresh_hours']);
     }
 
     public function test_run_queue_reports_empty_when_no_pending_jobs(): void
@@ -211,7 +265,12 @@ class AdminFlightCalendarTest extends TestCase
                 'calendar_ttl_days' => 14,
                 'search_ttl_hours' => 6,
                 'stale_days' => 1,
+                'fresh_hours' => 1,
             ])
+            ->assertForbidden();
+
+        $this->actingAs($admin)
+            ->post(route('admin.flight-calendar.warm-now', absolute: false))
             ->assertForbidden();
     }
 

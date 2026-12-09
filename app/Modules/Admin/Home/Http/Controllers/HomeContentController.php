@@ -2,6 +2,7 @@
 
 namespace App\Modules\Admin\Home\Http\Controllers;
 
+use App\Models\FeaturedAirport;
 use App\Models\HomeBanner;
 use App\Models\HomeOffer;
 use App\Modules\Admin\Home\Http\Requests\StoreHomeBannerRequest;
@@ -9,9 +10,12 @@ use App\Modules\Admin\Home\Http\Requests\StoreHomeOfferRequest;
 use App\Modules\Admin\Home\Http\Requests\UpdateHomeBannerRequest;
 use App\Modules\Admin\Home\Http\Requests\UpdateHomeOfferRequest;
 use App\Modules\Admin\Home\Services\HomeAdminService;
+use App\Support\Airports\AirportKey;
 use App\Support\Home\HomeContentSchedule;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -149,7 +153,13 @@ class HomeContentController
     }
 
     /**
-     * @return array{action_types: list<string>, categories: list<string>, platforms: list<string>, schedule_timezone: string}
+     * @return array{
+     *   action_types: list<string>,
+     *   categories: list<string>,
+     *   platforms: list<string>,
+     *   schedule_timezone: string,
+     *   airports: list<array{code: string, name: string, city: string, country: string, label: string, featured: bool}>
+     * }
      */
     private function formOptions(): array
     {
@@ -158,6 +168,68 @@ class HomeContentController
             'categories' => HomeOffer::CATEGORIES,
             'platforms' => ['ios', 'android'],
             'schedule_timezone' => HomeContentSchedule::timezone(),
+            'airports' => $this->airportOptions(),
         ];
+    }
+
+    /**
+     * @return list<array{code: string, name: string, city: string, country: string, label: string, featured: bool}>
+     */
+    private function airportOptions(): array
+    {
+        if (! Schema::hasTable('booknow_airports')) {
+            return [];
+        }
+
+        $featuredCodes = [];
+        if (Schema::hasTable('featured_airports')) {
+            foreach (FeaturedAirport::query()->orderBy('sort_order')->get(['airport_key']) as $row) {
+                $parsed = AirportKey::parse((string) $row->airport_key);
+                if ($parsed !== null && $parsed['type'] === 'IATA') {
+                    $featuredCodes[] = $parsed['value'];
+                }
+            }
+        }
+
+        $rows = DB::table('booknow_airports')
+            ->whereNotNull('iata_code')
+            ->where('iata_code', '!=', '')
+            ->orderBy('iata_code')
+            ->get([
+                'iata_code',
+                'name_en',
+                'city_en',
+                'country_name_en',
+            ]);
+
+        $featuredSet = array_flip($featuredCodes);
+        $byCode = [];
+        foreach ($rows as $row) {
+            $code = strtoupper(trim((string) $row->iata_code));
+            if (strlen($code) !== 3) {
+                continue;
+            }
+            $name = (string) ($row->name_en ?? $code);
+            $city = (string) ($row->city_en ?? '');
+            $country = (string) ($row->country_name_en ?? '');
+            $byCode[$code] = [
+                'code' => $code,
+                'name' => $name,
+                'city' => $city,
+                'country' => $country,
+                'label' => trim($code.' — '.$name.($city !== '' ? ' · '.$city : '')),
+                'featured' => isset($featuredSet[$code]),
+            ];
+        }
+
+        $ordered = [];
+        foreach ($featuredCodes as $code) {
+            if (isset($byCode[$code])) {
+                $ordered[] = $byCode[$code];
+                unset($byCode[$code]);
+            }
+        }
+
+        return array_values(array_merge($ordered, array_values($byCode)));
     }
 }

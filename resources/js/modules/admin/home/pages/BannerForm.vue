@@ -34,6 +34,7 @@ const form = useForm({
 
 const needsRouteOrUrl = computed(() => ['route', 'url'].includes(form.action_type));
 const needsPayload = computed(() => form.action_type.startsWith('search_') || form.action_type === 'open_hotel');
+const airports = computed(() => props.options?.airports ?? []);
 
 const actionTypeLabel = (type) => t(`home.action.${type}`);
 
@@ -80,38 +81,12 @@ const submit = () => {
 
         <section class="mx-auto max-w-3xl space-y-6">
             <form class="space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm" @submit.prevent="submit">
-                <div class="grid gap-4 md:grid-cols-2">
-                    <div>
-                        <label class="mb-1.5 block text-sm font-medium">{{ t('Title (EN)') }}</label>
-                        <input v-model="form.title_en" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" required>
-                        <p v-if="form.errors.title_en" class="mt-1 text-sm text-rose-600">{{ form.errors.title_en }}</p>
-                    </div>
-                    <div>
-                        <label class="mb-1.5 block text-sm font-medium">{{ t('Title (AR)') }}</label>
-                        <input v-model="form.title_ar" type="text" dir="rtl" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
-                    </div>
-                </div>
-
-                <div class="grid gap-4 md:grid-cols-2">
-                    <div>
-                        <label class="mb-1.5 block text-sm font-medium">{{ t('Subtitle (EN)') }}</label>
-                        <input v-model="form.subtitle_en" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
-                    </div>
-                    <div>
-                        <label class="mb-1.5 block text-sm font-medium">{{ t('Subtitle (AR)') }}</label>
-                        <input v-model="form.subtitle_ar" type="text" dir="rtl" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
-                    </div>
-                </div>
-
-                <HomeImagePicker
-                    v-model:image="form.image"
-                    v-model:image-url="form.image_url"
-                    :current-image-url="banner?.image_url || ''"
-                    :hint="t('Prefer WebP/JPG ~1600px wide.')"
-                    :error="form.errors.image || form.errors.image_url || ''"
-                />
+                <p class="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600">
+                    {{ t('First choose what this banner does, then write the title and image.') }}
+                </p>
 
                 <div class="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">1) {{ t('Banner type') }}</p>
                     <div>
                         <label class="mb-1.5 block text-sm font-medium">{{ t('When user taps the banner') }}</label>
                         <select v-model="form.action_type" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm">
@@ -153,8 +128,43 @@ const submit = () => {
                         v-if="needsPayload"
                         v-model="form.action_payload"
                         :action-type="form.action_type"
+                        :airports="airports"
                         :error="form.errors.action_payload || ''"
                         @hotel-image="onHotelImage"
+                    />
+                </div>
+
+                <div class="space-y-4 rounded-xl border border-slate-200 p-4">
+                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">2) {{ t('Banner content') }}</p>
+                    <div class="grid gap-4 md:grid-cols-2">
+                        <div>
+                            <label class="mb-1.5 block text-sm font-medium">{{ t('Title (EN)') }}</label>
+                            <input v-model="form.title_en" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" required>
+                            <p v-if="form.errors.title_en" class="mt-1 text-sm text-rose-600">{{ form.errors.title_en }}</p>
+                        </div>
+                        <div>
+                            <label class="mb-1.5 block text-sm font-medium">{{ t('Title (AR)') }}</label>
+                            <input v-model="form.title_ar" type="text" dir="rtl" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+                        </div>
+                    </div>
+
+                    <div class="grid gap-4 md:grid-cols-2">
+                        <div>
+                            <label class="mb-1.5 block text-sm font-medium">{{ t('Subtitle (EN)') }}</label>
+                            <input v-model="form.subtitle_en" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+                        </div>
+                        <div>
+                            <label class="mb-1.5 block text-sm font-medium">{{ t('Subtitle (AR)') }}</label>
+                            <input v-model="form.subtitle_ar" type="text" dir="rtl" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+                        </div>
+                    </div>
+
+                    <HomeImagePicker
+                        v-model:image="form.image"
+                        v-model:image-url="form.image_url"
+                        :current-image-url="banner?.image_url || ''"
+                        :hint="t('Prefer WebP/JPG ~1600px wide.')"
+                        :error="form.errors.image || form.errors.image_url || ''"
                     />
                 </div>
 

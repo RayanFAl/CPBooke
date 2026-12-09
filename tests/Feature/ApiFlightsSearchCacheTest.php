@@ -108,11 +108,7 @@ class ApiFlightsSearchCacheTest extends TestCase
 
         $this->assertNotEmpty($first->json('data.cache.search_id'));
 
-        // Job is pushed to an async queue (not run inline). Fill explicitly.
-        $criteria = FlightSearchCacheKey::normalize($this->searchPayload());
-        app(\App\Modules\Api\Flights\Services\FlightSearchCacheService::class)
-            ->refreshFromAgency($criteria);
-
+        // Kernel::terminate runs afterResponse fill — next call must be a HIT.
         $second = $this->postJson('/api/v1/flights/search-cache', $this->searchPayload())
             ->assertOk()
             ->assertJsonPath('data.booking.session_usable', false);

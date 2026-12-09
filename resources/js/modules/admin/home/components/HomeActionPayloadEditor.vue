@@ -1,213 +1,109 @@
 <script setup>
-import { computed, reactive, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useAdminLocale } from '../../composables/useAdminLocale';
 import HomeHotelOfferPicker from './HomeHotelOfferPicker.vue';
+import HomeSearchBuilderModal from './HomeSearchBuilderModal.vue';
 
 const props = defineProps({
     actionType: { type: String, required: true },
     modelValue: { type: String, default: '' },
     error: { type: String, default: '' },
+    airports: { type: Array, default: () => [] },
 });
 
 const emit = defineEmits(['update:modelValue', 'hotel-image']);
 
-const { t } = useAdminLocale();
+const { t, isArabic } = useAdminLocale();
+const modalOpen = ref(false);
 
-const SCHEMAS = {
-    search_flights: [
-        { key: 'origin', input: 'text', example: 'MJI' },
-        { key: 'destination', input: 'text', example: 'IST' },
-        { key: 'trip_type', input: 'select', options: ['oneWay', 'roundTrip'], example: 'oneWay' },
-        { key: 'depart_date', input: 'date', example: '2026-09-15' },
-        { key: 'adults', input: 'number', example: '1' },
-        { key: 'travel_class', input: 'select', options: ['Economy', 'Business', 'First'], example: 'Economy' },
-    ],
-    open_hotel: [
-        { key: 'hotel_id', input: 'text', example: 'h_1001', required: true },
-        { key: 'hotel_name', input: 'text', example: 'Four Seasons Istanbul' },
-        { key: 'city', input: 'text', example: 'Istanbul' },
-        { key: 'city_id', input: 'text', example: '42', required: true },
-        { key: 'check_in', input: 'date', example: '2026-11-10' },
-        { key: 'check_out', input: 'date', example: '2026-11-12' },
-        { key: 'offer_id', input: 'text', example: 'rate_88' },
-        { key: 'source', input: 'text', example: 'hotelbeds' },
-    ],
-    search_esim: [
-        { key: 'esimCountry', input: 'text', example: 'TR' },
-    ],
-};
+const SEARCH_TYPES = ['search_flights', 'search_hotels', 'search_esim', 'search_insurance'];
 
-const fields = reactive({});
-let syncingFromParent = false;
+const isSearchAction = computed(() => SEARCH_TYPES.includes(props.actionType));
+const isHotelOpen = computed(() => props.actionType === 'open_hotel');
 
-const schema = computed(() => SCHEMAS[props.actionType] ?? []);
-
-const sectionLabel = computed(() => (
-    props.actionType === 'open_hotel'
-        ? t('Hotel and offer')
-        : t('Pre-fill search fields (optional)')
-));
-
-const sectionHint = computed(() => (
-    props.actionType === 'open_hotel'
-        ? t('Hotel id and city id are required. Offer id selects that room offer on the hotel page. Leave offer id empty to open the hotel and its offers.')
-        : t('Keys are fixed for the mobile app. Edit values only. Leave empty to open search without pre-fill.')
-));
-
-const fieldLabel = (key) => {
-    const translated = t(`home.payload.${key}`);
-
-    return translated === `home.payload.${key}` ? key : translated;
-};
-
-const emptyValues = (schemaFields) => {
-    const values = {};
-
-    schemaFields.forEach((field) => {
-        values[field.key] = '';
-    });
-
-    return values;
-};
-
-const parseModelValue = (raw, schemaFields) => {
-    const values = emptyValues(schemaFields);
-
-    if (!raw || !String(raw).trim()) {
-        return values;
-    }
-
+const parsedPayload = computed(() => {
+    if (!props.modelValue?.trim()) return null;
     try {
-        const parsed = JSON.parse(raw);
-
-        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-            return values;
-        }
-
-        schemaFields.forEach((field) => {
-            if (parsed[field.key] === undefined || parsed[field.key] === null) {
-                return;
-            }
-
-            values[field.key] = String(parsed[field.key]);
-        });
-
+        const parsed = JSON.parse(props.modelValue);
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
     } catch {
-        // Keep empty values when existing JSON is invalid.
+        return null;
     }
+});
 
-    return values;
-};
+const summaryLines = computed(() => {
+    const p = parsedPayload.value;
+    if (!p) return [];
 
-const serializeFields = (schemaFields) => {
-    const payload = {};
+    if (props.actionType === 'search_flights') {
+        const bits = [];
+        if (p.origin || p.destination) bits.push(`${p.origin || '—'} → ${p.destination || '—'}`);
+        if (p.trip_type) bits.push(p.trip_type === 'roundTrip' ? t('Round trip') : t('One way'));
+        if (p.depart_date) bits.push(String(p.depart_date));
+        if (p.adults) bits.push(`${p.adults} ${t('Adults').toLowerCase()}`);
+        return bits;
+    }
+    if (props.actionType === 'search_hotels') {
+        const bits = [];
+        if (p.city || p.city_ar) bits.push(isArabic.value ? (p.city_ar || p.city) : (p.city || p.city_ar));
+        if (p.check_in && p.check_out) bits.push(`${p.check_in} → ${p.check_out}`);
+        return bits;
+    }
+    if (props.actionType === 'search_esim') {
+        return p.esimCountry ? [String(p.esimCountry)] : [];
+    }
+    if (props.actionType === 'search_insurance') {
+        const bits = [];
+        if (p.destination) bits.push(String(p.destination));
+        if (p.start_date || p.end_date) bits.push(`${p.start_date || '—'} → ${p.end_date || '—'}`);
+        return bits;
+    }
+    return [];
+});
 
-    schemaFields.forEach((field) => {
-        const raw = String(fields[field.key] ?? '').trim();
+const openLabel = computed(() => {
+    if (props.actionType === 'search_flights') return t('Open flight search builder');
+    if (props.actionType === 'search_hotels') return t('Open hotel search builder');
+    if (props.actionType === 'search_esim') return t('Open eSIM search builder');
+    if (props.actionType === 'search_insurance') return t('Open insurance search builder');
+    return t('Open search builder');
+});
 
-        if (raw === '') {
-            return;
-        }
-
-        if (field.input === 'number') {
-            const numeric = Number(raw);
-            payload[field.key] = Number.isFinite(numeric) ? numeric : raw;
-            return;
-        }
-
-        payload[field.key] = raw;
-    });
-
-    return Object.keys(payload).length === 0 ? '' : JSON.stringify(payload);
-};
-
-const applyValues = (schemaFields, next) => {
-    const allowed = new Set(schemaFields.map((field) => field.key));
-
-    Object.keys(fields).forEach((key) => {
-        if (!allowed.has(key)) {
-            delete fields[key];
-        }
-    });
-
-    schemaFields.forEach((field) => {
-        fields[field.key] = next[field.key] ?? '';
-    });
-};
-
-const applyExampleValues = () => {
-    const next = {};
-
-    schema.value.forEach((field) => {
-        next[field.key] = String(field.example ?? '');
-    });
-
-    applyValues(schema.value, next);
+const openBuilder = async () => {
+    await nextTick();
+    modalOpen.value = true;
 };
 
 watch(
     () => props.actionType,
-    (actionType, previous) => {
-        const nextSchema = SCHEMAS[actionType] ?? [];
+    (next, prev) => {
+        if (prev === undefined || prev === next) return;
 
-        if (previous !== undefined && previous !== actionType) {
-            applyValues(nextSchema, emptyValues(nextSchema));
+        modalOpen.value = false;
+
+        if (SEARCH_TYPES.includes(next) || next === 'open_hotel') {
             emit('update:modelValue', '');
-            return;
         }
 
-        syncingFromParent = true;
-        applyValues(nextSchema, parseModelValue(props.modelValue, nextSchema));
-        syncingFromParent = false;
-    },
-    { immediate: true },
-);
-
-watch(
-    () => props.modelValue,
-    (raw) => {
-        if (syncingFromParent || schema.value.length === 0) {
-            return;
+        // Switching into/between search types always opens the smart builder.
+        if (SEARCH_TYPES.includes(next)) {
+            openBuilder();
         }
-
-        // Avoid clobbering in-progress edits when parent echoes our own emit.
-        if (serializeFields(schema.value) === (raw ?? '')) {
-            return;
-        }
-
-        syncingFromParent = true;
-        applyValues(schema.value, parseModelValue(raw, schema.value));
-        syncingFromParent = false;
     },
 );
 
-watch(
-    fields,
-    () => {
-        if (syncingFromParent || schema.value.length === 0) {
-            return;
-        }
-
-        const serialized = serializeFields(schema.value);
-
-        if (serialized !== (props.modelValue ?? '')) {
-            syncingFromParent = true;
-            emit('update:modelValue', serialized);
-            syncingFromParent = false;
-        }
-    },
-    { deep: true },
-);
-
-defineExpose({
-    applyExampleValues,
+onMounted(() => {
+    // Fresh pick of a search type mounts this editor empty → open the popup immediately.
+    // Editing an existing offer with a saved pre-fill stays closed until they tap the button.
+    if (isSearchAction.value && !props.modelValue?.trim()) {
+        openBuilder();
+    }
 });
 </script>
 
 <template>
-    <div v-if="schema.length" class="space-y-3">
-        <!-- Hotel promo: guided picker only (hide technical keys) -->
-        <template v-if="actionType === 'open_hotel'">
+    <div class="space-y-3">
+        <template v-if="isHotelOpen">
             <HomeHotelOfferPicker
                 :model-value="modelValue"
                 @update:model-value="emit('update:modelValue', $event)"
@@ -216,61 +112,43 @@ defineExpose({
             <p v-if="error" class="text-sm text-rose-600">{{ error }}</p>
         </template>
 
-        <template v-else>
-            <div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                <label class="block text-sm font-medium">{{ sectionLabel }}</label>
-                <button
-                    type="button"
-                    class="text-xs font-medium text-[#2f6db8] hover:underline"
-                    @click="applyExampleValues"
-                >
-                    {{ t('Insert example') }}
-                </button>
-            </div>
-
-            <div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
-                <div class="grid grid-cols-[minmax(7rem,9rem)_1fr] gap-px border-b border-slate-200 bg-slate-100 text-xs font-medium uppercase tracking-wide text-slate-500">
-                    <div class="px-3 py-2">{{ t('Fixed key') }}</div>
-                    <div class="px-3 py-2">{{ t('Value') }}</div>
+        <template v-else-if="isSearchAction">
+            <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div class="border-b border-slate-100 bg-slate-50 px-4 py-3">
+                    <p class="text-sm font-semibold text-slate-950">{{ t('Smart search pre-fill') }}</p>
+                    <p class="mt-1 text-xs text-slate-600">
+                        {{ t('A popup builder opens so you can pick routes, cities, or countries without typing technical fields.') }}
+                    </p>
                 </div>
-
-                <div
-                    v-for="field in schema"
-                    :key="field.key"
-                    class="grid grid-cols-[minmax(7rem,9rem)_1fr] gap-px border-b border-slate-100 last:border-b-0"
-                >
-                    <div class="flex items-center bg-slate-50 px-3 py-2.5">
-                        <code class="rounded bg-slate-200/70 px-1.5 py-0.5 font-mono text-xs text-slate-700" :title="fieldLabel(field.key)">
-                            {{ field.key }}<span v-if="field.required" class="text-rose-600">*</span>
-                        </code>
+                <div class="space-y-3 p-4">
+                    <div
+                        v-if="summaryLines.length"
+                        class="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-900"
+                    >
+                        <p class="text-xs font-semibold uppercase tracking-wide text-emerald-700">{{ t('Selected') }}</p>
+                        <p class="mt-1">{{ summaryLines.join(' · ') }}</p>
                     </div>
-                    <div class="bg-white px-2 py-1.5">
-                        <select
-                            v-if="field.input === 'select'"
-                            v-model="fields[field.key]"
-                            class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm"
-                        >
-                            <option value="">{{ t('Leave empty') }}</option>
-                            <option v-for="option in field.options" :key="option" :value="option">
-                                {{ option }}
-                            </option>
-                        </select>
-                        <input
-                            v-else
-                            v-model="fields[field.key]"
-                            :type="field.input"
-                            :min="field.input === 'number' ? 1 : undefined"
-                            class="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-sm"
-                            :placeholder="String(field.example ?? '')"
-                        >
-                    </div>
+                    <p v-else class="text-sm text-slate-500">
+                        {{ t('No pre-fill yet — the app will open an empty search screen.') }}
+                    </p>
+                    <button
+                        type="button"
+                        class="w-full rounded-xl bg-slate-950 px-4 py-3 text-sm font-semibold text-white"
+                        @click="modalOpen = true"
+                    >
+                        {{ openLabel }}
+                    </button>
                 </div>
             </div>
-
-            <p class="text-xs leading-5 text-slate-500">
-                {{ sectionHint }}
-            </p>
             <p v-if="error" class="text-sm text-rose-600">{{ error }}</p>
+
+            <HomeSearchBuilderModal
+                v-model:open="modalOpen"
+                :action-type="actionType"
+                :model-value="modelValue"
+                :airports="airports"
+                @update:model-value="emit('update:modelValue', $event)"
+            />
         </template>
     </div>
 </template>

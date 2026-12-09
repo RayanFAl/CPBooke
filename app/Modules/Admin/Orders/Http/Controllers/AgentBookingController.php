@@ -98,6 +98,7 @@ class AgentBookingController
             'success' => true,
             'data' => [
                 'configured' => $this->hotelLookupService->isConfigured(),
+                'suggested_cities' => $this->hotelLookupService->suggestedCities(),
             ],
         ]);
     }

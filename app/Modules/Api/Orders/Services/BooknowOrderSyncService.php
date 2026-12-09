@@ -414,6 +414,14 @@ class BooknowOrderSyncService
                 ?? $firstFlightSegment['departure_time']
                 ?? ($flightData['departure_time'] ?? null),
             'product_subtype' => $firstItem['product_subtype'] ?? null,
+            'baggage' => $itemDetails['baggage']
+                ?? ($flightData['baggage'] ?? null)
+                ?? ($firstSegment['baggage'] ?? null)
+                ?? ($firstFlightSegment['baggage'] ?? null),
+            'fare_rules' => $itemDetails['fare_rules']
+                ?? ($itemDetails['rules'] ?? null)
+                ?? ($flightData['fare_rules'] ?? null)
+                ?? ($flightData['rules'] ?? null),
             'contact' => $data->contact,
             'payment' => $data->payment,
             'metadata' => $data->metadata,
@@ -456,6 +464,14 @@ class BooknowOrderSyncService
                 ?? $firstFlightSegment['departure_time']
                 ?? ($flightData['departure_time'] ?? null),
             'product_subtype' => $flightItem['product_subtype'] ?? null,
+            'baggage' => $flightDetails['baggage']
+                ?? ($flightData['baggage'] ?? null)
+                ?? ($firstSegment['baggage'] ?? null)
+                ?? ($firstFlightSegment['baggage'] ?? null),
+            'fare_rules' => $flightDetails['fare_rules']
+                ?? ($flightDetails['rules'] ?? null)
+                ?? ($flightData['fare_rules'] ?? null)
+                ?? ($flightData['rules'] ?? null),
             'flight_item_id' => isset($flightDetails['item_id']) ? (string) $flightDetails['item_id'] : null,
             'seats' => $flightDetails['seats'] ?? null,
             'has_esim' => $esimItems !== [],

@@ -3,7 +3,7 @@ import AdminLayout from '../../layouts/AdminLayout.vue';
 import AdminButton from '../../components/AdminButton.vue';
 import AdminInput from '../../components/AdminInput.vue';
 import AirportCodePicker from '../components/AirportCodePicker.vue';
-import { Head, router, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, onUnmounted, ref, watch } from 'vue';
 import { useAdminLocale } from '../../composables/useAdminLocale';
 
@@ -407,6 +407,15 @@ onUnmounted(() => stopPolling());
                                 {{ isFilling ? t('Filling…') : t('Fill missing') }}
                             </AdminButton>
                         </div>
+                        <p class="text-xs text-slate-500">
+                            <Link
+                                :href="route('admin.flight-calendar.search-cache')"
+                                class="font-medium text-[#2f6db8] hover:underline"
+                            >
+                                {{ t('Search cache') }}
+                            </Link>
+                            — {{ t('Browse HIT entries, timestamps, and refresh from agency.') }}
+                        </p>
                     </form>
                 </div>
 

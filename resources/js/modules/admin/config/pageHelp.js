@@ -149,6 +149,11 @@ export const pageHelpEntries = [
         ar: 'هل واجهات المزوّدين سليمة؟ تظهر هنا المهلات ونسب الأخطاء حتى يتدخل التشغيل قبل فشل الحجوزات.',
     },
     {
+        match: 'admin.flight-calendar.search-cache',
+        en: 'Browse flight search-cache HIT entries with cached_at / expires_at. Refresh pulls from the agency; Delete drops the key.',
+        ar: 'تصفّح إدخالات كاش بحث الرحلات مع وقت التخزين والانتهاء. التحديث يجلب من الوكالة؛ الحذف يزيل المفتاح.',
+    },
+    {
         match: 'admin.flight-calendar',
         en: 'Preview calendar fares by route and month. Fill missing days via the queue, and adjust cache TTL from the side rail.',
         ar: 'معاينة أسعار التقويم حسب المسار والشهر. عبّئ الأيام الناقصة عبر الطابور، وعدّل مدة الكاش من الشريط الجانبي.',

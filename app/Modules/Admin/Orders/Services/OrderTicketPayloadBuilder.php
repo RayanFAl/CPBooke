@@ -120,7 +120,18 @@ class OrderTicketPayloadBuilder
             'provider_order_number',
             'booking_flight_data',
             'segments',
+            'baggage',
+            'fare_rules',
+            'rules',
+            'trip_type',
+            'cities',
+            'countries',
+            'return_date',
+            'seed_context',
         ];
+
+        $baggage = $this->resolveBaggage($details, $itemDetails, is_array($bookingFlightData) ? $bookingFlightData : [], $segments);
+        $fareRules = $this->resolveFareRules($details, $itemDetails, is_array($bookingFlightData) ? $bookingFlightData : [], $responsePayload, $requestPayload);
 
         $extra = [];
 
@@ -161,6 +172,7 @@ class OrderTicketPayloadBuilder
                 ?? (is_array($bookingFlightData) ? ($bookingFlightData['departure_time'] ?? null) : null)
             ),
             'product_subtype' => $details['product_subtype'] ?? ($firstItem['product_subtype'] ?? null),
+            'trip_type' => $isHotel ? null : ($details['trip_type'] ?? ($firstItem['product_subtype'] ?? null)),
             'hotel' => $hotel,
             'guests' => $isHotel ? $passengers : [],
             'passengers' => $passengers,
@@ -170,6 +182,8 @@ class OrderTicketPayloadBuilder
                 $passengers,
                 is_array($items) ? $items : [],
             ),
+            'baggage' => $isHotel ? null : $baggage,
+            'fare_rules' => $isHotel ? [] : $fareRules,
             'contact' => is_array($contact) ? $contact : [],
             'payment' => is_array($payment) ? $payment : [],
             'metadata' => is_array($metadata) ? $metadata : null,
@@ -530,6 +544,248 @@ class OrderTicketPayloadBuilder
                 return str_contains($number, '/')
                     ? $number
                     : $number.'/'.ltrim((string) $couponSuffix, '/');
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $details
+     * @param  array<string, mixed>  $itemDetails
+     * @param  array<string, mixed>  $bookingFlightData
+     * @param  list<array<string, mixed>>  $segments
+     * @return array{
+     *   cabin: ?string,
+     *   checked: ?string,
+     *   pieces: ?string,
+     *   notes: ?string,
+     *   cabin_pieces: ?string,
+     *   checked_pieces: ?string,
+     *   cabin_weight: ?string,
+     *   checked_weight: ?string
+     * }|null
+     */
+    private function resolveBaggage(array $details, array $itemDetails, array $bookingFlightData, array $segments): ?array
+    {
+        $candidates = [
+            $details['baggage'] ?? null,
+            $itemDetails['baggage'] ?? null,
+            $bookingFlightData['baggage'] ?? null,
+            $segments[0]['baggage'] ?? null,
+        ];
+
+        foreach ($candidates as $candidate) {
+            if (! is_array($candidate) || $candidate === []) {
+                continue;
+            }
+
+            $cabin = $this->firstNonEmptyString($candidate, [
+                'cabin', 'cabin_baggage', 'carry_on', 'hand_baggage', 'cabin_bag',
+            ]);
+            $checked = $this->firstNonEmptyString($candidate, [
+                'checked', 'checked_baggage', 'hold', 'checked_bag', 'allowance',
+            ]);
+            $pieces = $this->firstNonEmptyString($candidate, ['pieces', 'piece', 'quantity']);
+            $notes = $this->firstNonEmptyString($candidate, ['notes', 'note', 'description', 'text']);
+            $cabinPieces = $this->firstNonEmptyString($candidate, ['cabin_pieces', 'cabin_count', 'hand_pieces']);
+            $checkedPieces = $this->firstNonEmptyString($candidate, ['checked_pieces', 'checked_count', 'hold_pieces']);
+            $cabinWeight = $this->firstNonEmptyString($candidate, ['cabin_weight', 'cabin_kg', 'hand_weight']);
+            $checkedWeight = $this->firstNonEmptyString($candidate, ['checked_weight', 'checked_kg', 'hold_weight']);
+
+            if ($cabin === null && $checked === null && $pieces === null && $notes === null
+                && $cabinPieces === null && $checkedPieces === null
+                && $cabinWeight === null && $checkedWeight === null) {
+                $cabin = isset($candidate['cabin_kg']) ? ((string) $candidate['cabin_kg']).'kg' : null;
+                $checked = isset($candidate['checked_kg']) ? ((string) $candidate['checked_kg']).'kg' : null;
+            }
+
+            if ($cabin === null && $checked === null && $pieces === null && $notes === null
+                && $cabinPieces === null && $checkedPieces === null
+                && $cabinWeight === null && $checkedWeight === null) {
+                continue;
+            }
+
+            $cabinParsed = $this->parseAllowanceLabel($cabin);
+            $checkedParsed = $this->parseAllowanceLabel($checked);
+
+            return [
+                'cabin' => $cabin,
+                'checked' => $checked,
+                'pieces' => $pieces,
+                'notes' => $notes,
+                'cabin_pieces' => $cabinPieces ?? $cabinParsed['count'],
+                'checked_pieces' => $checkedPieces ?? $checkedParsed['count'],
+                'cabin_weight' => $cabinWeight ?? $cabinParsed['weight'],
+                'checked_weight' => $checkedWeight ?? $checkedParsed['weight'],
+            ];
+        }
+
+        // Scalar fallbacks sometimes stored beside segments.
+        $cabin = $this->firstNonEmptyString($details, ['cabin_baggage', 'hand_baggage'])
+            ?? $this->firstNonEmptyString($itemDetails, ['cabin_baggage', 'hand_baggage']);
+        $checked = $this->firstNonEmptyString($details, ['checked_baggage', 'baggage_allowance'])
+            ?? $this->firstNonEmptyString($itemDetails, ['checked_baggage', 'baggage_allowance']);
+
+        if ($cabin === null && $checked === null) {
+            return null;
+        }
+
+        $cabinParsed = $this->parseAllowanceLabel($cabin);
+        $checkedParsed = $this->parseAllowanceLabel($checked);
+
+        return [
+            'cabin' => $cabin,
+            'checked' => $checked,
+            'pieces' => null,
+            'notes' => null,
+            'cabin_pieces' => $cabinParsed['count'],
+            'checked_pieces' => $checkedParsed['count'],
+            'cabin_weight' => $cabinParsed['weight'],
+            'checked_weight' => $checkedParsed['weight'],
+        ];
+    }
+
+    /**
+     * @return array{count: ?string, weight: ?string}
+     */
+    private function parseAllowanceLabel(?string $label): array
+    {
+        if ($label === null || trim($label) === '') {
+            return ['count' => null, 'weight' => null];
+        }
+
+        if (preg_match('/(\d+)\s*[x×*]\s*(\d+(?:\.\d+)?)\s*kg/iu', $label, $matches) === 1) {
+            return [
+                'count' => $matches[1],
+                'weight' => $matches[2].'kg',
+            ];
+        }
+
+        $count = null;
+        $weight = null;
+        if (preg_match('/(\d+(?:\.\d+)?)\s*kg/iu', $label, $weightMatch) === 1) {
+            $weight = $weightMatch[1].'kg';
+        }
+        if (preg_match('/(\d+)\s*(?:pc|pcs|piece|pieces|bag|bags)/iu', $label, $countMatch) === 1) {
+            $count = $countMatch[1];
+        }
+
+        return ['count' => $count, 'weight' => $weight];
+    }
+
+    /**
+     * @param  array<string, mixed>  $details
+     * @param  array<string, mixed>  $itemDetails
+     * @param  array<string, mixed>  $bookingFlightData
+     * @param  array<string, mixed>  $responsePayload
+     * @param  array<string, mixed>  $requestPayload
+     * @return list<array{title: ?string, text: string}>
+     */
+    private function resolveFareRules(
+        array $details,
+        array $itemDetails,
+        array $bookingFlightData,
+        array $responsePayload,
+        array $requestPayload,
+    ): array {
+        $candidates = [
+            $details['fare_rules'] ?? null,
+            $details['rules'] ?? null,
+            $itemDetails['fare_rules'] ?? null,
+            $itemDetails['rules'] ?? null,
+            $bookingFlightData['fare_rules'] ?? null,
+            $bookingFlightData['rules'] ?? null,
+            $responsePayload['fare_rules'] ?? null,
+            $requestPayload['fare_rules'] ?? null,
+        ];
+
+        foreach ($candidates as $candidate) {
+            $normalized = $this->normalizeFareRules($candidate);
+            if ($normalized !== []) {
+                return $normalized;
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * @return list<array{title: ?string, text: string}>
+     */
+    private function normalizeFareRules(mixed $raw): array
+    {
+        if (is_string($raw)) {
+            $text = trim($raw);
+
+            return $text === '' ? [] : [['title' => null, 'text' => $text]];
+        }
+
+        if (! is_array($raw) || $raw === []) {
+            return [];
+        }
+
+        $rules = [];
+
+        foreach ($raw as $key => $value) {
+            if (is_string($value)) {
+                $text = trim($value);
+                if ($text === '') {
+                    continue;
+                }
+                $rules[] = [
+                    'title' => is_string($key) ? $key : null,
+                    'text' => $text,
+                ];
+
+                continue;
+            }
+
+            if (! is_array($value)) {
+                continue;
+            }
+
+            $text = $this->firstNonEmptyString($value, [
+                'text', 'description', 'rule', 'value', 'content', 'body',
+            ]);
+            if ($text === null) {
+                continue;
+            }
+
+            $title = $this->firstNonEmptyString($value, ['title', 'name', 'label', 'type', 'code']);
+            if ($title === null && is_string($key)) {
+                $title = $key;
+            }
+
+            $rules[] = [
+                'title' => $title,
+                'text' => $text,
+            ];
+        }
+
+        return $rules;
+    }
+
+    /**
+     * @param  array<string, mixed>  $source
+     * @param  list<string>  $keys
+     */
+    private function firstNonEmptyString(array $source, array $keys): ?string
+    {
+        foreach ($keys as $key) {
+            if (! array_key_exists($key, $source)) {
+                continue;
+            }
+            $value = $source[$key];
+            if (is_int($value) || is_float($value)) {
+                return (string) $value;
+            }
+            if (! is_string($value)) {
+                continue;
+            }
+            $trimmed = trim($value);
+            if ($trimmed !== '') {
+                return $trimmed;
             }
         }
 

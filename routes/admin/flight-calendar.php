@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Admin\FlightCalendar\Http\Controllers\FlightCalendarController;
+use App\Modules\Admin\FlightCalendar\Http\Controllers\FlightSearchCacheController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/flight-calendar', [FlightCalendarController::class, 'index'])
@@ -22,3 +23,15 @@ Route::post('/flight-calendar/cache-settings', [FlightCalendarController::class,
 Route::post('/flight-calendar/warm-now', [FlightCalendarController::class, 'warmNow'])
     ->middleware('permission:settings.manage')
     ->name('flight-calendar.warm-now');
+
+Route::get('/flight-calendar/search-cache', [FlightSearchCacheController::class, 'index'])
+    ->middleware('permission:settings.manage')
+    ->name('flight-calendar.search-cache');
+
+Route::post('/flight-calendar/search-cache/refresh', [FlightSearchCacheController::class, 'refresh'])
+    ->middleware('permission:settings.manage')
+    ->name('flight-calendar.search-cache.refresh');
+
+Route::post('/flight-calendar/search-cache/forget', [FlightSearchCacheController::class, 'destroy'])
+    ->middleware('permission:settings.manage')
+    ->name('flight-calendar.search-cache.forget');

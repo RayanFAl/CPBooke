@@ -54,6 +54,7 @@ const { defaultCurrency } = usePlatformCurrency();
 const logoFailed = ref(false);
 const hotelImageFailed = ref(false);
 const esimSecretsRevealed = ref(false);
+const policySheet = ref(null); // 'baggage' | 'rules' | null
 
 const labelClass = 'text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500';
 const cardClass = 'overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm';
@@ -352,6 +353,143 @@ const airlineInitial = computed(() => {
     return airlineName.value ? airlineName.value.charAt(0).toUpperCase() : '✈';
 });
 
+const isFlight = computed(() => {
+    if (isHotel.value || isEsim.value) return false;
+    const serviceType = String(
+        props.ticket.service_type
+        || props.ticket.order_context?.service_type
+        || '',
+    ).toLowerCase();
+    if (serviceType === 'flight') return true;
+    return Boolean(
+        props.ticket.pnr
+        || (Array.isArray(props.ticket.segments) && props.ticket.segments.length)
+        || (Array.isArray(props.ticket.segment_coupons) && props.ticket.segment_coupons.length),
+    );
+});
+
+const parseBagAllowance = (raw) => {
+    if (raw === null || raw === undefined || raw === '') {
+        return { count: null, weight: null, label: null };
+    }
+    if (typeof raw === 'number') {
+        return { count: null, weight: `${raw}kg`, label: `${raw}kg` };
+    }
+    const label = String(raw).trim();
+    if (!label) return { count: null, weight: null, label: null };
+
+    const multiplied = label.match(/(\d+)\s*[x×*]\s*(\d+(?:\.\d+)?)\s*kg/i);
+    if (multiplied) {
+        return {
+            count: multiplied[1],
+            weight: `${multiplied[2]}kg`,
+            label,
+        };
+    }
+
+    const weightOnly = label.match(/(\d+(?:\.\d+)?)\s*kg/i);
+    const piecesOnly = label.match(/(\d+)\s*(?:pc|pcs|piece|pieces|bag|bags|حقيبة|حقائب)/i);
+
+    return {
+        count: piecesOnly ? piecesOnly[1] : null,
+        weight: weightOnly ? `${weightOnly[1]}kg` : null,
+        label,
+    };
+};
+
+const baggage = computed(() => {
+    const bag = props.ticket.baggage;
+    if (!bag || typeof bag !== 'object') return null;
+    if (!bag.cabin && !bag.checked && !bag.pieces && !bag.notes
+        && !bag.cabin_pieces && !bag.checked_pieces
+        && !bag.cabin_weight && !bag.checked_weight) {
+        return null;
+    }
+    return bag;
+});
+
+const baggageFacts = computed(() => {
+    const bag = baggage.value || {};
+    const cabin = parseBagAllowance(bag.cabin);
+    const checked = parseBagAllowance(bag.checked);
+    const cabinCount = bag.cabin_pieces || bag.pieces || cabin.count;
+    const checkedCount = bag.checked_pieces || checked.count;
+    const cabinWeight = bag.cabin_weight || cabin.weight;
+    const checkedWeight = bag.checked_weight || checked.weight;
+
+    return [
+        {
+            key: 'cabin_count',
+            label: t('Cabin bags'),
+            value: cabinCount ? String(cabinCount) : t('Not available'),
+            hint: cabin.label && cabin.label !== cabinCount ? cabin.label : null,
+            missing: !cabinCount,
+        },
+        {
+            key: 'cabin_weight',
+            label: t('Cabin weight'),
+            value: cabinWeight || t('Not available'),
+            hint: null,
+            missing: !cabinWeight,
+        },
+        {
+            key: 'checked_count',
+            label: t('Checked bags'),
+            value: checkedCount ? String(checkedCount) : t('Not available'),
+            hint: checked.label && checked.label !== checkedCount ? checked.label : null,
+            missing: !checkedCount,
+        },
+        {
+            key: 'checked_weight',
+            label: t('Checked weight'),
+            value: checkedWeight || t('Not available'),
+            hint: null,
+            missing: !checkedWeight,
+        },
+    ];
+});
+
+const fareRules = computed(() => {
+    const rules = props.ticket.fare_rules;
+    return Array.isArray(rules) ? rules.filter((rule) => rule && (rule.text || rule.title)) : [];
+});
+
+const hasFlightPolicyCard = computed(() => isFlight.value);
+
+const baggageShortcutLabel = computed(() => {
+    const bag = baggage.value || {};
+    const cabin = parseBagAllowance(bag.cabin);
+    const checked = parseBagAllowance(bag.checked);
+    const cabinCount = bag.cabin_pieces || bag.pieces || cabin.count;
+    const checkedCount = bag.checked_pieces || checked.count;
+    const cabinWeight = bag.cabin_weight || cabin.weight;
+    const checkedWeight = bag.checked_weight || checked.weight;
+
+    const bits = [];
+    if (cabinCount || cabinWeight) {
+        bits.push(`${t('Cabin bags')}: ${[cabinCount, cabinWeight].filter(Boolean).join(' · ')}`);
+    }
+    if (checkedCount || checkedWeight) {
+        bits.push(`${t('Checked bags')}: ${[checkedCount, checkedWeight].filter(Boolean).join(' · ')}`);
+    }
+
+    return bits.length ? bits.join('  |  ') : t('Baggage');
+});
+
+const rulesShortcutLabel = computed(() => {
+    const count = fareRules.value.length;
+    if (!count) return t('Fare rules');
+    return `${t('Fare rules')} · ${count}`;
+});
+
+const openPolicySheet = (which) => {
+    policySheet.value = which;
+};
+
+const closePolicySheet = () => {
+    policySheet.value = null;
+};
+
 const ticketActions = computed(() => {
     const actions = [];
 
@@ -594,6 +732,7 @@ const hasAnyTicketData = computed(() => (
     || extraEntries.value.length > 0
     || metadataFields.value.length > 0
     || metaFields.value.length > 0
+    || hasFlightPolicyCard.value
 ));
 
 const copyHotelRef = async () => {
@@ -956,6 +1095,116 @@ const couponMetaParts = (row) => {
                 </li>
             </ul>
         </div>
+
+        <div v-if="hasFlightPolicyCard" class="flex flex-wrap gap-2">
+            <button
+                type="button"
+                class="inline-flex max-w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-start shadow-sm transition hover:border-slate-300 hover:bg-slate-50"
+                @click="openPolicySheet('baggage')"
+            >
+                <span class="rounded-md bg-slate-900 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                    {{ t('Baggage') }}
+                </span>
+                <span class="truncate text-sm font-medium text-slate-800">{{ baggageShortcutLabel }}</span>
+            </button>
+            <button
+                type="button"
+                class="inline-flex max-w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-start shadow-sm transition hover:border-slate-300 hover:bg-slate-50"
+                @click="openPolicySheet('rules')"
+            >
+                <span class="rounded-md bg-slate-900 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                    {{ t('Rules') }}
+                </span>
+                <span class="truncate text-sm font-medium text-slate-800">{{ rulesShortcutLabel }}</span>
+            </button>
+        </div>
+
+        <Teleport to="body">
+            <div
+                v-if="policySheet"
+                class="fixed inset-0 z-[90] flex items-end justify-center bg-slate-950/40 p-3 sm:items-center"
+                @click.self="closePolicySheet"
+            >
+                <div class="flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+                    <div class="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3">
+                        <div>
+                            <p class="text-base font-semibold text-slate-950">
+                                {{ policySheet === 'baggage' ? t('Baggage details') : t('Fare rules') }}
+                            </p>
+                            <p class="mt-0.5 text-xs text-slate-500">
+                                {{ policySheet === 'baggage'
+                                    ? t('Bag count and weight for this ticket.')
+                                    : t('Change, refund, and ticket conditions.') }}
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            class="rounded-lg px-2 py-1 text-sm text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                            :aria-label="t('Close')"
+                            @click="closePolicySheet"
+                        >
+                            {{ t('Close') }}
+                        </button>
+                    </div>
+
+                    <div class="flex-1 overflow-y-auto p-4">
+                        <template v-if="policySheet === 'baggage'">
+                            <dl class="grid gap-3 sm:grid-cols-2">
+                                <div
+                                    v-for="fact in baggageFacts"
+                                    :key="fact.key"
+                                    class="rounded-xl border px-3 py-2.5"
+                                    :class="fact.missing ? 'border-dashed border-slate-200 bg-white' : 'border-slate-200 bg-slate-50'"
+                                >
+                                    <dt class="text-xs text-slate-500">{{ fact.label }}</dt>
+                                    <dd
+                                        class="mt-0.5 text-sm font-semibold"
+                                        :class="fact.missing ? 'text-slate-400' : 'text-slate-950'"
+                                    >
+                                        {{ fact.value }}
+                                    </dd>
+                                    <p v-if="fact.hint" class="mt-1 text-[11px] text-slate-500">{{ fact.hint }}</p>
+                                </div>
+                            </dl>
+                            <p v-if="baggage?.notes" class="mt-4 rounded-xl bg-slate-50 px-3 py-2.5 text-sm leading-6 text-slate-700">
+                                {{ baggage.notes }}
+                            </p>
+                            <p v-else-if="!baggage" class="mt-4 text-sm text-slate-500">
+                                {{ t('No baggage details were saved on this booking.') }}
+                            </p>
+                        </template>
+
+                        <template v-else>
+                            <ul v-if="fareRules.length" class="space-y-2">
+                                <li
+                                    v-for="(rule, index) in fareRules"
+                                    :key="`${rule.title || 'rule'}-${index}`"
+                                    class="rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-3"
+                                >
+                                    <p v-if="rule.title" class="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                        {{ rule.title }}
+                                    </p>
+                                    <p class="mt-1 whitespace-pre-line text-sm leading-6 text-slate-900">{{ rule.text }}</p>
+                                </li>
+                            </ul>
+                            <p v-else class="rounded-xl border border-dashed border-slate-200 px-3.5 py-4 text-sm text-slate-500">
+                                {{ t('No fare rules were saved on this booking.') }}
+                            </p>
+                        </template>
+                    </div>
+
+                    <div class="border-t border-slate-100 px-4 py-3">
+                        <button
+                            type="button"
+                            class="w-full rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white"
+                            @click="closePolicySheet"
+                        >
+                            {{ t('Done') }}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </Teleport>
 
         <article
             v-for="(row, index) in couponRows"

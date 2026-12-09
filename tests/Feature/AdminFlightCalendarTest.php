@@ -274,6 +274,91 @@ class AdminFlightCalendarTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_authorized_admin_can_view_search_cache_browser(): void
+    {
+        config([
+            'cache.default' => 'database',
+            'flights.cache_store' => 'database',
+        ]);
+
+        $admin = $this->makeAdmin('super_admin');
+
+        $criteria = \App\Modules\Api\Flights\Support\FlightSearchCacheKey::normalize([
+            'origin' => 'MJI',
+            'destination' => 'TUN',
+            'date' => '2026-12-17',
+            'return_date' => '2026-12-18',
+            'adults' => 1,
+            'cabin_class' => 'economy',
+        ]);
+
+        app(\App\Modules\Api\Flights\Services\FlightSearchCacheRepository::class)->put(
+            $criteria['storage_key'],
+            [
+                'cache_key' => $criteria['cache_key'],
+                'cached_at' => now('UTC')->toIso8601String(),
+                'expires_at' => now('UTC')->addHours(6)->toIso8601String(),
+                'trip_type' => 'roundtrip',
+                'offers' => [['id' => 'demo']],
+                'refreshing_since' => null,
+            ],
+            21600,
+        );
+
+        $this->actingAs($admin)
+            ->get(route('admin.flight-calendar.search-cache', ['q' => 'MJI|TUN'], absolute: false))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('admin/flight-calendar/pages/SearchCache', false)
+                ->where('filters.q', 'MJI|TUN')
+                ->where('listing.supported', true)
+                ->has('listing.entries', 1)
+                ->where('listing.entries.0.cache_key', $criteria['cache_key'])
+                ->where('listing.entries.0.offers_count', 1));
+    }
+
+    public function test_authorized_admin_can_forget_search_cache_entry(): void
+    {
+        config([
+            'cache.default' => 'database',
+            'flights.cache_store' => 'database',
+        ]);
+
+        $admin = $this->makeAdmin('super_admin');
+
+        $criteria = \App\Modules\Api\Flights\Support\FlightSearchCacheKey::normalize([
+            'origin' => 'MJI',
+            'destination' => 'TUN',
+            'date' => '2026-12-17',
+            'return_date' => '2026-12-18',
+            'adults' => 1,
+            'cabin_class' => 'economy',
+        ]);
+
+        $repo = app(\App\Modules\Api\Flights\Services\FlightSearchCacheRepository::class);
+        $repo->put(
+            $criteria['storage_key'],
+            [
+                'cache_key' => $criteria['cache_key'],
+                'cached_at' => now('UTC')->toIso8601String(),
+                'expires_at' => now('UTC')->addHours(6)->toIso8601String(),
+                'trip_type' => 'roundtrip',
+                'offers' => [['id' => 'demo']],
+                'refreshing_since' => null,
+            ],
+            21600,
+        );
+
+        $this->actingAs($admin)
+            ->post(route('admin.flight-calendar.search-cache.forget', absolute: false), [
+                'cache_key' => $criteria['cache_key'],
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertNull($repo->get($criteria['storage_key']));
+    }
+
     private function makeAdmin(string $role): User
     {
         $this->seed(RolesAndPermissionsSeeder::class);

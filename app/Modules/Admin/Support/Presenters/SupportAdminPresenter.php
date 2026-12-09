@@ -188,6 +188,9 @@ class SupportAdminPresenter
     private function orderSnapshotPayload(Order $order): array
     {
         $order->loadMissing('transactions');
+        $ticket = $this->orderTicketPayloadBuilder->build($order, false);
+        $baggage = is_array($ticket['baggage'] ?? null) ? $ticket['baggage'] : null;
+        $fareRules = is_array($ticket['fare_rules'] ?? null) ? $ticket['fare_rules'] : [];
 
         return [
             'reference' => $order->booking_reference ?: $order->external_booking_id ?: 'Order #'.$order->id,
@@ -201,6 +204,15 @@ class SupportAdminPresenter
             'currency' => $order->currency,
             'status' => $order->status,
             'payment_status' => $order->derivePaymentStatus(),
+            'service_type' => $order->service_type,
+            'pnr' => is_string($ticket['pnr'] ?? null) ? $ticket['pnr'] : null,
+            'trip_type' => is_string($ticket['trip_type'] ?? null) ? $ticket['trip_type'] : null,
+            'baggage' => $baggage,
+            'fare_rules_count' => count($fareRules),
+            'fare_rules_preview' => array_slice(array_map(
+                static fn (array $rule): string => trim(($rule['title'] ? $rule['title'].': ' : '').$rule['text']),
+                $fareRules,
+            ), 0, 3),
         ];
     }
 

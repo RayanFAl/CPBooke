@@ -1672,6 +1672,9 @@ const closeCustomerDrawer = () => {
                                         <p class="mt-1 text-xs text-slate-500">
                                             {{ formatLabel(ticket.order.status) }} · {{ formatLabel(ticket.order.payment_status) }}
                                         </p>
+                                        <p v-if="orderSnapshot?.pnr" class="mt-1 font-mono text-xs text-slate-600">
+                                            {{ t('PNR') }}: {{ orderSnapshot.pnr }}
+                                        </p>
                                     </div>
                                     <button
                                         type="button"
@@ -1679,6 +1682,39 @@ const closeCustomerDrawer = () => {
                                         @click="changeTab('details')"
                                     >
                                         {{ t('Details') }}
+                                    </button>
+                                </div>
+
+                                <div
+                                    v-if="orderSnapshot?.baggage?.cabin || orderSnapshot?.baggage?.checked || orderSnapshot?.fare_rules_count"
+                                    class="mt-3 space-y-2 border-t border-slate-100 pt-3"
+                                >
+                                    <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                                        {{ t('Baggage & fare rules') }}
+                                    </p>
+                                    <p v-if="orderSnapshot?.baggage?.cabin" class="text-sm text-slate-800">
+                                        <span class="text-slate-500">{{ t('Cabin bag') }}:</span>
+                                        {{ orderSnapshot.baggage.cabin }}
+                                    </p>
+                                    <p v-if="orderSnapshot?.baggage?.checked" class="text-sm text-slate-800">
+                                        <span class="text-slate-500">{{ t('Checked baggage') }}:</span>
+                                        {{ orderSnapshot.baggage.checked }}
+                                    </p>
+                                    <ul v-if="orderSnapshot?.fare_rules_preview?.length" class="space-y-1">
+                                        <li
+                                            v-for="(rule, index) in orderSnapshot.fare_rules_preview"
+                                            :key="`fare-preview-${index}`"
+                                            class="text-xs leading-5 text-slate-600"
+                                        >
+                                            • {{ rule }}
+                                        </li>
+                                    </ul>
+                                    <button
+                                        type="button"
+                                        class="text-xs font-medium text-[#2f6db8] hover:underline"
+                                        @click="changeTab('details')"
+                                    >
+                                        {{ t('Open full booking details') }}
                                     </button>
                                 </div>
                             </div>

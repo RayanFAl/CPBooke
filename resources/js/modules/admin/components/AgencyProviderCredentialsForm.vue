@@ -21,7 +21,8 @@ const form = reactive({
     base_url: 'https://agency.atom.ly/agency/median/api/v1',
     token: '',
     token_set: false,
-    ssl_verify: true,
+    // Default off: agency.atom.ly cert often mismatches; turn on after cert is fixed.
+    ssl_verify: false,
 });
 
 const csrfToken = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
@@ -45,7 +46,7 @@ const applyStatus = (data = {}) => {
     configured.value = Boolean(data.configured);
     form.base_url = data.base_url || form.base_url || 'https://agency.atom.ly/agency/median/api/v1';
     form.token_set = Boolean(data.token_set);
-    form.ssl_verify = data.ssl_verify !== false;
+    form.ssl_verify = Boolean(data.ssl_verify);
     emit('update:modelValue', configured.value);
 };
 
@@ -152,9 +153,9 @@ defineExpose({ loadStatus, configured });
                 >
                 <span>
                     <span class="block font-medium">{{ t('Verify agency SSL certificate') }}</span>
-                    <span class="mt-1 block text-xs leading-snug text-amber-900/80">
-                        {{ t('Uncheck only if city/hotel search fails because the agency certificate does not match agency.atom.ly. Re-enable after the certificate is fixed.') }}
-                    </span>
+                        <span class="mt-1 block text-xs leading-snug text-amber-900/80">
+                            {{ t('Keep unchecked if Fill missing returns no fares / timeouts. Agency cert often mismatches agency.atom.ly.') }}
+                        </span>
                 </span>
             </label>
         </div>

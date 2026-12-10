@@ -267,7 +267,9 @@ class SystemSettingsService
     {
         $metadata = $this->current()->metadata;
         if (! is_array($metadata) || ! array_key_exists('provider_api_ssl_verify', $metadata)) {
-            return true;
+            // Local/dev: agency.atom.ly often fails hostname verification on Windows PHP.
+            // Production stays strict until an admin explicitly saves the setting.
+            return ! app()->environment('local');
         }
 
         return filter_var($metadata['provider_api_ssl_verify'], FILTER_VALIDATE_BOOL);

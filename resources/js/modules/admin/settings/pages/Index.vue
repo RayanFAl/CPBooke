@@ -77,7 +77,7 @@ const form = useForm({
     hotel_provider_base_url: props.settings.hotel_provider_base_url ?? '',
     hotel_provider_token: '',
     clear_hotel_provider_token: false,
-    provider_api_ssl_verify: props.settings.provider_api_ssl_verify !== false,
+    provider_api_ssl_verify: Boolean(props.settings.provider_api_ssl_verify),
     feature_maintenance_mode: Boolean(props.settings.feature_maintenance_mode),
     feature_chat_enabled: Boolean(props.settings.feature_chat_enabled),
     feature_legacy_order_create: Boolean(props.settings.feature_legacy_order_create),

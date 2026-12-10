@@ -14,9 +14,10 @@ class FlightCalendarQueueWorker
     public const LOCK_KEY = 'admin.flight_calendar.queue_worker_lock';
 
     /**
-     * Keep each HTTP drain short so admin requests do not hit gateway timeouts.
+     * Each day job may spend ~45s waiting on agency search+results.
+     * Slice must be long enough to finish at least one job per drain.
      */
-    public const SLICE_SECONDS = 25;
+    public const SLICE_SECONDS = 70;
 
     /**
      * @return array{connection: string, pending: int, worker: array<string, mixed>|null, worker_hint: string}

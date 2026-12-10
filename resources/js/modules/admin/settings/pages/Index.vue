@@ -251,7 +251,7 @@ const modeBadgeClass = (mode) => {
                             {{ t('Customer-facing contacts and outbound mail delivery.') }}
                         </template>
                         <template v-else-if="activeTab === 'integrations'">
-                            {{ t('Connect the hotel Agency API here, then review channel health.') }}
+                            {{ t('Connect the Flight Agency API here (PROVIDER_API_BASE_URL + TOKEN), then review channel health.') }}
                         </template>
                         <template v-else>
                             {{ t('Edit this section, then save when you are ready.') }}
@@ -651,9 +651,9 @@ const modeBadgeClass = (mode) => {
                         <section class="rounded-2xl bg-slate-50/70 p-5 ring-1 ring-slate-100">
                             <div class="flex flex-wrap items-start justify-between gap-3">
                                 <div>
-                                    <h4 class="text-sm font-semibold text-slate-900">{{ t('Hotel provider (Agency)') }}</h4>
+                                    <h4 class="text-sm font-semibold text-slate-900">{{ t('Flight Agency API') }}</h4>
                                     <p class="mt-1 text-sm text-slate-500">
-                                        {{ t('Used for Home promo → hotel linking and agent hotel booking. Saved in Settings — no .env required.') }}
+                                        {{ t('Same as PROVIDER_API_BASE_URL + PROVIDER_API_TOKEN for flights (and hotels). Saved in Settings — no .env.') }}
                                     </p>
                                 </div>
                                 <span
@@ -667,7 +667,10 @@ const modeBadgeClass = (mode) => {
                             </div>
                             <div class="mt-4 grid gap-4 md:grid-cols-2">
                                 <label class="block text-sm md:col-span-2">
-                                    <span class="mb-1.5 block font-medium text-slate-700">{{ t('Agency base URL') }}</span>
+                                    <span class="mb-1.5 block font-medium text-slate-700">
+                                        {{ t('Agency base URL') }}
+                                        <span class="ms-1 font-mono text-xs font-normal text-slate-400">PROVIDER_API_BASE_URL</span>
+                                    </span>
                                     <input
                                         v-model="form.hotel_provider_base_url"
                                         type="url"
@@ -676,7 +679,10 @@ const modeBadgeClass = (mode) => {
                                     />
                                 </label>
                                 <label class="block text-sm md:col-span-2">
-                                    <span class="mb-1.5 block font-medium text-slate-700">{{ t('Agency token') }}</span>
+                                    <span class="mb-1.5 block font-medium text-slate-700">
+                                        {{ t('Agency token') }}
+                                        <span class="ms-1 font-mono text-xs font-normal text-slate-400">PROVIDER_API_TOKEN</span>
+                                    </span>
                                     <input
                                         v-model="form.hotel_provider_token"
                                         type="password"

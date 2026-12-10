@@ -163,6 +163,37 @@ class AdminHotelLookupTest extends TestCase
             ->assertJsonPath('data.suggested_cities.0.city_id', '4530');
     }
 
+    public function test_admin_can_save_hotel_provider_credentials_without_env(): void
+    {
+        config([
+            'provider_api.base_url' => '',
+            'provider_api.access_token' => '',
+        ]);
+
+        \App\Models\SystemSetting::query()->create([
+            ...\App\Models\SystemSetting::defaultAttributes(),
+            'hotel_provider_base_url' => null,
+            'hotel_provider_token' => null,
+        ]);
+        app(\App\Modules\Settings\Services\SystemSettingsService::class)->forgetCache();
+
+        $this->actingAs($this->adminUser())
+            ->postJson(route('admin.home.hotel-lookup.credentials'), [
+                'hotel_provider_base_url' => 'https://agency.example.test/agency/median/api/v1',
+                'hotel_provider_token' => 'settings-only-token',
+                'provider_api_ssl_verify' => false,
+            ])
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.configured', true)
+            ->assertJsonPath('data.token_set', true)
+            ->assertJsonPath('data.ssl_verify', false);
+
+        $settings = \App\Models\SystemSetting::query()->first();
+        $this->assertSame('https://agency.example.test/agency/median/api/v1', $settings->hotel_provider_base_url);
+        $this->assertSame('settings-only-token', $settings->hotel_provider_token);
+    }
+
     private function configureProvider(): void
     {
         config([

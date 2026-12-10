@@ -155,7 +155,7 @@ export const pageHelpEntries = [
     },
     {
         match: 'admin.flight-calendar',
-        en: 'Preview calendar fares by route and month. Fill missing days via the queue, and adjust cache TTL from the side rail.',
+        en: 'Preview calendar fares by route and month. Press Fill missing and keep the page open — work continues automatically. Cache TTL is in the side rail.',
         ar: 'معاينة أسعار التقويم حسب المسار والشهر. عبّئ الأيام الناقصة عبر الطابور، وعدّل مدة الكاش من الشريط الجانبي.',
     },
     {

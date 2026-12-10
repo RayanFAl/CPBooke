@@ -8,6 +8,14 @@ Route::get('/flight-calendar', [FlightCalendarController::class, 'index'])
     ->middleware('permission:settings.manage')
     ->name('flight-calendar.index');
 
+Route::get('/flight-calendar/provider-status', [FlightCalendarController::class, 'providerStatus'])
+    ->middleware('permission:settings.manage')
+    ->name('flight-calendar.provider-status');
+
+Route::post('/flight-calendar/provider-credentials', [FlightCalendarController::class, 'storeProviderCredentials'])
+    ->middleware('permission:settings.manage')
+    ->name('flight-calendar.provider-credentials');
+
 Route::post('/flight-calendar/fill', [FlightCalendarController::class, 'fill'])
     ->middleware('permission:settings.manage')
     ->name('flight-calendar.fill');

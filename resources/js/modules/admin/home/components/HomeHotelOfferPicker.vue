@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue';
+import AgencyProviderCredentialsForm from '../../components/AgencyProviderCredentialsForm.vue';
 import { useAdminLocale } from '../../composables/useAdminLocale';
 import SmartDateRangePicker from './SmartDateRangePicker.vue';
 
@@ -182,6 +183,10 @@ const loadStatus = async () => {
         configured.value = false;
         suggestedCities.value = [];
     }
+};
+
+const onCredentialsSaved = (data = {}) => {
+    configured.value = Boolean(data.configured);
 };
 
 let cityTimer = null;
@@ -387,8 +392,13 @@ onMounted(loadStatus);
             </p>
         </div>
 
-        <div v-if="configured === false" class="m-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            {{ t('Hotel search is not connected yet. Open Settings → Integrations, add the Agency URL and token, then reload.') }}
+        <div class="m-4">
+            <AgencyProviderCredentialsForm
+                v-model="configured"
+                :status-url="route('admin.home.hotel-lookup.status')"
+                :save-url="route('admin.home.hotel-lookup.credentials')"
+                @saved="onCredentialsSaved"
+            />
         </div>
 
         <!-- Ready summary -->

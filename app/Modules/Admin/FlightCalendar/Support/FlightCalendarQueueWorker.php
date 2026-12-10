@@ -2,6 +2,7 @@
 
 namespace App\Modules\Admin\FlightCalendar\Support;
 
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -13,7 +14,12 @@ class FlightCalendarQueueWorker
     public const LOCK_KEY = 'admin.flight_calendar.queue_worker_lock';
 
     /**
-     * @return array{connection: string, pending: int, worker: array<string, mixed>|null}
+     * Keep each HTTP drain short so admin requests do not hit gateway timeouts.
+     */
+    public const SLICE_SECONDS = 25;
+
+    /**
+     * @return array{connection: string, pending: int, worker: array<string, mixed>|null, worker_hint: string}
      */
     public static function snapshot(): array
     {
@@ -23,7 +29,7 @@ class FlightCalendarQueueWorker
             'connection' => (string) config('queue.default'),
             'pending' => self::pendingJobs(),
             'worker' => is_array($worker) ? $worker : null,
-            'worker_hint' => 'Use Run queue on this page, or: php artisan queue:work',
+            'worker_hint' => 'Keep the calendar page open — it drains the queue automatically.',
         ];
     }
 
@@ -41,11 +47,11 @@ class FlightCalendarQueueWorker
     }
 
     /**
-     * Start a detached queue:work process (Windows / Unix).
+     * Process pending jobs in-process (no exec/popen — works on hosts that disable shell).
      *
      * @return array{started: bool, message: string, pending: int}
      */
-    public static function kick(int $maxTimeSeconds = 3600, bool $force = false): array
+    public static function kick(int $maxTimeSeconds = self::SLICE_SECONDS, bool $force = false): array
     {
         $pending = self::pendingJobs();
         if ($pending === 0) {
@@ -56,75 +62,66 @@ class FlightCalendarQueueWorker
             ];
         }
 
-        if (! $force && ! Cache::add(self::LOCK_KEY, true, now()->addMinutes(2))) {
+        // Short lock so concurrent admin polls do not stack multiple workers.
+        if (! $force && ! Cache::add(self::LOCK_KEY, true, now()->addSeconds(self::SLICE_SECONDS + 5))) {
             Cache::put(self::STATUS_KEY, [
                 'status' => 'already_running',
-                'message' => 'Queue worker was started recently.',
+                'message' => 'Queue drain already in progress.',
                 'pending' => $pending,
                 'started_at' => now()->toIso8601String(),
             ], now()->addHours(2));
 
             return [
                 'started' => false,
-                'message' => 'Queue worker already started recently. Progress should continue on this page.',
+                'message' => 'Still working — keep this page open.',
                 'pending' => $pending,
             ];
         }
 
         if ($force) {
-            Cache::put(self::LOCK_KEY, true, now()->addMinutes(2));
+            Cache::put(self::LOCK_KEY, true, now()->addSeconds(self::SLICE_SECONDS + 5));
         }
 
-        $maxTimeSeconds = max(60, min(7200, $maxTimeSeconds));
-        $php = PHP_BINARY;
-        $artisan = base_path('artisan');
-        $cwd = base_path();
+        $slice = max(10, min(self::SLICE_SECONDS, $maxTimeSeconds));
+        @set_time_limit($slice + 30);
 
         try {
-            if (\PHP_OS_FAMILY === 'Windows') {
-                $cmd = 'start /B "" '
-                    .self::winQuote($php).' '
-                    .self::winQuote($artisan)
-                    .' queue:work --stop-when-empty --max-time='.$maxTimeSeconds
-                    .' --sleep=1 --tries=1';
-                \pclose(\popen('cd /D '.self::winQuote($cwd).' && '.$cmd, 'r'));
-            } else {
-                $cmd = sprintf(
-                    'cd %s && %s %s queue:work --stop-when-empty --max-time=%d --sleep=1 --tries=1 > /dev/null 2>&1 &',
-                    \escapeshellarg($cwd),
-                    \escapeshellarg($php),
-                    \escapeshellarg($artisan),
-                    $maxTimeSeconds,
-                );
-                \exec($cmd);
-            }
+            Artisan::call('queue:work', [
+                '--stop-when-empty' => true,
+                '--max-time' => $slice,
+                '--sleep' => 0,
+                '--tries' => 1,
+                '--memory' => 256,
+            ]);
         } catch (\Throwable $e) {
             Cache::forget(self::LOCK_KEY);
 
             return [
                 'started' => false,
-                'message' => 'Could not start queue worker: '.$e->getMessage(),
-                'pending' => $pending,
+                'message' => 'Could not process queue: '.$e->getMessage(),
+                'pending' => self::pendingJobs(),
             ];
         }
 
+        Cache::forget(self::LOCK_KEY);
+
+        $left = self::pendingJobs();
+        $message = $left > 0
+            ? "Working… {$left} day job(s) left. Keep this page open."
+            : 'Queue finished.';
+
         Cache::put(self::STATUS_KEY, [
-            'status' => 'started',
-            'message' => "Queue worker started ({$pending} pending job(s)).",
-            'pending' => $pending,
-            'max_time' => $maxTimeSeconds,
+            'status' => $left > 0 ? 'draining' : 'done',
+            'message' => $message,
+            'pending' => $left,
+            'max_time' => $slice,
             'started_at' => now()->toIso8601String(),
         ], now()->addHours(2));
 
         return [
             'started' => true,
-            'message' => "Queue worker started for {$pending} pending job(s).",
-            'pending' => $pending,
+            'message' => $message,
+            'pending' => $left,
         ];
-    }
-
-    private static function winQuote(string $path): string
-    {
-        return '"'.str_replace('"', '""', $path).'"';
     }
 }

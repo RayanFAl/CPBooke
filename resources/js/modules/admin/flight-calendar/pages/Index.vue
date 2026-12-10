@@ -2,6 +2,7 @@
 import AdminLayout from '../../layouts/AdminLayout.vue';
 import AdminButton from '../../components/AdminButton.vue';
 import AdminInput from '../../components/AdminInput.vue';
+import AgencyProviderCredentialsForm from '../../components/AgencyProviderCredentialsForm.vue';
 import AirportCodePicker from '../components/AirportCodePicker.vue';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, onUnmounted, ref, watch } from 'vue';
@@ -60,7 +61,8 @@ const fillForm = useForm({
 
 const queueForm = useForm({
     force: true,
-    max_time: 3600,
+    max_time: 25,
+    silent: false,
 });
 
 const cacheForm = useForm({
@@ -205,7 +207,13 @@ const queueMissing = () => {
 };
 
 const runQueue = () => {
-    queueForm.post(route('admin.flight-calendar.run-queue'), { preserveScroll: true });
+    queueForm.force = true;
+    queueForm.max_time = 25;
+    queueForm.silent = false;
+    queueForm.post(route('admin.flight-calendar.run-queue'), {
+        preserveScroll: true,
+        preserveState: true,
+    });
 };
 
 const saveCacheSettings = () => {
@@ -237,7 +245,9 @@ const cellTone = (cell) => {
     return 'border-slate-100 bg-slate-50/80';
 };
 
-const pollProgress = () => {
+let draining = false;
+
+const reloadProgress = () => {
     router.reload({
         only: ['fillProgress', 'days', 'stats', 'queue'],
         preserveScroll: true,
@@ -245,9 +255,29 @@ const pollProgress = () => {
     });
 };
 
+const pollProgress = () => {
+    if (pendingJobs.value > 0 && !draining && !queueForm.processing) {
+        draining = true;
+        queueForm.force = false;
+        queueForm.max_time = 25;
+        queueForm.silent = true;
+        queueForm.post(route('admin.flight-calendar.run-queue'), {
+            preserveScroll: true,
+            preserveState: true,
+            onFinish: () => {
+                draining = false;
+                reloadProgress();
+            },
+        });
+        return;
+    }
+
+    reloadProgress();
+};
+
 const startPolling = () => {
     if (pollTimer) return;
-    pollTimer = window.setInterval(pollProgress, 3000);
+    pollTimer = window.setInterval(pollProgress, 4000);
 };
 
 const stopPolling = () => {
@@ -287,6 +317,11 @@ onUnmounted(() => stopPolling());
                 >
                     {{ flashSuccess }}
                 </div>
+
+                <AgencyProviderCredentialsForm
+                    :status-url="route('admin.flight-calendar.provider-status')"
+                    :save-url="route('admin.flight-calendar.provider-credentials')"
+                />
 
                 <div
                     v-if="airports.length === 0"
@@ -485,13 +520,13 @@ onUnmounted(() => stopPolling());
                         class="border-t border-slate-100 px-4 py-2.5 text-xs text-slate-500 sm:px-5"
                     >
                         {{ t(':count days without a fare.', { count: stats.missing }) }}
-                        {{ t('Press Fill missing, then use the side rail Run queue if needed.') }}
+                        {{ t('Press Fill missing and keep this page open.') }}
                     </div>
                     <div
                         v-else-if="isFilling"
                         class="border-t border-slate-100 px-4 py-2.5 text-xs text-slate-500 sm:px-5"
                     >
-                        {{ t('Calendar updates automatically. If it stalls, open the side rail → Run queue.') }}
+                        {{ t('Keep this page open while filling — jobs run automatically.') }}
                     </div>
                 </div>
             </div>
@@ -640,7 +675,7 @@ onUnmounted(() => stopPolling());
                         <p>{{ t('Queue') }}: {{ cacheInfo.queue_connection || queue.connection || '—' }}
                             <span v-if="pendingJobs > 0"> · {{ pendingJobs }} {{ t('pending jobs') }}</span>
                         </p>
-                        <p>{{ t('Cron schedule:run must be set once on the server. Use Run queue here if the worker is idle.') }}</p>
+                        <p>{{ t('Keep this page open while filling — jobs run automatically.') }}</p>
                     </div>
                     <div class="flex flex-col gap-2 border-t border-slate-100 pt-2">
                         <AdminButton
@@ -663,7 +698,7 @@ onUnmounted(() => stopPolling());
                             :disabled="pendingJobs === 0 && !isFilling"
                             @click="runQueue"
                         >
-                            {{ t('Run queue') }}
+                            {{ t('Continue now') }}
                         </AdminButton>
                     </div>
                 </div>
@@ -779,7 +814,7 @@ onUnmounted(() => stopPolling());
                         <p class="font-semibold text-slate-700">{{ t('Server (read-only)') }}</p>
                         <p>{{ t('Cache store') }}: {{ cacheInfo.cache_store || '—' }}</p>
                         <p>{{ t('Queue') }}: {{ cacheInfo.queue_connection || queue.connection || '—' }}</p>
-                        <p>{{ t('Cron schedule:run must be set once on the server. Use Run queue here if the worker is idle.') }}</p>
+                        <p>{{ t('Keep this page open while filling — jobs run automatically.') }}</p>
                     </div>
                     <AdminButton
                         type="button"
@@ -801,7 +836,7 @@ onUnmounted(() => stopPolling());
                         :disabled="pendingJobs === 0 && !isFilling"
                         @click="runQueue"
                     >
-                        {{ t('Run queue') }}
+                        {{ t('Continue now') }}
                     </AdminButton>
                 </div>
             </div>

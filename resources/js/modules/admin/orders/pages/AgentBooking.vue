@@ -2,6 +2,7 @@
 import AdminLayout from '../../layouts/AdminLayout.vue';
 import AdminButton from '../../components/AdminButton.vue';
 import AdminInput from '../../components/AdminInput.vue';
+import AgencyProviderCredentialsForm from '../../components/AgencyProviderCredentialsForm.vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useAdminLocale } from '../../composables/useAdminLocale';
@@ -31,6 +32,7 @@ const props = defineProps({
 
 const { t, isArabic } = useAdminLocale();
 
+const hotelLookupConfigured = ref(Boolean(props.hotel_lookup_configured));
 const step = ref(props.preselected_customer ? 2 : 1);
 const customerQuery = ref('');
 const customerResults = ref([...props.customers]);
@@ -266,7 +268,7 @@ const cityDisplay = (city) => {
 const searchCities = async () => {
     const query = form.city_name.trim();
 
-    if (query.length < 2 || !props.hotel_lookup_configured) {
+    if (query.length < 2 || !hotelLookupConfigured.value) {
         cities.value = [];
         return;
     }
@@ -558,6 +560,12 @@ const changeService = (name) => {
 
                 <template v-if="form.service_type === 'hotel'">
                     <div class="space-y-4">
+                        <AgencyProviderCredentialsForm
+                            v-model="hotelLookupConfigured"
+                            :status-url="route('admin.orders.book.hotel-lookup.status')"
+                            :save-url="route('admin.orders.book.hotel-lookup.credentials')"
+                        />
+
                         <div>
                             <p class="mb-2 text-sm font-medium text-slate-800">{{ t('City') }}</p>
                             <p class="mb-2 text-xs text-slate-500">{{ t('Pick from the list, or type to find any other city.') }}</p>
@@ -618,7 +626,7 @@ const changeService = (name) => {
                         </div>
 
                         <AdminButton
-                            :disabled="!hotel_lookup_configured || !form.city_id || !form.check_in || !form.check_out || hotelBusy === 'hotels'"
+                            :disabled="!hotelLookupConfigured || !form.city_id || !form.check_in || !form.check_out || hotelBusy === 'hotels'"
                             @click="searchHotels"
                         >
                             {{ hotelBusy === 'hotels' ? t('Searching…') : t('Search hotels') }}

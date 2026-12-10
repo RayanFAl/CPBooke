@@ -21,6 +21,7 @@ Route::middleware('permission:settings.manage')->prefix('home')->as('home.')->gr
 
     Route::prefix('hotel-lookup')->as('hotel-lookup.')->group(function (): void {
         Route::get('/status', [HomeHotelLookupController::class, 'status'])->name('status');
+        Route::post('/credentials', [HomeHotelLookupController::class, 'storeCredentials'])->name('credentials');
         Route::get('/cities', [HomeHotelLookupController::class, 'cities'])->name('cities');
         Route::post('/hotels', [HomeHotelLookupController::class, 'hotels'])->name('hotels');
         Route::get('/offers', [HomeHotelLookupController::class, 'offers'])->name('offers');

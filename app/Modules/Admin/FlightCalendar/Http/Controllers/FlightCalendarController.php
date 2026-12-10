@@ -7,12 +7,17 @@ use App\Models\FeaturedAirport;
 use App\Modules\Admin\FlightCalendar\Jobs\FillFlightCalendarDayJob;
 use App\Modules\Admin\FlightCalendar\Support\FlightCalendarFillProgress;
 use App\Modules\Admin\FlightCalendar\Support\FlightCalendarQueueWorker;
+use App\Modules\Admin\Home\Services\AdminHotelLookupService;
+use App\Modules\Admin\Settings\Services\SystemSettingsAdminService;
 use App\Modules\Api\Flights\Jobs\WarmFlightCalendarHintsJob;
+use App\Modules\Api\Flights\Services\AgencyFlightGateway;
 use App\Modules\Api\Flights\Services\FlightCacheSettings;
 use App\Modules\Api\Flights\Services\FlightCalendarHintsService;
 use App\Modules\Api\Flights\Services\FlightSearchCacheRepository;
 use App\Modules\Api\Flights\Support\FlightSearchCacheKey;
+use App\Modules\Settings\Services\SystemSettingsService;
 use App\Support\Airports\AirportKey;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -24,6 +29,75 @@ use Inertia\Response;
 
 class FlightCalendarController extends Controller
 {
+    public function __construct(
+        private readonly SystemSettingsService $systemSettingsService,
+        private readonly SystemSettingsAdminService $systemSettingsAdminService,
+        private readonly AgencyFlightGateway $agencyFlightGateway,
+        private readonly AdminHotelLookupService $hotelLookupService,
+    ) {
+    }
+
+    public function providerStatus(): JsonResponse
+    {
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'configured' => $this->agencyFlightGateway->resolveApiConfig() !== null,
+                'base_url' => $this->systemSettingsService->hotelProviderBaseUrl(),
+                'token_set' => $this->systemSettingsService->hotelProviderToken() !== null,
+                'ssl_verify' => $this->systemSettingsService->providerApiSslVerify(),
+                'suggested_cities' => $this->hotelLookupService->suggestedCities(),
+            ],
+        ]);
+    }
+
+    public function storeProviderCredentials(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'hotel_provider_base_url' => ['required', 'string', 'max:500'],
+            'hotel_provider_token' => ['nullable', 'string', 'max:2000'],
+            'provider_api_ssl_verify' => ['sometimes', 'boolean'],
+            'clear_hotel_provider_token' => ['sometimes', 'boolean'],
+        ]);
+
+        $token = trim((string) ($validated['hotel_provider_token'] ?? ''));
+        $clearToken = (bool) ($validated['clear_hotel_provider_token'] ?? false);
+        $tokenAlreadySet = $this->systemSettingsService->hotelProviderToken() !== null;
+
+        if (! $clearToken && $token === '' && ! $tokenAlreadySet) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Agency token is required.',
+            ], 422);
+        }
+
+        $payload = [
+            'hotel_provider_base_url' => rtrim((string) $validated['hotel_provider_base_url'], '/'),
+            'provider_api_ssl_verify' => array_key_exists('provider_api_ssl_verify', $validated)
+                ? (bool) $validated['provider_api_ssl_verify']
+                : $this->systemSettingsService->providerApiSslVerify(),
+        ];
+
+        if ($clearToken) {
+            $payload['clear_hotel_provider_token'] = true;
+        } elseif ($token !== '') {
+            $payload['hotel_provider_token'] = $token;
+        }
+
+        $this->systemSettingsAdminService->update($request->user(), $payload);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Flight Agency credentials saved.',
+            'data' => [
+                'configured' => $this->agencyFlightGateway->resolveApiConfig() !== null,
+                'base_url' => $this->systemSettingsService->hotelProviderBaseUrl(),
+                'token_set' => $this->systemSettingsService->hotelProviderToken() !== null,
+                'ssl_verify' => $this->systemSettingsService->providerApiSslVerify(),
+            ],
+        ]);
+    }
+
     public function index(Request $request, FlightCalendarHintsService $hints): Response
     {
         $airportOptions = $this->airportOptions();
@@ -105,13 +179,18 @@ class FlightCalendarController extends Controller
     public function runQueue(Request $request): RedirectResponse
     {
         $result = FlightCalendarQueueWorker::kick(
-            maxTimeSeconds: (int) $request->input('max_time', 3600),
+            maxTimeSeconds: (int) $request->input('max_time', FlightCalendarQueueWorker::SLICE_SECONDS),
             force: $request->boolean('force'),
         );
 
-        return redirect()
-            ->back()
-            ->with('success', $result['message']);
+        $redirect = redirect()->back();
+
+        // Auto-drain polls should not spam flash toasts.
+        if ($request->boolean('silent')) {
+            return $redirect;
+        }
+
+        return $redirect->with('success', $result['message']);
     }
 
     public function updateCacheSettings(Request $request): RedirectResponse
@@ -166,13 +245,13 @@ class FlightCalendarController extends Controller
         }
 
         WarmFlightCalendarHintsJob::dispatch();
-        $kick = FlightCalendarQueueWorker::kick(maxTimeSeconds: 3600, force: true);
+        $kick = FlightCalendarQueueWorker::kick(force: true);
 
         return redirect()
             ->back()
             ->with(
                 'success',
-                "Warm queued for {$settings->warmDays()} day(s). {$kick['message']}",
+                "Warm started for {$settings->warmDays()} day(s). Keep this page open. {$kick['message']}",
             );
     }
 
@@ -253,16 +332,13 @@ class FlightCalendarController extends Controller
 
         $workerMessage = '';
         if ($queued > 0) {
-            // Estimate worker lifetime: delay between days + agency time buffer.
-            $kick = FlightCalendarQueueWorker::kick(
-                maxTimeSeconds: max(600, ($queued * max(5, $delay)) + 300),
-                force: true,
-            );
+            // Drain a short in-process slice; the open calendar page continues automatically.
+            $kick = FlightCalendarQueueWorker::kick(force: true);
             $workerMessage = ' '.$kick['message'];
         }
 
         $flash = $queued > 0
-            ? "Started filling {$queued} day(s), skipped {$skipped}.{$workerMessage}"
+            ? "Filling {$queued} day(s) (skipped {$skipped}). Keep this page open.{$workerMessage}"
             : "Nothing to fill — skipped {$skipped} day(s) already priced.";
 
         return redirect()

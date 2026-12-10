@@ -20,6 +20,10 @@ Route::controller(AgentBookingController::class)->group(function (): void {
         ->middleware('permission:orders.agent-book')
         ->name('orders.book.hotel-lookup.status');
 
+    Route::post('/orders/book/hotel-lookup/credentials', 'hotelStoreCredentials')
+        ->middleware('permission:orders.agent-book')
+        ->name('orders.book.hotel-lookup.credentials');
+
     Route::get('/orders/book/hotel-lookup/cities', 'hotelCities')
         ->middleware('permission:orders.agent-book')
         ->name('orders.book.hotel-lookup.cities');

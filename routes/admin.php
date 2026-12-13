@@ -23,6 +23,7 @@ Route::prefix('admin')
         require base_path('routes/admin/audit.php');
         require base_path('routes/admin/api-traffic.php');
         require base_path('routes/admin/provider-api-logs.php');
+        require base_path('routes/admin/system-errors.php');
         require base_path('routes/admin/search.php');
         require base_path('routes/admin/governance.php');
         require base_path('routes/admin/loyalty.php');

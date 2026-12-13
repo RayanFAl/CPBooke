@@ -254,6 +254,11 @@ export const pageHelpEntries = [
         ar: 'لوقات مزامنة المزوّد واختبار الاتصال. الأجسام مُنقّاة. بحث الطيران واستدعاءات الوكالة غير مسجّلة هنا بعد.',
     },
     {
+        match: 'admin.system-errors',
+        en: 'Server errors without SSH: Laravel ERROR/WARNING tail, failed queue jobs, and flight calendar fill failures.',
+        ar: 'أخطاء السيرفر بدون SSH: ذيل سجل Laravel (ERROR/WARNING) ومهام الطابور الفاشلة وأخطاء تعبئة تقويم الطيران.',
+    },
+    {
         match: 'admin.partners.show',
         en: 'This partner’s API keys and webhooks. Keys let their system query orders. Webhooks notify them of payments and refunds.',
         ar: 'مفاتيح هذا الشريك وويب هوكه. المفتاح يسمح لنظامهم بالاستعلام عن الطلبات. الويب هوك يُعلمهم بالدفع والاسترداد.',

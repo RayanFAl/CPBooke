@@ -371,11 +371,45 @@ onUnmounted(() => stopPolling());
                                 </template>
                             </p>
                             <p
-                                v-if="!isFilling && fillProgress.failed > 0"
+                                v-if="!isFilling && fillProgress.failed > 0 && !(fillProgress.recent_errors || []).length"
                                 class="mt-1 text-[11px] leading-snug text-amber-700"
                             >
                                 {{ t('Agency returned no offers for those days (timeout / unavailable). Calendar stays empty for them.') }}
                             </p>
+                            <div
+                                v-if="fillProgress.last_error"
+                                class="mt-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] leading-snug text-rose-900"
+                            >
+                                <p class="font-semibold">
+                                    {{ t('Last error') }}
+                                    <span v-if="fillProgress.last_error.date" class="font-normal text-rose-700">
+                                        · {{ fillProgress.last_error.date }}
+                                    </span>
+                                </p>
+                                <p class="mt-1 font-mono break-all">
+                                    <span class="font-semibold">{{ fillProgress.last_error.code || 'unknown' }}</span>
+                                    — {{ fillProgress.last_error.error || t('No details') }}
+                                </p>
+                            </div>
+                            <div
+                                v-if="(fillProgress.recent_errors || []).length"
+                                class="mt-2 max-h-40 overflow-y-auto rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2"
+                            >
+                                <p class="text-[11px] font-semibold text-amber-950">{{ t('Recent fill errors') }}</p>
+                                <ul class="mt-1.5 space-y-1.5">
+                                    <li
+                                        v-for="(err, idx) in fillProgress.recent_errors"
+                                        :key="`${err.date}-${err.code}-${idx}`"
+                                        class="text-[11px] leading-snug text-amber-950"
+                                    >
+                                        <span class="font-medium tabular-nums">{{ err.date }}</span>
+                                        <span class="mx-1 text-amber-700">·</span>
+                                        <span class="font-mono text-rose-800">{{ err.code }}</span>
+                                        <span class="mx-1 text-amber-700">—</span>
+                                        <span class="break-all">{{ err.error }}</span>
+                                    </li>
+                                </ul>
+                            </div>
                             <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
                                 <div
                                     class="h-full rounded-full transition-all duration-500"

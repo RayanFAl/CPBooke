@@ -99,9 +99,14 @@ class AgencyFlightGateway
             $response = $this->httpClient->post($config, $path, $payload);
             $body = $response->json();
             if (! $response->successful() || ! is_array($body)) {
+                $agencyMessage = is_array($body)
+                    ? (string) ($body['message'] ?? $body['error'] ?? '')
+                    : '';
+
                 return [
                     'ok' => false,
-                    'error' => 'Agency search failed.',
+                    'error' => trim('Agency search failed (HTTP '.$response->status().')'
+                        .($agencyMessage !== '' ? ': '.$agencyMessage : '')),
                     'code' => 'provider_unavailable',
                 ];
             }
@@ -122,7 +127,11 @@ class AgencyFlightGateway
         } catch (Throwable $e) {
             Log::warning('flights.agency.search_failed', ['message' => $e->getMessage()]);
 
-            return ['ok' => false, 'error' => 'Agency search error.', 'code' => 'provider_unavailable'];
+            return [
+                'ok' => false,
+                'error' => 'Agency search error: '.$e->getMessage(),
+                'code' => 'provider_unavailable',
+            ];
         }
     }
 

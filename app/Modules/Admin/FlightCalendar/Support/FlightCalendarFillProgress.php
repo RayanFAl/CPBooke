@@ -43,6 +43,8 @@ class FlightCalendarFillProgress
             'current_date' => null,
             'dates' => array_values($dates),
             'known_total' => true,
+            'recent_errors' => [],
+            'last_error' => null,
             'message' => $queued > 0
                 ? "Queued {$queued} day search(es)…"
                 : 'Nothing to fill.',
@@ -74,13 +76,34 @@ class FlightCalendarFillProgress
         }, createIfMissing: true, context: $context);
     }
 
-    public static function markDayResult(string $date, bool $ok, array $context = []): void
+    /**
+     * @param  array{code?: string|null, error?: string|null}  $error
+     */
+    public static function markDayResult(string $date, bool $ok, array $context = [], array $error = []): void
     {
-        self::mutate(function (array &$progress) use ($date, $ok): void {
+        self::mutate(function (array &$progress) use ($date, $ok, $error): void {
             if ($ok) {
                 $progress['done'] = (int) ($progress['done'] ?? 0) + 1;
             } else {
                 $progress['failed'] = (int) ($progress['failed'] ?? 0) + 1;
+
+                $code = trim((string) ($error['code'] ?? ''));
+                $message = trim((string) ($error['error'] ?? ''));
+                if ($code === '' && $message === '') {
+                    $message = 'Unknown failure';
+                }
+
+                $entry = [
+                    'date' => $date,
+                    'code' => $code !== '' ? $code : 'unknown',
+                    'error' => $message !== '' ? $message : 'No details from agency fill.',
+                    'at' => now()->toIso8601String(),
+                ];
+
+                $progress['last_error'] = $entry;
+                $recent = is_array($progress['recent_errors'] ?? null) ? $progress['recent_errors'] : [];
+                array_unshift($recent, $entry);
+                $progress['recent_errors'] = array_slice($recent, 0, 20);
             }
 
             $processed = (int) ($progress['done'] ?? 0) + (int) ($progress['failed'] ?? 0);
@@ -196,6 +219,8 @@ class FlightCalendarFillProgress
                         'current_date' => null,
                         'dates' => [],
                         'known_total' => false,
+                        'recent_errors' => [],
+                        'last_error' => null,
                         'message' => 'Searching…',
                         'started_at' => now()->toIso8601String(),
                         'updated_at' => now()->toIso8601String(),

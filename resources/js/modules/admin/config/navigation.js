@@ -286,6 +286,13 @@ export const navigationItems = [
                 icon: 'monitoring',
             },
             {
+                label: 'System Errors',
+                route: 'admin.system-errors.index',
+                startsWith: '/admin/system-errors',
+                permission: 'audit.view',
+                icon: 'monitoring',
+            },
+            {
                 label: 'Settings',
                 route: 'admin.settings.index',
                 startsWith: '/admin/settings',

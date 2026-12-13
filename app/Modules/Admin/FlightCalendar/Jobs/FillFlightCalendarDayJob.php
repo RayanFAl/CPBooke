@@ -52,27 +52,38 @@ class FillFlightCalendarDayJob implements ShouldQueue
         FlightCalendarFillProgress::markRunning($date, $context);
 
         $ok = false;
+        $error = [];
 
         try {
             $result = $searchCache->refreshFromAgency($criteria);
             $ok = (bool) ($result['ok'] ?? false);
 
             if (! $ok) {
+                $error = [
+                    'code' => $result['code'] ?? 'provider_unavailable',
+                    'error' => $result['error'] ?? 'Agency fill failed.',
+                ];
+
                 Log::info('admin.flight_calendar.day_fill_failed', [
                     'date' => $date,
                     'origin' => $criteria['origin'],
                     'destination' => $criteria['destination'],
-                    'code' => $result['code'] ?? null,
-                    'error' => $result['error'] ?? null,
+                    'code' => $error['code'],
+                    'error' => $error['error'],
                 ]);
             }
         } catch (Throwable $e) {
+            $error = [
+                'code' => 'exception',
+                'error' => $e->getMessage(),
+            ];
+
             Log::warning('admin.flight_calendar.day_fill_exception', [
                 'date' => $date,
                 'message' => $e->getMessage(),
             ]);
         } finally {
-            FlightCalendarFillProgress::markDayResult($date, $ok, $context);
+            FlightCalendarFillProgress::markDayResult($date, $ok, $context, $error);
         }
     }
 }

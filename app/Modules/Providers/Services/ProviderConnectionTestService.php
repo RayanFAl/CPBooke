@@ -36,7 +36,7 @@ class ProviderConnectionTestService
         $started = microtime(true);
 
         try {
-            $connectTimeout = max(1, min($timeout, (int) config('provider_api.connect_timeout', 20)));
+            $connectTimeout = $timeout;
             $options = ['connect_timeout' => $connectTimeout];
             $forceIp = strtolower(trim((string) config('provider_api.force_ip_resolve', 'v4')));
             if (in_array($forceIp, ['v4', 'v6'], true)) {

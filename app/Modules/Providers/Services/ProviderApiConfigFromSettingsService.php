@@ -58,7 +58,7 @@ class ProviderApiConfigFromSettingsService
                 'access_token' => $token,
                 'api_key' => null,
                 'status' => ProviderApiConfig::STATUS_ACTIVE,
-                'timeout' => (int) config('provider_api.default_timeout', 30),
+                'timeout' => $this->systemSettingsService->providerApiTimeout(),
             ],
         );
     }

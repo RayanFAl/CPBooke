@@ -27,6 +27,7 @@ const form = reactive({
     token_set: false,
     // Default off until agency TLS is confirmed healthy on the host.
     ssl_verify: false,
+    timeout: 60,
 });
 
 const csrfToken = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
@@ -51,6 +52,7 @@ const applyStatus = (data = {}) => {
     form.base_url = data.base_url || form.base_url || 'https://atom.ly/agency/median/api/v1';
     form.token_set = Boolean(data.token_set);
     form.ssl_verify = Boolean(data.ssl_verify);
+    form.timeout = Number(data.timeout) > 0 ? Number(data.timeout) : 60;
     emit('update:modelValue', configured.value);
 };
 
@@ -76,6 +78,7 @@ const save = async () => {
                 hotel_provider_base_url: form.base_url,
                 hotel_provider_token: form.token || null,
                 provider_api_ssl_verify: Boolean(form.ssl_verify),
+                provider_api_timeout: Math.max(5, Math.min(180, Number(form.timeout) || 60)),
             }),
         });
 
@@ -116,6 +119,7 @@ const testConnection = async () => {
             body?.data?.code ? `code=${body.data.code}` : null,
             body?.data?.date ? `date=${body.data.date}` : null,
             body?.data?.ssl_verify === true ? 'ssl_verify=on' : (body?.data?.ssl_verify === false ? 'ssl_verify=off' : null),
+            body?.data?.timeout ? `timeout=${body.data.timeout}s` : null,
             typeof body?.data?.offers_count === 'number' ? `offers=${body.data.offers_count}` : null,
         ].filter(Boolean).join(' · ');
 
@@ -184,6 +188,23 @@ defineExpose({ loadStatus, configured });
                     class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm"
                     :placeholder="form.token_set ? '•••••••• (saved — enter new to replace)' : t('Paste token')"
                 >
+            </label>
+            <label class="block text-sm">
+                <span class="mb-1.5 block font-medium text-slate-700">
+                    {{ t('Agency timeout (seconds)') }}
+                    <span class="ms-1 font-mono text-xs font-normal text-slate-400">PROVIDER_API_DEFAULT_TIMEOUT</span>
+                </span>
+                <input
+                    v-model.number="form.timeout"
+                    type="number"
+                    min="5"
+                    max="180"
+                    step="1"
+                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm"
+                >
+                <span class="mt-1 block text-xs text-slate-500">
+                    {{ t('How long Booke waits for Agency before failing (5–180). Does not fix a blocked server network.') }}
+                </span>
             </label>
             <label class="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-3 text-sm text-amber-950">
                 <input

@@ -119,7 +119,8 @@ class ProviderApiHttpClient
     private function pending(ProviderApiConfig $config, ?int $timeoutOverride = null): \Illuminate\Http\Client\PendingRequest
     {
         $timeout = max(1, (int) ($timeoutOverride ?? $config->timeout ?? config('provider_api.default_timeout', 30)));
-        $connectTimeout = max(1, min($timeout, (int) config('provider_api.connect_timeout', 20)));
+        // Same ceiling as request timeout so the admin UI value also covers cURL connect (error 28).
+        $connectTimeout = $timeout;
 
         $options = [
             'verify' => $this->sslVerifyOption(),

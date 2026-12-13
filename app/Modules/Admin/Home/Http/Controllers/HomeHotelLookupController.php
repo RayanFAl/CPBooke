@@ -25,6 +25,7 @@ class HomeHotelLookupController
                 'base_url' => $this->systemSettingsService->hotelProviderBaseUrl(),
                 'token_set' => $this->systemSettingsService->hotelProviderToken() !== null,
                 'ssl_verify' => $this->systemSettingsService->providerApiSslVerify(),
+                'timeout' => $this->systemSettingsService->providerApiTimeout(),
                 'suggested_cities' => $this->hotelLookupService->suggestedCities(),
             ],
         ]);
@@ -36,6 +37,7 @@ class HomeHotelLookupController
             'hotel_provider_base_url' => ['required', 'string', 'max:500'],
             'hotel_provider_token' => ['nullable', 'string', 'max:2000'],
             'provider_api_ssl_verify' => ['sometimes', 'boolean'],
+            'provider_api_timeout' => ['sometimes', 'integer', 'min:5', 'max:180'],
             'clear_hotel_provider_token' => ['sometimes', 'boolean'],
         ]);
 
@@ -55,6 +57,9 @@ class HomeHotelLookupController
             'provider_api_ssl_verify' => array_key_exists('provider_api_ssl_verify', $validated)
                 ? (bool) $validated['provider_api_ssl_verify']
                 : $this->systemSettingsService->providerApiSslVerify(),
+            'provider_api_timeout' => array_key_exists('provider_api_timeout', $validated)
+                ? (int) $validated['provider_api_timeout']
+                : $this->systemSettingsService->providerApiTimeout(),
         ];
 
         if ($clearToken) {
@@ -73,6 +78,7 @@ class HomeHotelLookupController
                 'base_url' => $this->systemSettingsService->hotelProviderBaseUrl(),
                 'token_set' => $this->systemSettingsService->hotelProviderToken() !== null,
                 'ssl_verify' => $this->systemSettingsService->providerApiSslVerify(),
+                'timeout' => $this->systemSettingsService->providerApiTimeout(),
             ],
         ]);
     }

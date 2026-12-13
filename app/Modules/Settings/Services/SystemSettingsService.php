@@ -275,6 +275,22 @@ class SystemSettingsService
         return filter_var($metadata['provider_api_ssl_verify'], FILTER_VALIDATE_BOOL);
     }
 
+    /**
+     * Agency HTTP timeout in seconds (request + connect capped by this value).
+     */
+    public function providerApiTimeout(): int
+    {
+        $default = max(1, (int) config('provider_api.default_timeout', 60));
+        $metadata = $this->current()->metadata;
+        if (! is_array($metadata) || ! array_key_exists('provider_api_timeout', $metadata)) {
+            return $default;
+        }
+
+        $timeout = (int) $metadata['provider_api_timeout'];
+
+        return max(5, min(180, $timeout > 0 ? $timeout : $default));
+    }
+
     public function isMailDeliveryConfigured(): bool
     {
         return app(MailSettingsConfigurator::class)->isDeliveryConfigured($this->current());

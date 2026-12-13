@@ -46,6 +46,7 @@ class FlightCalendarController extends Controller
                 'base_url' => $this->systemSettingsService->hotelProviderBaseUrl(),
                 'token_set' => $this->systemSettingsService->hotelProviderToken() !== null,
                 'ssl_verify' => $this->systemSettingsService->providerApiSslVerify(),
+                'timeout' => $this->systemSettingsService->providerApiTimeout(),
                 'suggested_cities' => $this->hotelLookupService->suggestedCities(),
             ],
         ]);
@@ -57,6 +58,7 @@ class FlightCalendarController extends Controller
             'hotel_provider_base_url' => ['required', 'string', 'max:500'],
             'hotel_provider_token' => ['nullable', 'string', 'max:2000'],
             'provider_api_ssl_verify' => ['sometimes', 'boolean'],
+            'provider_api_timeout' => ['sometimes', 'integer', 'min:5', 'max:180'],
             'clear_hotel_provider_token' => ['sometimes', 'boolean'],
         ]);
 
@@ -76,6 +78,9 @@ class FlightCalendarController extends Controller
             'provider_api_ssl_verify' => array_key_exists('provider_api_ssl_verify', $validated)
                 ? (bool) $validated['provider_api_ssl_verify']
                 : $this->systemSettingsService->providerApiSslVerify(),
+            'provider_api_timeout' => array_key_exists('provider_api_timeout', $validated)
+                ? (int) $validated['provider_api_timeout']
+                : $this->systemSettingsService->providerApiTimeout(),
         ];
 
         if ($clearToken) {
@@ -94,6 +99,7 @@ class FlightCalendarController extends Controller
                 'base_url' => $this->systemSettingsService->hotelProviderBaseUrl(),
                 'token_set' => $this->systemSettingsService->hotelProviderToken() !== null,
                 'ssl_verify' => $this->systemSettingsService->providerApiSslVerify(),
+                'timeout' => $this->systemSettingsService->providerApiTimeout(),
             ],
         ]);
     }
@@ -119,6 +125,7 @@ class FlightCalendarController extends Controller
                 'data' => [
                     'code' => 'provider_not_configured',
                     'ssl_verify' => $this->systemSettingsService->providerApiSslVerify(),
+                    'timeout' => $this->systemSettingsService->providerApiTimeout(),
                 ],
             ], 422);
         }
@@ -145,6 +152,7 @@ class FlightCalendarController extends Controller
                     'destination' => $destination,
                     'date' => $date,
                     'ssl_verify' => $this->systemSettingsService->providerApiSslVerify(),
+                    'timeout' => $this->systemSettingsService->providerApiTimeout(),
                     'base_url' => $config->base_url,
                 ],
             ], 422);
@@ -174,6 +182,7 @@ class FlightCalendarController extends Controller
                 'offers_count' => $offersCount,
                 'search_uuid' => $session['search_uuid'] ?? null,
                 'ssl_verify' => $this->systemSettingsService->providerApiSslVerify(),
+                'timeout' => $this->systemSettingsService->providerApiTimeout(),
                 'base_url' => $config->base_url,
             ],
         ], $ok ? 200 : 422);

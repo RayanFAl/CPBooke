@@ -78,6 +78,9 @@ const form = useForm({
     hotel_provider_token: '',
     clear_hotel_provider_token: false,
     provider_api_ssl_verify: Boolean(props.settings.provider_api_ssl_verify),
+    provider_api_timeout: Number(props.settings.provider_api_timeout) > 0
+        ? Number(props.settings.provider_api_timeout)
+        : 60,
     feature_maintenance_mode: Boolean(props.settings.feature_maintenance_mode),
     feature_chat_enabled: Boolean(props.settings.feature_chat_enabled),
     feature_legacy_order_create: Boolean(props.settings.feature_legacy_order_create),
@@ -144,6 +147,7 @@ const submit = () => {
         hotel_provider_base_url: data.hotel_provider_base_url || null,
         hotel_provider_token: data.clear_hotel_provider_token ? null : (data.hotel_provider_token || null),
         provider_api_ssl_verify: Boolean(data.provider_api_ssl_verify),
+        provider_api_timeout: Math.max(5, Math.min(180, Number(data.provider_api_timeout) || 60)),
         mail_mailer: data.mail_mailer || null,
         mail_host: data.mail_host || null,
         mail_port:
@@ -696,6 +700,23 @@ const modeBadgeClass = (mode) => {
                                             <input v-model="form.clear_hotel_provider_token" type="checkbox" class="rounded border-slate-300" />
                                             {{ t('Clear token') }}
                                         </label>
+                                    </span>
+                                </label>
+                                <label class="block text-sm">
+                                    <span class="mb-1.5 block font-medium text-slate-700">
+                                        {{ t('Agency timeout (seconds)') }}
+                                        <span class="ms-1 font-mono text-xs font-normal text-slate-400">PROVIDER_API_DEFAULT_TIMEOUT</span>
+                                    </span>
+                                    <input
+                                        v-model.number="form.provider_api_timeout"
+                                        type="number"
+                                        min="5"
+                                        max="180"
+                                        step="1"
+                                        :class="fieldClass"
+                                    />
+                                    <span class="mt-1 block text-xs text-slate-500">
+                                        {{ t('How long Booke waits for Agency before failing (5–180). Does not fix a blocked server network.') }}
                                     </span>
                                 </label>
                                 <label class="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-3 text-sm text-amber-950 md:col-span-2">

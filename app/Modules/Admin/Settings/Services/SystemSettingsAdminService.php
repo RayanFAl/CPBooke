@@ -138,9 +138,18 @@ class SystemSettingsAdminService
 
         $settings->forceFill($fillable);
 
-        if (array_key_exists('provider_api_ssl_verify', $payload)) {
+        if (array_key_exists('provider_api_ssl_verify', $payload) || array_key_exists('provider_api_timeout', $payload)) {
             $metadata = is_array($settings->metadata) ? $settings->metadata : [];
-            $metadata['provider_api_ssl_verify'] = filter_var($payload['provider_api_ssl_verify'], FILTER_VALIDATE_BOOL);
+
+            if (array_key_exists('provider_api_ssl_verify', $payload)) {
+                $metadata['provider_api_ssl_verify'] = filter_var($payload['provider_api_ssl_verify'], FILTER_VALIDATE_BOOL);
+            }
+
+            if (array_key_exists('provider_api_timeout', $payload)) {
+                $timeout = (int) $payload['provider_api_timeout'];
+                $metadata['provider_api_timeout'] = max(5, min(180, $timeout > 0 ? $timeout : 60));
+            }
+
             $settings->metadata = $metadata;
         }
 

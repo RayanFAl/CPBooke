@@ -92,6 +92,7 @@ class UpdateSystemSettingsRequest extends FormRequest
             'hotel_provider_token' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'clear_hotel_provider_token' => ['sometimes', 'boolean'],
             'provider_api_ssl_verify' => ['sometimes', 'boolean'],
+            'provider_api_timeout' => ['sometimes', 'integer', 'min:5', 'max:180'],
             'feature_maintenance_mode' => ['sometimes', 'boolean'],
             'feature_chat_enabled' => ['sometimes', 'boolean'],
             'feature_legacy_order_create' => ['sometimes', 'boolean'],

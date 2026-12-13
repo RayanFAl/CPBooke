@@ -2,6 +2,7 @@
 
 namespace App\Modules\Api\Flights\Services;
 
+use App\Modules\Api\Flights\Jobs\RefreshFlightSearchCacheJob;
 use App\Modules\Api\Flights\Support\FlightOfferCardMapper;
 use App\Modules\Api\Flights\Support\FlightSearchCacheKey;
 use Illuminate\Support\Carbon;
@@ -220,9 +221,11 @@ class FlightSearchCacheService
     /**
      * Run agency fill after the HTTP response is sent (contract: afterResponse).
      *
-     * Do NOT push to a durable queue here: without queue:work the mobile keeps
-     * seeing status=miss refreshing=true forever. afterResponse fills Redis/DB
-     * on PHP-FPM without a worker. Nested queue/console callers use mustFillInline().
+     * Also enqueue a durable job when the queue driver is not sync. Some hosts
+     * kill PHP after the response before afterResponse finishes; the calendar
+     * page / queue:work can still complete the cache write.
+     *
+     * Nested queue/console callers use mustFillInline().
      *
      * @param  array<string, mixed>  $criteria
      */
@@ -233,6 +236,7 @@ class FlightSearchCacheService
         }
 
         $cacheKey = $criteria['cache_key'] ?? null;
+        $via = ['after_response'];
 
         try {
             dispatch(function () use ($criteria, $cacheKey): void {
@@ -246,9 +250,15 @@ class FlightSearchCacheService
                 }
             })->afterResponse();
 
+            $connection = strtolower((string) config('queue.default', 'sync'));
+            if ($connection !== '' && $connection !== 'sync') {
+                RefreshFlightSearchCacheJob::dispatch($criteria)->onConnection($connection);
+                $via[] = 'queue:'.$connection;
+            }
+
             Log::info('flights.cache.async_miss_scheduled', [
                 'cache_key' => $cacheKey,
-                'via' => 'after_response',
+                'via' => implode('+', $via),
             ]);
         } catch (Throwable $e) {
             $this->releaseRefreshLock($criteria['storage_key']);

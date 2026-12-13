@@ -18,6 +18,10 @@ class RefreshFlightSearchCacheJob implements ShouldQueue
     use Queueable;
     use SerializesModels;
 
+    public int $tries = 1;
+
+    public int $timeout = 180;
+
     /**
      * @param  array<string, mixed>  $criteria
      */
@@ -28,7 +32,15 @@ class RefreshFlightSearchCacheJob implements ShouldQueue
     public function handle(FlightSearchCacheService $cache): void
     {
         try {
-            $cache->refreshFromAgency($this->criteria);
+            $result = $cache->refreshFromAgency($this->criteria);
+
+            if (! ($result['ok'] ?? false)) {
+                Log::warning('flights.cache.queue_fill_failed', [
+                    'cache_key' => $this->criteria['cache_key'] ?? null,
+                    'code' => $result['code'] ?? null,
+                    'error' => $result['error'] ?? null,
+                ]);
+            }
         } catch (Throwable $e) {
             Log::warning('flights.cache.swr_refresh_failed', [
                 'cache_key' => $this->criteria['cache_key'] ?? null,

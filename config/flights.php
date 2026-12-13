@@ -45,12 +45,12 @@ return [
     'session_expires_hint_seconds' => (int) env('FLIGHT_SESSION_EXPIRES_HINT_SECONDS', 720),
 
     /** Max time waiting on agency when filling a miss (seconds) — background job only */
-    'agency_fill_timeout_seconds' => (int) env('FLIGHT_SEARCH_AGENCY_FILL_TIMEOUT', 45),
+    'agency_fill_timeout_seconds' => (int) env('FLIGHT_SEARCH_AGENCY_FILL_TIMEOUT', 90),
 
     /** Per-provider result poll attempts while status is pending */
-    'agency_result_polls' => (int) env('FLIGHT_SEARCH_AGENCY_RESULT_POLLS', 3),
+    'agency_result_polls' => (int) env('FLIGHT_SEARCH_AGENCY_RESULT_POLLS', 8),
 
-    'agency_result_poll_sleep_ms' => (int) env('FLIGHT_SEARCH_AGENCY_RESULT_POLL_SLEEP_MS', 400),
+    'agency_result_poll_sleep_ms' => (int) env('FLIGHT_SEARCH_AGENCY_RESULT_POLL_SLEEP_MS', 800),
 
     'lock_seconds' => (int) env('FLIGHT_SEARCH_CACHE_LOCK_SECONDS', 30),
 

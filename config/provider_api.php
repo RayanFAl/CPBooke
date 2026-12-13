@@ -24,7 +24,7 @@ return [
         'transfers' => 'Transfers',
     ],
 
-    'default_timeout' => (int) env('PROVIDER_API_DEFAULT_TIMEOUT', 30),
+    'default_timeout' => (int) env('PROVIDER_API_DEFAULT_TIMEOUT', 60),
 
     'base_url' => env('PROVIDER_API_BASE_URL'),
 

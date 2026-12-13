@@ -14,10 +14,10 @@ class FlightCalendarQueueWorker
     public const LOCK_KEY = 'admin.flight_calendar.queue_worker_lock';
 
     /**
-     * Each day job may spend ~45s waiting on agency search+results.
+     * Each day job may spend ~90s waiting on agency search+results.
      * Slice must be long enough to finish at least one job per drain.
      */
-    public const SLICE_SECONDS = 70;
+    public const SLICE_SECONDS = 100;
 
     /**
      * @return array{connection: string, pending: int, worker: array<string, mixed>|null, worker_hint: string}

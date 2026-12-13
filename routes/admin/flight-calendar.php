@@ -16,6 +16,10 @@ Route::post('/flight-calendar/provider-credentials', [FlightCalendarController::
     ->middleware('permission:settings.manage')
     ->name('flight-calendar.provider-credentials');
 
+Route::post('/flight-calendar/provider-test', [FlightCalendarController::class, 'testProvider'])
+    ->middleware('permission:settings.manage')
+    ->name('flight-calendar.provider-test');
+
 Route::post('/flight-calendar/fill', [FlightCalendarController::class, 'fill'])
     ->middleware('permission:settings.manage')
     ->name('flight-calendar.fill');

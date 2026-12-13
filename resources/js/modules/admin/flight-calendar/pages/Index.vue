@@ -321,6 +321,7 @@ onUnmounted(() => stopPolling());
                 <AgencyProviderCredentialsForm
                     :status-url="route('admin.flight-calendar.provider-status')"
                     :save-url="route('admin.flight-calendar.provider-credentials')"
+                    :test-url="route('admin.flight-calendar.provider-test')"
                 />
 
                 <div

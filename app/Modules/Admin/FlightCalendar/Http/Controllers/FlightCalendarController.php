@@ -98,6 +98,87 @@ class FlightCalendarController extends Controller
         ]);
     }
 
+    /**
+     * One-shot agency probe so admins see the real failure without SSH.
+     */
+    public function testProvider(Request $request): JsonResponse
+    {
+        $origin = strtoupper(trim((string) $request->input('origin', 'MJI')));
+        $destination = strtoupper(trim((string) $request->input('destination', 'TUN')));
+        $date = trim((string) $request->input('date', ''));
+
+        if ($date === '' || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+            $date = Carbon::now('Africa/Tripoli')->addDays(7)->toDateString();
+        }
+
+        $config = $this->agencyFlightGateway->resolveApiConfig();
+        if ($config === null) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Agency is not configured (missing URL or token).',
+                'data' => [
+                    'code' => 'provider_not_configured',
+                    'ssl_verify' => $this->systemSettingsService->providerApiSslVerify(),
+                ],
+            ], 422);
+        }
+
+        $session = $this->agencyFlightGateway->createSearchSession([
+            'origin' => $origin,
+            'destination' => $destination,
+            'date' => $date,
+            'return_date' => '',
+            'adults' => 1,
+            'children' => 0,
+            'infants' => 0,
+            'cabin_class' => 'economy',
+            'is_roundtrip' => false,
+        ]);
+
+        if (! ($session['ok'] ?? false)) {
+            return response()->json([
+                'success' => false,
+                'message' => (string) ($session['error'] ?? 'Agency search failed.'),
+                'data' => [
+                    'code' => $session['code'] ?? 'provider_unavailable',
+                    'origin' => $origin,
+                    'destination' => $destination,
+                    'date' => $date,
+                    'ssl_verify' => $this->systemSettingsService->providerApiSslVerify(),
+                    'base_url' => $config->base_url,
+                ],
+            ], 422);
+        }
+
+        $collected = $this->agencyFlightGateway->collectOffers(
+            (string) $session['search_uuid'],
+            false,
+            null,
+            min(45, (int) config('flights.agency_fill_timeout_seconds', 90)),
+            is_array($session['providers'] ?? null) ? $session['providers'] : [],
+        );
+
+        $offersCount = count($collected['offers'] ?? []);
+        $ok = (bool) ($collected['ok'] ?? false) && $offersCount > 0;
+
+        return response()->json([
+            'success' => $ok,
+            'message' => $ok
+                ? "Agency OK — {$offersCount} offer(s) for {$origin}→{$destination} on {$date}."
+                : (string) ($collected['error'] ?? 'No offers returned yet.'),
+            'data' => [
+                'code' => $ok ? 'ok' : ($collected['code'] ?? 'provider_timeout'),
+                'origin' => $origin,
+                'destination' => $destination,
+                'date' => $date,
+                'offers_count' => $offersCount,
+                'search_uuid' => $session['search_uuid'] ?? null,
+                'ssl_verify' => $this->systemSettingsService->providerApiSslVerify(),
+                'base_url' => $config->base_url,
+            ],
+        ], $ok ? 200 : 422);
+    }
+
     public function index(Request $request, FlightCalendarHintsService $hints): Response
     {
         $airportOptions = $this->airportOptions();

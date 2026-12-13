@@ -25,7 +25,7 @@ class FillFlightCalendarDayJob implements ShouldQueue
 
     public int $tries = 1;
 
-    public int $timeout = 120;
+    public int $timeout = 180;
 
     /**
      * @param  array<string, mixed>  $payload  origin,destination,date,cabin_class,adults…

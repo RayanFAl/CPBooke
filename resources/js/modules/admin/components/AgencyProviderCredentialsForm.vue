@@ -5,6 +5,7 @@ import { useAdminLocale } from '../composables/useAdminLocale';
 const props = defineProps({
     statusUrl: { type: String, required: true },
     saveUrl: { type: String, required: true },
+    testUrl: { type: String, default: '' },
     modelValue: { type: Boolean, default: false },
 });
 
@@ -13,8 +14,11 @@ const emit = defineEmits(['update:modelValue', 'saved']);
 const { t } = useAdminLocale();
 
 const busy = ref(false);
+const testing = ref(false);
 const error = ref('');
 const message = ref('');
+const testResult = ref('');
+const testOk = ref(null);
 const configured = ref(Boolean(props.modelValue));
 
 const form = reactive({
@@ -88,6 +92,42 @@ const save = async () => {
         error.value = t('Could not save Agency credentials.');
     } finally {
         busy.value = false;
+    }
+};
+
+const testConnection = async () => {
+    if (!props.testUrl) {
+        return;
+    }
+
+    testing.value = true;
+    error.value = '';
+    message.value = '';
+    testResult.value = '';
+    testOk.value = null;
+
+    try {
+        const { response, body } = await apiFetch(props.testUrl, {
+            method: 'POST',
+            body: JSON.stringify({}),
+        });
+
+        const detail = [
+            body?.data?.code ? `code=${body.data.code}` : null,
+            body?.data?.date ? `date=${body.data.date}` : null,
+            body?.data?.ssl_verify === true ? 'ssl_verify=on' : (body?.data?.ssl_verify === false ? 'ssl_verify=off' : null),
+            typeof body?.data?.offers_count === 'number' ? `offers=${body.data.offers_count}` : null,
+        ].filter(Boolean).join(' · ');
+
+        testOk.value = Boolean(response.ok && body.success !== false);
+        testResult.value = [body.message || (testOk.value ? t('Agency connection OK') : t('Agency connection failed')), detail]
+            .filter(Boolean)
+            .join('\n');
+    } catch {
+        testOk.value = false;
+        testResult.value = t('Agency connection failed');
+    } finally {
+        testing.value = false;
     }
 };
 
@@ -169,8 +209,25 @@ defineExpose({ loadStatus, configured });
             >
                 {{ busy ? t('Saving…') : t('Save Agency credentials') }}
             </button>
+            <button
+                v-if="testUrl"
+                type="button"
+                class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 disabled:opacity-60"
+                :disabled="testing || !configured"
+                @click="testConnection"
+            >
+                {{ testing ? t('Testing…') : t('Test agency connection') }}
+            </button>
             <p v-if="message" class="text-sm text-emerald-700">{{ message }}</p>
             <p v-if="error" class="text-sm text-rose-600">{{ error }}</p>
         </div>
+
+        <pre
+            v-if="testResult"
+            class="whitespace-pre-wrap break-all rounded-xl border px-3 py-2 font-mono text-[12px] leading-5"
+            :class="testOk
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                : 'border-rose-200 bg-rose-50 text-rose-900'"
+        >{{ testResult }}</pre>
     </div>
 </template>

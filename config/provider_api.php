@@ -26,6 +26,16 @@ return [
 
     'default_timeout' => (int) env('PROVIDER_API_DEFAULT_TIMEOUT', 60),
 
+    /** Connect timeout (seconds). Keep below overall timeout. */
+    'connect_timeout' => (int) env('PROVIDER_API_CONNECT_TIMEOUT', 20),
+
+    /**
+     * Force outbound DNS/IP family for agency calls.
+     * Many Windows/WAMP hosts hang ~10s on broken IPv6 then fail with cURL 28.
+     * Allowed: v4 | v6 | null (auto)
+     */
+    'force_ip_resolve' => env('PROVIDER_API_FORCE_IP_RESOLVE', 'v4'),
+
     'base_url' => env('PROVIDER_API_BASE_URL'),
 
     'access_token' => env('PROVIDER_API_TOKEN'),

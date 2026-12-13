@@ -22,10 +22,10 @@ const testOk = ref(null);
 const configured = ref(Boolean(props.modelValue));
 
 const form = reactive({
-    base_url: 'https://agency.atom.ly/agency/median/api/v1',
+    base_url: 'https://atom.ly/agency/median/api/v1',
     token: '',
     token_set: false,
-    // Default off: agency.atom.ly cert often mismatches; turn on after cert is fixed.
+    // Default off until agency TLS is confirmed healthy on the host.
     ssl_verify: false,
 });
 
@@ -48,7 +48,7 @@ const apiFetch = async (url, options = {}) => {
 
 const applyStatus = (data = {}) => {
     configured.value = Boolean(data.configured);
-    form.base_url = data.base_url || form.base_url || 'https://agency.atom.ly/agency/median/api/v1';
+    form.base_url = data.base_url || form.base_url || 'https://atom.ly/agency/median/api/v1';
     form.token_set = Boolean(data.token_set);
     form.ssl_verify = Boolean(data.ssl_verify);
     emit('update:modelValue', configured.value);
@@ -169,7 +169,7 @@ defineExpose({ loadStatus, configured });
                     v-model="form.base_url"
                     type="url"
                     class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm"
-                    placeholder="https://agency.atom.ly/agency/median/api/v1"
+                    placeholder="https://atom.ly/agency/median/api/v1"
                 >
             </label>
             <label class="block text-sm">
@@ -194,7 +194,7 @@ defineExpose({ loadStatus, configured });
                 <span>
                     <span class="block font-medium">{{ t('Verify agency SSL certificate') }}</span>
                         <span class="mt-1 block text-xs leading-snug text-amber-900/80">
-                            {{ t('Keep unchecked if Fill missing returns no fares / timeouts. Agency cert often mismatches agency.atom.ly.') }}
+                            {{ t('Keep unchecked if Fill missing returns no fares / timeouts. Re-enable after TLS is confirmed.') }}
                         </span>
                 </span>
             </label>

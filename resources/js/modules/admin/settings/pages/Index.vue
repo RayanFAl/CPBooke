@@ -675,7 +675,7 @@ const modeBadgeClass = (mode) => {
                                         v-model="form.hotel_provider_base_url"
                                         type="url"
                                         :class="fieldClass"
-                                        placeholder="https://agency.atom.ly/agency/median/api/v1"
+                                        placeholder="https://atom.ly/agency/median/api/v1"
                                     />
                                 </label>
                                 <label class="block text-sm md:col-span-2">
@@ -706,7 +706,7 @@ const modeBadgeClass = (mode) => {
                                     />
                                     <span>
                                         <span class="block font-medium">{{ t('Verify agency SSL certificate') }}</span>
-                                        <span class="mt-1 block text-xs leading-snug text-amber-900/80">{{ t('Uncheck only if city/hotel search fails because the agency certificate does not match agency.atom.ly. Re-enable after the certificate is fixed.') }}</span>
+                                        <span class="mt-1 block text-xs leading-snug text-amber-900/80">{{ t('Keep unchecked if Fill missing returns no fares / timeouts. Re-enable after TLS is confirmed.') }}</span>
                                     </span>
                                 </label>
                             </div>

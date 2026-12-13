@@ -119,11 +119,23 @@ class ProviderApiHttpClient
     private function pending(ProviderApiConfig $config, ?int $timeoutOverride = null): \Illuminate\Http\Client\PendingRequest
     {
         $timeout = max(1, (int) ($timeoutOverride ?? $config->timeout ?? config('provider_api.default_timeout', 30)));
+        $connectTimeout = max(1, min($timeout, (int) config('provider_api.connect_timeout', 20)));
+
+        $options = [
+            'verify' => $this->sslVerifyOption(),
+            'connect_timeout' => $connectTimeout,
+        ];
+
+        $forceIp = strtolower(trim((string) config('provider_api.force_ip_resolve', 'v4')));
+        if (in_array($forceIp, ['v4', 'v6'], true)) {
+            // Avoid ~10s cURL 28 hangs when the host has broken IPv6 (common on Windows/WAMP).
+            $options['force_ip_resolve'] = $forceIp;
+        }
 
         $pending = Http::timeout($timeout)
             ->acceptJson()
             ->asJson()
-            ->withOptions(['verify' => $this->sslVerifyOption()])
+            ->withOptions($options)
             ->withHeaders($this->buildHeaders($config));
 
         return $this->applyAuthentication($pending, $config);

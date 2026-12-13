@@ -36,7 +36,15 @@ class ProviderConnectionTestService
         $started = microtime(true);
 
         try {
+            $connectTimeout = max(1, min($timeout, (int) config('provider_api.connect_timeout', 20)));
+            $options = ['connect_timeout' => $connectTimeout];
+            $forceIp = strtolower(trim((string) config('provider_api.force_ip_resolve', 'v4')));
+            if (in_array($forceIp, ['v4', 'v6'], true)) {
+                $options['force_ip_resolve'] = $forceIp;
+            }
+
             $pending = Http::timeout($timeout)
+                ->withOptions($options)
                 ->withHeaders($this->buildHeaders($config));
 
             $pending = $this->applyAuthentication($pending, $config);

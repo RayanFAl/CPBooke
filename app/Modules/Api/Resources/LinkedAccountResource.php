@@ -18,6 +18,7 @@ class LinkedAccountResource extends JsonResource
             'id' => $this->resource->id,
             'user_id' => (string) $this->resource->user_id,
             'linked_user_id' => (string) $this->resource->linked_user_id,
+            'linked_customer_id' => $linkedUser?->publicCustomerId(),
             'relationship_type' => $this->resource->relationship_type,
             'nickname' => $this->resource->nickname,
             'can_request_payment' => (bool) $this->resource->can_request_payment,

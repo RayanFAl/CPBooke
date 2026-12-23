@@ -16,7 +16,7 @@ class UserResource extends JsonResource
     {
         return [
             'id' => $this->resource->id,
-            'customer_id' => (string) $this->resource->id,
+            'customer_id' => $this->resource->publicCustomerId(),
             'name' => $this->resource->full_name ?: $this->resource->name,
             'email' => $this->resource->email,
             'phone' => $this->resource->phone,

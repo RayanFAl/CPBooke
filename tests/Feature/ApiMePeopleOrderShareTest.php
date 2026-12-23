@@ -213,7 +213,7 @@ class ApiMePeopleOrderShareTest extends TestCase
             ->assertJsonPath('data.found', false);
 
         $this->postJson("/api/v1/saved-passengers/{$passengerId}/link", [
-            'identifier' => (string) $other->id,
+            'identifier' => (string) $other->customer_code,
             'relationship_type' => 'sibling',
             'nickname' => 'أحمد',
         ])
@@ -252,7 +252,7 @@ class ApiMePeopleOrderShareTest extends TestCase
             ->assertJsonPath('data.link_status', 'invited')
             ->assertJsonPath('data.invite_status', 'invited');
 
-        $this->postJson('/api/v1/auth/register', [
+        $registered = $this->postJson('/api/v1/auth/register', [
             'name' => 'Invited User',
             'email' => 'invited@example.com',
             'phone' => '+218944444444',
@@ -260,6 +260,8 @@ class ApiMePeopleOrderShareTest extends TestCase
             'password_confirmation' => 'Password123!',
             'device_name' => 'phpunit',
         ])->assertCreated();
+
+        $this->assertMatchesRegularExpression('/^\d{4}$/', (string) $registered->json('data.user.customer_id'));
 
         $invited = User::query()->where('email', 'invited@example.com')->firstOrFail();
 

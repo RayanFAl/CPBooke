@@ -375,7 +375,7 @@ class ApiLinkedAccountsTest extends TestCase
             ->assertJsonPath('data.found', true)
             ->assertJsonPath('data.id', (string) $target->id)
             ->assertJsonPath('data.user_id', (string) $target->id)
-            ->assertJsonPath('data.customer_id', (string) $target->id)
+            ->assertJsonPath('data.customer_id', $target->customer_code)
             ->assertJsonPath('data.name', 'Target User')
             ->assertJsonMissingPath('data.phone')
             ->assertJsonMissingPath('data.email');
@@ -392,12 +392,21 @@ class ApiLinkedAccountsTest extends TestCase
         Sanctum::actingAs($actor);
 
         $this->postJson('/api/v1/linked-accounts/search', [
-            'identifier' => (string) $target->id,
+            'identifier' => (string) $target->customer_code,
         ])
             ->assertOk()
             ->assertJsonPath('data.found', true)
-            ->assertJsonPath('data.customer_id', (string) $target->id)
+            ->assertJsonPath('data.customer_id', $target->customer_code)
+            ->assertJsonPath('data.user_id', (string) $target->id)
             ->assertJsonPath('data.name', 'Id User');
+
+        $this->assertMatchesRegularExpression('/^\d{4}$/', (string) $target->customer_code);
+
+        $this->postJson('/api/v1/linked-accounts/search', [
+            'identifier' => (string) $target->id,
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.found', false);
     }
 
     public function test_search_returns_found_false_when_user_missing(): void

@@ -46,7 +46,7 @@ class SavedPassengerResource extends JsonResource
                 : (string) $this->resource->linked_user_id,
             'linked_customer_id' => $this->resource->is_self || $this->resource->linked_user_id === null
                 ? null
-                : (string) $this->resource->linked_user_id,
+                : $this->resource->linkedUser?->publicCustomerId(),
             'invite_status' => $this->resource->is_self
                 ? null
                 : ($this->resource->hasActiveInvite() ? \App\Models\SavedPassenger::LINK_INVITED : $this->resource->invite_status),

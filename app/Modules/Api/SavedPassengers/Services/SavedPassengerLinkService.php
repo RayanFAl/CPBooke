@@ -52,6 +52,10 @@ class SavedPassengerLinkService
             ->all();
 
         foreach ($items as $passenger) {
+            if ($passenger->linked_user_id !== null) {
+                $passenger->loadMissing('linkedUser');
+            }
+
             $passenger->setAttribute('link_status', $this->resolveLinkStatus(
                 $passenger,
                 $linkedUserIds,
@@ -138,9 +142,9 @@ class SavedPassengerLinkService
             ];
         }
 
-        $request = $this->linkedAccountService->createRequest(
+        $request = $this->linkedAccountService->createRequestForUser(
             $owner,
-            (string) $target->id,
+            $target,
             $relationshipType,
             $nickname,
         );
@@ -240,9 +244,9 @@ class SavedPassengerLinkService
 
             if (! $this->linkedAccountService->hasPendingRequestBetween((int) $owner->id, (int) $user->id)) {
                 try {
-                    $this->linkedAccountService->createRequest(
+                    $this->linkedAccountService->createRequestForUser(
                         $owner,
-                        (string) $user->id,
+                        $user,
                         LinkedAccount::RELATIONSHIP_OTHER,
                         trim($passenger->first_name.' '.$passenger->last_name) ?: null,
                     );

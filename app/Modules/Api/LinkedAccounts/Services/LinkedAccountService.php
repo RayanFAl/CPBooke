@@ -41,7 +41,7 @@ class LinkedAccountService
     public function listRequestsForUser(User $user, ?string $status = null): Collection
     {
         return LinkedAccountRequest::query()
-            ->with('fromUser')
+            ->with(['fromUser', 'toUser'])
             ->where('to_user_id', $user->id)
             ->when(
                 $status !== null && $status !== '',
@@ -69,6 +69,22 @@ class LinkedAccountService
             ]);
         }
 
+        return $this->createRequestForUser(
+            $fromUser,
+            $toUser,
+            $relationshipType,
+            $nickname,
+            $message,
+        );
+    }
+
+    public function createRequestForUser(
+        User $fromUser,
+        User $toUser,
+        string $relationshipType,
+        ?string $nickname = null,
+        ?string $message = null,
+    ): LinkedAccountRequest {
         if ((int) $toUser->id === (int) $fromUser->id) {
             throw ValidationException::withMessages([
                 'to_user' => ['You cannot link your own account.'],
@@ -265,7 +281,7 @@ class LinkedAccountService
     }
 
     /**
-     * Search a customer by phone, email, or user id.
+     * Search a customer by phone, email, or 4-digit customer ID.
      */
     public function searchUser(User $actor, string $identifier): ?User
     {
@@ -301,8 +317,8 @@ class LinkedAccountService
                 $query->where('email', $identifier)
                     ->orWhere('phone', $identifier);
 
-                if (ctype_digit($identifier)) {
-                    $query->orWhere('id', (int) $identifier);
+                if (preg_match('/^\d{4}$/', $identifier) === 1) {
+                    $query->orWhere('customer_code', $identifier);
                 }
             })
             ->first();

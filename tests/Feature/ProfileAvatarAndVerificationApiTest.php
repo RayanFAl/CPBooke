@@ -45,7 +45,10 @@ class ProfileAvatarAndVerificationApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.user.avatar_url', $user->avatarUrl())
             ->assertJsonPath('data.user.email_verified', false)
-            ->assertJsonPath('data.user.phone_verified', false);
+            ->assertJsonPath('data.user.phone_verified', false)
+            ->assertJsonPath('data.user.customer_id', $user->customer_code);
+
+        $this->assertMatchesRegularExpression('/^\d{4}$/', (string) $user->customer_code);
 
         $this->deleteJson('/api/v1/users/profile/avatar')
             ->assertOk()

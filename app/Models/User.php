@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Support\CustomerCodeGenerator;
 use App\Support\Rbac\RbacRegistry;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -50,6 +51,22 @@ class User extends Authenticatable
     public const ACCOUNT_TYPE_ADMIN = 'admin';
 
     private static ?bool $rbacTablesExist = null;
+
+    protected static function booted(): void
+    {
+        static::creating(function (User $user): void {
+            if (! CustomerCodeGenerator::isValid($user->customer_code)) {
+                $user->customer_code = CustomerCodeGenerator::next();
+            }
+        });
+    }
+
+    public function publicCustomerId(): ?string
+    {
+        return CustomerCodeGenerator::isValid($this->customer_code)
+            ? $this->customer_code
+            : null;
+    }
 
     /**
      * Get the attributes that should be cast.

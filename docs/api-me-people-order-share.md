@@ -5,7 +5,9 @@ Auth: Sanctum Bearer.
 
 Responses keep the Booke envelope: `{ success, message, data, meta }`.
 
-`customer_id` is the user id, also returned on `GET /users/profile`.
+`customer_id` is a unique 4-digit public ID (`1000`–`9999`), also returned on `GET /users/profile`. It is not the sequential `users.id`.
+
+`user_id` / `linked_user_id` remain the internal account id. Use `customer_id` for display and search. Use `user_id` when syncing an order passenger (`linked_user_id`).
 
 ## Self passport
 
@@ -39,12 +41,15 @@ Found:
 ```json
 {
   "found": true,
+  "id": "55",
   "user_id": "55",
-  "customer_id": "55",
+  "customer_id": "1842",
   "name": "Ahmed Ali",
   "avatar": null
 }
 ```
+
+Search by number accepts the 4-digit `customer_id` only. The sequential account id is no longer a search key.
 
 Not found: `{ "found": false }` with HTTP 200. Search does not return passport, email, or phone.
 
@@ -55,6 +60,8 @@ Not found: `{ "found": false }` with HTTP 200. Search does not return passport, 
 ```json
 { "identifier": "+2189... or 1842", "relationship_type": "sibling", "nickname": "أحمد" }
 ```
+
+`1842` is the other person's 4-digit `customer_id`.
 
 - Account exists → pending request, `link_status = pending`
 - Missing account → `{ "found": false }`

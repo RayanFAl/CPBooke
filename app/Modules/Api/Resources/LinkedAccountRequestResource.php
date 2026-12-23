@@ -20,6 +20,10 @@ class LinkedAccountRequestResource extends JsonResource
             'id' => $this->resource->id,
             'from_user_id' => (string) $this->resource->from_user_id,
             'to_user_id' => (string) $this->resource->to_user_id,
+            'from_customer_id' => $fromUser?->publicCustomerId(),
+            'to_customer_id' => $this->resource->relationLoaded('toUser')
+                ? $this->resource->toUser?->publicCustomerId()
+                : null,
             'relationship_type' => $this->resource->relationship_type,
             'nickname' => $this->resource->nickname,
             'message' => $this->resource->message,

@@ -146,6 +146,11 @@ class Order extends Model
         return $this->hasOne(HotelReview::class);
     }
 
+    public function sharedPassengers(): HasMany
+    {
+        return $this->hasMany(OrderSharedPassenger::class);
+    }
+
     /**
      * Get the financial transactions linked to the order.
      */

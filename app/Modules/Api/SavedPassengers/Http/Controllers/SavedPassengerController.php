@@ -5,9 +5,12 @@ namespace App\Modules\Api\SavedPassengers\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Models\SavedPassenger;
 use App\Modules\Api\Resources\SavedPassengerResource;
+use App\Modules\Api\SavedPassengers\Http\Requests\InviteSavedPassengerRequest;
+use App\Modules\Api\SavedPassengers\Http\Requests\LinkSavedPassengerRequest;
 use App\Modules\Api\SavedPassengers\Http\Requests\StoreSavedPassengerRequest;
 use App\Modules\Api\SavedPassengers\Http\Requests\UpdateSavedPassengerRequest;
 use App\Modules\Api\SavedPassengers\Http\Requests\UploadPassportImageRequest;
+use App\Modules\Api\SavedPassengers\Services\SavedPassengerLinkService;
 use App\Modules\Api\SavedPassengers\Services\SavedPassengerService;
 use App\Modules\Api\Support\Http\Responses\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -18,6 +21,7 @@ class SavedPassengerController extends Controller
 {
     public function __construct(
         private readonly SavedPassengerService $savedPassengerService,
+        private readonly SavedPassengerLinkService $savedPassengerLinkService,
     ) {
     }
 
@@ -34,6 +38,8 @@ class SavedPassengerController extends Controller
             max($request->integer('page', 1), 1),
             (int) min(max($request->integer('per_page', 20), 1), 50),
         );
+
+        $this->savedPassengerLinkService->attachLinkState($request->user(), $passengers->items());
 
         return ApiResponse::success(
             [
@@ -56,6 +62,8 @@ class SavedPassengerController extends Controller
             $request->toDto(),
         );
 
+        $this->savedPassengerLinkService->attachLinkState($request->user(), [$passenger]);
+
         return ApiResponse::success(
             SavedPassengerResource::make($passenger)->resolve($request),
             'Passenger saved successfully',
@@ -70,6 +78,8 @@ class SavedPassengerController extends Controller
     public function show(Request $request, SavedPassenger $savedPassenger): JsonResponse
     {
         $this->authorize('view', $savedPassenger);
+
+        $this->savedPassengerLinkService->attachLinkState($request->user(), [$savedPassenger]);
 
         return ApiResponse::success(
             SavedPassengerResource::make($savedPassenger)->resolve($request),
@@ -89,6 +99,8 @@ class SavedPassengerController extends Controller
             $request->toDto(),
         );
 
+        $this->savedPassengerLinkService->attachLinkState($request->user(), [$passenger]);
+
         return ApiResponse::success(
             SavedPassengerResource::make($passenger)->resolve($request),
             'Passenger updated successfully.',
@@ -101,6 +113,15 @@ class SavedPassengerController extends Controller
     public function destroy(SavedPassenger $savedPassenger): JsonResponse
     {
         $this->authorize('delete', $savedPassenger);
+
+        if ($savedPassenger->is_self) {
+            return ApiResponse::error(
+                'Your own passport cannot be deleted from saved passengers. Update it from /me/passenger.',
+                ['passenger' => ['Your own passport cannot be deleted from this list.']],
+                'self_passenger_protected',
+                422,
+            );
+        }
 
         $this->savedPassengerService->delete($savedPassenger);
 
@@ -152,6 +173,52 @@ class SavedPassengerController extends Controller
         return ApiResponse::success(
             SavedPassengerResource::make($passenger)->resolve($request),
             'Passport image deleted successfully.',
+        );
+    }
+
+    public function link(LinkSavedPassengerRequest $request, SavedPassenger $savedPassenger): JsonResponse
+    {
+        $this->authorize('update', $savedPassenger);
+
+        $result = $this->savedPassengerLinkService->linkPassenger(
+            $request->user(),
+            $savedPassenger,
+            $request->string('identifier')->toString(),
+            $request->string('relationship_type')->toString(),
+            $request->filled('nickname') ? $request->string('nickname')->toString() : null,
+        );
+
+        if (! $result['found']) {
+            return ApiResponse::success(
+                ['found' => false],
+                'No user was found for the provided identifier.',
+            );
+        }
+
+        return ApiResponse::success(
+            [
+                'found' => true,
+                'passenger' => SavedPassengerResource::make($result['passenger'])->resolve($request),
+            ],
+            ($result['passenger']->link_status ?? null) === SavedPassenger::LINK_LINKED
+                ? 'Passenger is already linked.'
+                : 'Link request sent successfully.',
+        );
+    }
+
+    public function invite(InviteSavedPassengerRequest $request, SavedPassenger $savedPassenger): JsonResponse
+    {
+        $this->authorize('update', $savedPassenger);
+
+        $invite = $this->savedPassengerLinkService->invitePassenger(
+            $request->user(),
+            $savedPassenger,
+            $request->string('phone')->toString(),
+        );
+
+        return ApiResponse::success(
+            $invite,
+            'Invite created successfully.',
         );
     }
 }

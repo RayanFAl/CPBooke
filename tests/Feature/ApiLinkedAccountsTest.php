@@ -372,22 +372,44 @@ class ApiLinkedAccountsTest extends TestCase
         ])
             ->assertOk()
             ->assertJsonPath('success', true)
+            ->assertJsonPath('data.found', true)
             ->assertJsonPath('data.id', (string) $target->id)
+            ->assertJsonPath('data.user_id', (string) $target->id)
+            ->assertJsonPath('data.customer_id', (string) $target->id)
             ->assertJsonPath('data.name', 'Target User')
-            ->assertJsonPath('data.phone', '+966502222222')
-            ->assertJsonPath('data.email', 'linkme@example.com');
+            ->assertJsonMissingPath('data.phone')
+            ->assertJsonMissingPath('data.email');
     }
 
-    public function test_search_returns_404_when_user_missing(): void
+    public function test_customer_can_search_user_by_customer_id(): void
+    {
+        $actor = $this->customer();
+        $target = $this->customer([
+            'name' => 'Id User',
+            'full_name' => 'Id User',
+        ]);
+
+        Sanctum::actingAs($actor);
+
+        $this->postJson('/api/v1/linked-accounts/search', [
+            'identifier' => (string) $target->id,
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.found', true)
+            ->assertJsonPath('data.customer_id', (string) $target->id)
+            ->assertJsonPath('data.name', 'Id User');
+    }
+
+    public function test_search_returns_found_false_when_user_missing(): void
     {
         Sanctum::actingAs($this->customer());
 
         $this->postJson('/api/v1/linked-accounts/search', [
             'identifier' => 'missing@example.com',
         ])
-            ->assertNotFound()
-            ->assertJsonPath('success', false)
-            ->assertJsonPath('code', 'not_found');
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.found', false);
     }
 
     public function test_unauthenticated_requests_are_rejected(): void

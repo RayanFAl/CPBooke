@@ -4,6 +4,7 @@ namespace App\Modules\Admin\Home\Services;
 
 use App\Models\HomeBanner;
 use App\Models\HomeOffer;
+use App\Modules\Admin\Home\Events\HomeContentCampaignQueued;
 use App\Support\Home\HomeContentSchedule;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -20,6 +21,8 @@ class HomeAdminService
         $banner->public_id = $this->makePublicId('bnr');
         $this->applyImage($banner, $image, $data['image_url'] ?? null);
         $banner->save();
+
+        $this->maybeQueueCampaignPush($banner, $data, 'banner');
 
         return $banner;
     }
@@ -59,6 +62,8 @@ class HomeAdminService
         $offer->public_id = $this->makePublicId('off');
         $this->applyImage($offer, $image, $data['image_url'] ?? null);
         $offer->save();
+
+        $this->maybeQueueCampaignPush($offer, $data, 'offer');
 
         return $offer;
     }
@@ -227,5 +232,89 @@ class HomeAdminService
     private function makePublicId(string $prefix): string
     {
         return $prefix.'_'.Str::lower((string) Str::ulid());
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function maybeQueueCampaignPush(HomeBanner|HomeOffer $model, array $data, string $contentType): void
+    {
+        if (! $model->is_active) {
+            return;
+        }
+
+        if (! (bool) ($data['notify_users'] ?? false)) {
+            return;
+        }
+
+        $titleEn = trim((string) $model->title_en);
+        $titleAr = trim((string) ($model->title_ar ?: $model->title_en));
+        $bodyEn = trim((string) ($model->subtitle_en ?: $this->defaultCampaignBodyEn($contentType, $model)));
+        $bodyAr = trim((string) ($model->subtitle_ar ?: $model->subtitle_en ?: $this->defaultCampaignBodyAr($contentType, $model)));
+        $category = $model instanceof HomeOffer
+            ? (string) ($model->category ?: 'other')
+            : 'banner';
+
+        event(new HomeContentCampaignQueued(
+            contentType: $contentType,
+            contentId: (int) $model->id,
+            publicId: (string) $model->public_id,
+            titleEn: $titleEn !== '' ? $titleEn : 'New on Booke',
+            titleAr: $titleAr !== '' ? $titleAr : 'جديد على بوكي',
+            bodyEn: $bodyEn !== '' ? $bodyEn : 'Open the app to see the latest offer.',
+            bodyAr: $bodyAr !== '' ? $bodyAr : 'افتح التطبيق لمشاهدة أحدث عرض.',
+            deepLink: $this->resolveDeepLink($model),
+            category: $category,
+        ));
+    }
+
+    private function resolveDeepLink(HomeBanner|HomeOffer $model): string
+    {
+        $actionType = (string) $model->action_type;
+        $actionValue = trim((string) ($model->action_value ?? ''));
+
+        return match ($actionType) {
+            'route', 'url' => $actionValue !== '' ? $actionValue : '/',
+            'open_hotel' => $actionValue !== '' ? $actionValue : '/hotel-details',
+            'search_flights' => $actionValue !== '' ? $actionValue : '/flights',
+            'search_hotels' => $actionValue !== '' ? $actionValue : '/hotels',
+            'search_esim' => $actionValue !== '' ? $actionValue : '/esim-countries',
+            'search_insurance' => $actionValue !== '' ? $actionValue : '/travel-insurance',
+            default => '/',
+        };
+    }
+
+    private function defaultCampaignBodyEn(string $contentType, HomeBanner|HomeOffer $model): string
+    {
+        if ($contentType === 'banner') {
+            return 'A new promotion is waiting for you on the home screen.';
+        }
+
+        $category = $model instanceof HomeOffer ? (string) $model->category : 'other';
+
+        return match ($category) {
+            'flights' => 'A new flight deal is available. Tap to explore.',
+            'hotels' => 'A new hotel offer is available. Tap to explore.',
+            'insurance' => 'A new insurance offer is available. Tap to explore.',
+            'esim' => 'A new eSIM offer is available. Tap to explore.',
+            default => 'A new offer is available. Tap to explore.',
+        };
+    }
+
+    private function defaultCampaignBodyAr(string $contentType, HomeBanner|HomeOffer $model): string
+    {
+        if ($contentType === 'banner') {
+            return 'إعلان جديد بانتظارك في الشاشة الرئيسية.';
+        }
+
+        $category = $model instanceof HomeOffer ? (string) $model->category : 'other';
+
+        return match ($category) {
+            'flights' => 'عرض رحلة جديد متاح الآن. اضغط للاستكشاف.',
+            'hotels' => 'عرض فندق جديد متاح الآن. اضغط للاستكشاف.',
+            'insurance' => 'عرض تأمين جديد متاح الآن. اضغط للاستكشاف.',
+            'esim' => 'عرض شريحة eSIM جديد متاح الآن. اضغط للاستكشاف.',
+            default => 'عرض جديد متاح الآن. اضغط للاستكشاف.',
+        };
     }
 }

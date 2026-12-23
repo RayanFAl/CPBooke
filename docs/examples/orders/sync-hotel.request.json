@@ -1,0 +1,81 @@
+{
+  "source": "mobile_app",
+  "product_type": "hotel",
+  "status": "confirmed",
+  "currency": "LYD",
+  "grand_total": 850.0,
+  "base_amount": 800.0,
+  "tax_amount": 50.0,
+  "contact": {
+    "name": "Ahmed Ali",
+    "first_name": "Ahmed",
+    "last_name": "Ali",
+    "email": "ahmed@example.com",
+    "phone": "+218912345678"
+  },
+  "guests": [
+    {
+      "title": "Mr.",
+      "first_name": "Ahmed",
+      "last_name": "Ali",
+      "email": "ahmed@example.com",
+      "phone": "+218912345678"
+    },
+    {
+      "first_name": "Sara",
+      "last_name": "Ali"
+    }
+  ],
+  "provider_booking": {
+    "booking_id": "BN-HTL-123456",
+    "provider": "booknow_hotels",
+    "order_id": "123456",
+    "order_number": "HTL-98765",
+    "booking_reference": "HTL-98765"
+  },
+  "items": [
+    {
+      "type": "hotel",
+      "product_type": "hotel",
+      "title": "Rixos Premium Tripoli",
+      "quantity": 1,
+      "unit_price": 850.0,
+      "currency": "LYD",
+      "item_details": {
+        "hotel_id": "h_1001",
+        "hotel_name": "Rixos Premium Tripoli",
+        "city_id": "c_12",
+        "city_name": "Tripoli",
+        "country": "LY",
+        "source": "provider_x",
+        "offer_id": "off_55",
+        "room_name": "Deluxe Twin",
+        "room_type": "deluxe",
+        "board": "BB",
+        "check_in": "2026-08-10",
+        "check_out": "2026-08-12",
+        "nights": 2,
+        "rooms": 1,
+        "adults": 2,
+        "children": 0,
+        "guests_count": 2,
+        "stars": 5,
+        "address": "Tripoli Corniche",
+        "image_url": "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800"
+      }
+    }
+  ],
+  "payment": {
+    "status": "paid",
+    "method": "card",
+    "method_code": 1,
+    "amount": 850.0,
+    "currency": "LYD",
+    "transaction_id": "htl_123456",
+    "paid_at": "2026-07-29T12:00:00Z"
+  },
+  "metadata": {
+    "source_screen": "mobile_app",
+    "booknow_booking_id": "BN-HTL-123456"
+  }
+}

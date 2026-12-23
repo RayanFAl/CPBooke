@@ -28,7 +28,6 @@ class OrderPolicy
      */
     public function view(User $user, Order $order): bool
     {
-        return $user->isCustomerAccount()
-            && (int) $order->customer_id === (int) $user->id;
+        return app(\App\Modules\Api\Orders\Services\OrderShareService::class)->canView($user, $order);
     }
 }

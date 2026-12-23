@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Modules\Admin\ExchangeRates\Events\DailyFxSalesReportDue;
 use App\Modules\Admin\ExchangeRates\Events\ExchangeRateUpdated;
 use App\Modules\Admin\Finance\Events\CriticalFinanceAnomaliesDetected;
+use App\Modules\Admin\Home\Events\HomeContentCampaignAnnounced;
 use App\Modules\Admin\MobileApp\Events\MobileAppReleasePublished;
 use App\Modules\Admin\Support\Events\SupportTicketAssigned;
 use App\Modules\Admin\Support\Events\SupportTicketCreated;
@@ -61,6 +62,7 @@ class NotificationDefinitionRegistry
             $event instanceof SupportTicketStatusChanged => $this->supportTicketStatusChangedDefinitions($event),
             $event instanceof LoyaltyTierChanged => $this->loyaltyTierChangedDefinitions($event),
             $event instanceof LoyaltyDiscountCampaignAnnounced => [$this->loyaltyDiscountCampaignDefinition($event)],
+            $event instanceof HomeContentCampaignAnnounced => [$this->homeContentCampaignDefinition($event)],
             $event instanceof CriticalFinanceAnomaliesDetected => $this->criticalFinanceAnomalyDefinitions($event),
             $event instanceof ExchangeRateUpdated => [$this->exchangeRateUpdatedDefinition($event)],
             $event instanceof DailyFxSalesReportDue => [$this->dailyFxSalesReportDefinition($event)],
@@ -1188,6 +1190,45 @@ class NotificationDefinitionRegistry
                 'duration_ar' => $durationAr !== '' ? $durationAr : 'فترة محدودة',
                 'deep_link' => '/loyalty',
                 'idempotency_key' => 'loyalty_campaign|'.$event->tierId.'|'.$event->discountPercentage,
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function homeContentCampaignDefinition(HomeContentCampaignAnnounced $event): array
+    {
+        $deepLink = trim($event->deepLink) !== '' ? $event->deepLink : '/';
+
+        return [
+            'code' => 'HOME_CONTENT_CAMPAIGN',
+            'name' => 'Home Content Campaign',
+            'subject' => '{title}',
+            'body' => '{body}',
+            'translations' => [
+                'ar' => [
+                    'subject' => '{title_ar}',
+                    'body' => '{body_ar}',
+                ],
+            ],
+            'channels' => [NotificationChannels::PUSH, NotificationChannels::IN_APP],
+            'variables' => ['title', 'title_ar', 'body', 'body_ar', 'content_type', 'category', 'deep_link'],
+            'notification_type' => 'tag',
+            'topic' => null,
+            'related_type' => $event->contentType === 'banner' ? 'home_banner' : 'home_offer',
+            'related_id' => $event->contentId,
+            'users' => $event->users,
+            'payload' => [
+                'title' => $event->titleEn,
+                'title_ar' => $event->titleAr,
+                'body' => $event->bodyEn,
+                'body_ar' => $event->bodyAr,
+                'content_type' => $event->contentType,
+                'category' => $event->category,
+                'public_id' => $event->publicId,
+                'deep_link' => $deepLink,
+                'idempotency_key' => 'home_content|'.$event->contentType.'|'.$event->contentId,
             ],
         ];
     }

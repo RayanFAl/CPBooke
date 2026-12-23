@@ -111,7 +111,14 @@ class OrderService
     public function paginateForCustomer(User $customer, int $perPage = 10, ?string $productType = null): LengthAwarePaginator
     {
         return Order::query()
-            ->whereBelongsTo($customer, 'customer')
+            ->where(function ($query) use ($customer): void {
+                $query->whereBelongsTo($customer, 'customer')
+                    ->orWhereIn('id', function ($shared) use ($customer): void {
+                        $shared->select('order_id')
+                            ->from('order_shared_passengers')
+                            ->where('user_id', $customer->id);
+                    });
+            })
             ->with('hotelReview')
             ->when(
                 $productType !== null && $productType !== '',

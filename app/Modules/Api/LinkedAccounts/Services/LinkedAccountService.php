@@ -146,6 +146,9 @@ class LinkedAccountService
                     'responded_at' => now(),
                 ])->save();
 
+                app(\App\Modules\Api\SavedPassengers\Services\SavedPassengerLinkService::class)
+                    ->clearPending((int) $request->from_user_id, (int) $request->to_user_id);
+
                 return [
                     'request' => $request->refresh()->load('fromUser'),
                     'accounts' => null,
@@ -186,6 +189,9 @@ class LinkedAccountService
                 'auto_approve' => false,
                 'is_active' => true,
             ]);
+
+            app(\App\Modules\Api\SavedPassengers\Services\SavedPassengerLinkService::class)
+                ->markLinked((int) $request->from_user_id, (int) $request->to_user_id);
 
             return [
                 'request' => $request->refresh()->load('fromUser'),
@@ -230,6 +236,9 @@ class LinkedAccountService
                         ->where('linked_user_id', $account->user_id);
                 })
                 ->delete();
+
+            app(\App\Modules\Api\SavedPassengers\Services\SavedPassengerLinkService::class)
+                ->clearLinkedUsers((int) $account->user_id, (int) $account->linked_user_id);
         });
     }
 

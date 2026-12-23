@@ -24,6 +24,7 @@ class DatabaseSeeder extends Seeder
             MobileCatalogSeeder::class,
             ContentPageSeeder::class,
             NotificationTemplateSeeder::class,
+            DemoOrdersSeeder::class,
         ]);
     }
 }

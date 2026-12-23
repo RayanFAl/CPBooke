@@ -38,6 +38,7 @@ class BooknowOrderSyncService
         private readonly ProviderApiEventRecorder $apiEventRecorder,
         private readonly ProviderApiLogService $providerApiLogService,
         private readonly RequestCorrelation $correlation,
+        private readonly OrderShareService $orderShareService,
     ) {}
 
     /**
@@ -280,8 +281,12 @@ class BooknowOrderSyncService
                 }
             }
 
+            $order = $order->refresh()->load('customer');
+            $this->orderShareService->syncShares($order, $customer);
+            $this->orderShareService->notifySharedPassengersOfStatusChange($order, $previousStatus);
+
             return [
-                'order' => $order->refresh()->load('customer'),
+                'order' => $order,
                 'created' => $created,
             ];
         });

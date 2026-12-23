@@ -1,0 +1,38 @@
+{
+  "source": "mobile_app",
+  "product_type": "esim",
+  "status": "confirmed",
+  "currency": "USD",
+  "grand_total": 12.5,
+  "contact": {
+    "name": "Rayan Fathi",
+    "email": "a.rayan@median.ly"
+  },
+  "provider_booking": {
+    "booking_id": "esim-booking-uuid-001",
+    "provider": "booknow_esim",
+    "order_id": "BN-ESIM-7788"
+  },
+  "items": [
+    {
+      "type": "esim",
+      "title": "Tunisia 1GB 30 Days",
+      "quantity": 1,
+      "unit_price": 12.5,
+      "item_details": {
+        "country": "TN",
+        "data": "1GB",
+        "validity_days": 30,
+        "iccid": "8901234567890123456",
+        "activation_code": "ACTIVATION-CODE-001",
+        "qr": "LPA:1$example.com$ACTIVATION"
+      }
+    }
+  ],
+  "payment": {
+    "method": "wallet",
+    "status": "paid",
+    "amount": 12.5,
+    "currency": "USD"
+  }
+}

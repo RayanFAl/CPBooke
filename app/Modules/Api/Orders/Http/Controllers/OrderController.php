@@ -11,6 +11,7 @@ use App\Modules\Api\Orders\Http\Requests\SyncEsimOrderRequest;
 use App\Modules\Api\Orders\Http\Requests\SyncHotelOrderRequest;
 use App\Modules\Api\Orders\Http\Requests\SyncInsuranceOrderRequest;
 use App\Modules\Api\Orders\Services\BooknowOrderSyncService;
+use App\Modules\Api\Orders\Services\OrderShareService;
 use App\Modules\Api\Orders\Services\OrderService;
 use App\Modules\Api\Resources\BooknowOrderResource;
 use App\Modules\Api\Resources\OrderResource;
@@ -24,6 +25,7 @@ class OrderController extends Controller
     public function __construct(
         private readonly OrderService $orderService,
         private readonly BooknowOrderSyncService $booknowOrderSyncService,
+        private readonly OrderShareService $orderShareService,
     ) {
     }
 
@@ -99,11 +101,11 @@ class OrderController extends Controller
         $orders = $this->orderService->paginateForCustomer($request->user(), productType: $productType);
 
         $resolved = collect($orders->items())->map(function (Order $order) use ($request): array {
-            if ($order->external_booking_id) {
-                return BooknowOrderResource::make($order)->resolve($request);
-            }
+            $payload = $order->external_booking_id
+                ? BooknowOrderResource::make($order)->resolve($request)
+                : OrderResource::make($order)->resolve($request);
 
-            return OrderResource::make($order)->resolve($request);
+            return $this->orderShareService->presentForViewer($payload, $request->user(), $order);
         })->all();
 
         return ApiResponse::success(
@@ -123,13 +125,23 @@ class OrderController extends Controller
 
         if ($order->external_booking_id) {
             return ApiResponse::success(
-                BooknowOrderResource::make($order)->resolve($request),
+                $this->orderShareService->presentForViewer(
+                    BooknowOrderResource::make($order)->resolve($request),
+                    $request->user(),
+                    $order,
+                ),
                 'Order fetched successfully.',
             );
         }
 
         return ApiResponse::success(
-            ['order' => OrderResource::make($order)->resolve($request)],
+            [
+                'order' => $this->orderShareService->presentForViewer(
+                    OrderResource::make($order)->resolve($request),
+                    $request->user(),
+                    $order,
+                ),
+            ],
             'Order fetched successfully.',
         );
     }
@@ -172,7 +184,11 @@ class OrderController extends Controller
         );
 
         return ApiResponse::success(
-            BooknowOrderResource::make($result['order'])->resolve($request),
+            $this->orderShareService->presentForViewer(
+                BooknowOrderResource::make($result['order'])->resolve($request),
+                $request->user(),
+                $result['order'],
+            ),
             'Order saved successfully.',
             [
                 'created' => $result['created'],

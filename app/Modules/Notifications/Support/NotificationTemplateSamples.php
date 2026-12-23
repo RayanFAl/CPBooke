@@ -90,6 +90,15 @@ final class NotificationTemplateSamples
             'LOGIN_ALERT' => array_merge($samples, [
                 'deep_link' => '/login',
             ]),
+            'HOME_CONTENT_CAMPAIGN' => array_merge($samples, [
+                'title' => 'Istanbul weekend deal',
+                'title_ar' => 'عرض عطلة إسطنبول',
+                'body' => 'Flights from Tripoli this weekend — tap to explore.',
+                'body_ar' => 'رحلات من طرابلس هذا الأسبوع — اضغط للاستكشاف.',
+                'content_type' => 'offer',
+                'category' => 'flights',
+                'deep_link' => '/flights',
+            ]),
             'APP_UPDATE_AVAILABLE' => array_merge($samples, [
                 'version' => '1.2.0',
                 'version_code' => '120',
@@ -125,7 +134,7 @@ final class NotificationTemplateSamples
             'FLIGHT_SEAT_CHANGED', 'FLIGHT_CLASS_CHANGED', 'FLIGHT_DELAYED', 'FLIGHT_CANCELLED' => 'flight',
             'ORDER_CREATED' => 'order',
             'PAYMENT_REMINDER' => 'payment',
-            'OFFER_ESIM', 'OFFER_INSURANCE', 'OFFER_ESIM_FOR_TRIP', 'OFFER_INSURANCE_FOR_TRIP', 'OFFER_HOTELS_AT_DESTINATION', 'OFFER_CARS_AT_DESTINATION', 'OFFER_RETURN_FLIGHT', 'POST_TRIP_NEXT', 'ABANDONED_FLIGHT_SEARCH', 'PRICE_ALERT_HIT', 'SEAT_ALERT_AVAILABLE', 'SEAT_ALERT_STILL_WATCHING' => 'tag',
+            'OFFER_ESIM', 'OFFER_INSURANCE', 'OFFER_ESIM_FOR_TRIP', 'OFFER_INSURANCE_FOR_TRIP', 'OFFER_HOTELS_AT_DESTINATION', 'OFFER_CARS_AT_DESTINATION', 'OFFER_RETURN_FLIGHT', 'POST_TRIP_NEXT', 'ABANDONED_FLIGHT_SEARCH', 'PRICE_ALERT_HIT', 'SEAT_ALERT_AVAILABLE', 'SEAT_ALERT_STILL_WATCHING', 'HOME_CONTENT_CAMPAIGN', 'LOYALTY_DISCOUNT_CAMPAIGN' => 'tag',
             'DESTINATION_ARRIVAL', 'POST_TRIP_THANKS', 'ORDER_CONFIRMED', 'HOTEL_BOOKING_CONFIRMED', 'HOTEL_CHECKIN_REMINDER_24H', 'INSURANCE_POLICY_ISSUED', 'ESIM_ORDER_CONFIRMED', 'LOYALTY_TIER_CHANGED', 'ACCOUNT_WELCOME_LOYALTY', 'LOYALTY_NEAR_REWARD' => 'success',
             'BOOKING_CANCELLED', 'BOOKING_FAILED', 'HOTEL_BOOKING_CANCELLED', 'HOTEL_BOOKING_MODIFIED', 'HOTEL_CHECKIN_CHANGED', 'HOTEL_CHECKOUT_CHANGED' => 'order',
             default => match ($category) {

@@ -23,6 +23,7 @@ Route::prefix('v1')
         require __DIR__.'/api/v1/orders.php';
         require __DIR__.'/api/v1/partner.php';
         require __DIR__.'/api/v1/pricing.php';
+        require __DIR__.'/api/v1/me.php';
         require __DIR__.'/api/v1/saved-passengers.php';
         require __DIR__.'/api/v1/saved-vehicles.php';
         require __DIR__.'/api/v1/saved-addresses.php';

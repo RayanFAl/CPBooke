@@ -35,13 +35,20 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'seat_preference',
     'meal_preference',
     'is_default',
+    'is_self',
+    'linked_user_id',
+    'pending_linked_user_id',
+    'invite_status',
+    'invite_token',
+    'invite_phone_hash',
+    'invite_expires_at',
     'passport_image_disk',
     'passport_image_path',
     'passport_image_mime',
     'passport_image_size',
     'passport_image_uploaded_at',
 ])]
-#[Hidden(['passport_number_hash', 'phone_hash', 'passport_image_disk', 'passport_image_path', 'passport_image_mime', 'passport_image_size'])]
+#[Hidden(['passport_number_hash', 'phone_hash', 'invite_token', 'invite_phone_hash', 'passport_image_disk', 'passport_image_path', 'passport_image_mime', 'passport_image_size'])]
 class SavedPassenger extends Model
 {
     /** @use HasFactory<SavedPassengerFactory> */
@@ -82,10 +89,22 @@ class SavedPassenger extends Model
             'phone_2' => 'encrypted',
             'phone_3' => 'encrypted',
             'is_default' => 'boolean',
+            'is_self' => 'boolean',
+            'invite_expires_at' => 'datetime',
             'passport_image_size' => 'integer',
             'passport_image_uploaded_at' => 'datetime',
         ];
     }
+
+    public const LINK_SAVED = 'saved';
+
+    public const LINK_PENDING = 'pending';
+
+    public const LINK_LINKED = 'linked';
+
+    public const LINK_INVITED = 'invited';
+
+    public const INVITE_TTL_DAYS = 7;
 
     /**
      * Primary + optional secondary phones for API clients.
@@ -170,6 +189,25 @@ class SavedPassenger extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function linkedUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'linked_user_id');
+    }
+
+    public function pendingLinkedUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'pending_linked_user_id');
+    }
+
+    public function hasActiveInvite(): bool
+    {
+        return $this->invite_status === self::LINK_INVITED
+            && is_string($this->invite_token)
+            && $this->invite_token !== ''
+            && $this->invite_expires_at !== null
+            && $this->invite_expires_at->isFuture();
     }
 
     /**

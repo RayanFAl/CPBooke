@@ -20,6 +20,7 @@ class AuthService
         private readonly TwoFactorService $twoFactorService,
         private readonly LoyaltyService $loyaltyService,
         private readonly ProfileOtpService $profileOtpService,
+        private readonly \App\Modules\Api\SavedPassengers\Services\SavedPassengerLinkService $savedPassengerLinkService,
     ) {
     }
 
@@ -41,6 +42,8 @@ class AuthService
         ]);
 
         event(new Registered($user));
+
+        $this->savedPassengerLinkService->attachInvitesForNewUser($user->refresh());
 
         return $this->tokenService->issueTokenPair(
             $user->refresh(),

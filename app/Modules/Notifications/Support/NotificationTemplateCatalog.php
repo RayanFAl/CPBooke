@@ -686,6 +686,18 @@ final class NotificationTemplateCatalog
                 variables: ['tier_name', 'discount_percentage', 'duration', 'duration_ar', 'deep_link'],
             ),
             self::entry(
+                code: 'HOME_CONTENT_CAMPAIGN',
+                name: 'Home Banner / Offer Campaign',
+                category: NotificationTemplateCategories::OFFERS,
+                description: 'Broadcast when an admin creates an active home banner or offer card and chooses to notify everyone.',
+                subject: '{title}',
+                body: '{body}',
+                arSubject: '{title_ar}',
+                arBody: '{body_ar}',
+                channels: [NotificationChannels::PUSH, NotificationChannels::IN_APP],
+                variables: ['title', 'title_ar', 'body', 'body_ar', 'content_type', 'category', 'deep_link'],
+            ),
+            self::entry(
                 code: 'APP_UPDATE_AVAILABLE',
                 name: 'App Update Available',
                 category: NotificationTemplateCategories::GENERAL,

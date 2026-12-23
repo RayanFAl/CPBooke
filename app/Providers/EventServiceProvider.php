@@ -10,6 +10,7 @@ use App\Modules\Admin\Support\Events\SupportTicketCreated;
 use App\Modules\Admin\Support\Events\SupportTicketReplied;
 use App\Modules\Admin\Support\Events\SupportTicketStatusChanged;
 use App\Modules\Admin\Support\Listeners\SupportEventLoggerListener;
+use App\Modules\Admin\Home\Events\HomeContentCampaignQueued;
 use App\Modules\Loyalty\Events\LoyaltyDiscountCampaignQueued;
 use App\Modules\Loyalty\Events\LoyaltyTierChanged;
 use App\Modules\Loyalty\Listeners\InitializeUserLoyaltyOnRegistrationListener;
@@ -20,6 +21,7 @@ use App\Modules\Notifications\Events\PriceAlertHit;
 use App\Modules\Notifications\Events\SeatAlertAvailable;
 use App\Modules\Notifications\Events\SeatAlertStillWatching;
 use App\Modules\Notifications\Listeners\DispatchExchangeRateUpdatedNotificationListener;
+use App\Modules\Notifications\Listeners\DispatchHomeContentCampaignNotificationListener;
 use App\Modules\Notifications\Listeners\DispatchLoyaltyDiscountCampaignNotificationListener;
 use App\Modules\Notifications\Listeners\DispatchLoyaltyTierChangedNotificationListener;
 use App\Modules\Notifications\Listeners\DispatchSeatAlertNotificationListener;
@@ -134,6 +136,9 @@ class EventServiceProvider extends ServiceProvider
         ],
         LoyaltyDiscountCampaignQueued::class => [
             DispatchLoyaltyDiscountCampaignNotificationListener::class,
+        ],
+        HomeContentCampaignQueued::class => [
+            DispatchHomeContentCampaignNotificationListener::class,
         ],
         CriticalFinanceAnomaliesDetected::class => [
             DispatchSystemNotificationListener::class,

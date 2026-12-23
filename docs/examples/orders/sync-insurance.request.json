@@ -1,0 +1,52 @@
+{
+  "source": "mobile_app",
+  "product_type": "insurance",
+  "status": "confirmed",
+  "currency": "LYD",
+  "grand_total": 150.0,
+  "contact": {
+    "name": "Ahmed Ali",
+    "email": "ahmed@example.com",
+    "phone": "+218900000000"
+  },
+  "provider_booking": {
+    "booking_id": "12",
+    "provider": "booknow_insurance",
+    "order_id": "12",
+    "order_number": "ORD-2026-0002"
+  },
+  "items": [
+    {
+      "type": "insurance",
+      "product_type": "insurance",
+      "product_subtype": "travel",
+      "title": "Travel Insurance · 7 Days",
+      "quantity": 1,
+      "unit_price": 150.0,
+      "item_details": {
+        "item_id": "34",
+        "provider": "albaraka",
+        "ticket_number": "CMP-58737",
+        "report_reference": "ENC789",
+        "zone_id": 1,
+        "zone_name": "Europe",
+        "duration_id": 1,
+        "duration_label": "7 Days",
+        "policy_date_from": "2026-08-01",
+        "policy_date_to": "2026-08-07"
+      }
+    }
+  ],
+  "payment": {
+    "method": "card",
+    "amount": 150.0,
+    "currency": "LYD",
+    "transaction_id": "ins_txn_001"
+  },
+  "metadata": {
+    "source_screen": "mobile_app",
+    "booknow_insurance_item_id": "34",
+    "related_flight_order_id": 123,
+    "related_flight_booking_id": "BN-FLIGHT-ID"
+  }
+}

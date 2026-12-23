@@ -172,6 +172,7 @@ class SyncBundleOrderRequest extends ApiFormRequest
             'passengers.*.passport_number' => ['nullable', 'string', 'max:40'],
             'passengers.*.passport_expiry' => ['nullable', 'date'],
             'passengers.*.passport_issue_country' => ['nullable', 'string', 'max:2'],
+            ...\App\Modules\Api\Orders\Support\PassengerLinkFields::rules(),
             'items' => ['required', 'array', 'min:1'],
             'items.*.type' => ['required', 'string', Rule::in(['flight', 'esim', 'insurance', 'seat', 'ancillary'])],
             'items.*.product_type' => ['required', 'string', 'max:30'],

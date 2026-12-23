@@ -77,6 +77,7 @@ final class NotificationInboxContract
                 'EXCHANGE_RATE_DAILY_BUY_REPORT',
                 'ACCOUNT_WELCOME_LOYALTY',
                 'LOYALTY_DISCOUNT_CAMPAIGN',
+                'HOME_CONTENT_CAMPAIGN',
             ], true) => self::FAMILY_OPERATIONAL,
             default => self::FAMILY_TRANSACTIONAL,
         };
@@ -86,7 +87,7 @@ final class NotificationInboxContract
     {
         $service = strtolower((string) ($payload['service_type'] ?? $payload['product_type'] ?? ''));
 
-        if ($code === '' || in_array($code, ['ORDER_CREATED', 'ORDER_CONFIRMED', 'BOOKING_CANCELLED', 'BOOKING_FAILED'], true)) {
+        if ($code === '' || in_array($code, ['ORDER_CREATED', 'ORDER_CONFIRMED', 'ORDER_SHARED', 'ORDER_STATUS_CHANGED', 'BOOKING_CANCELLED', 'BOOKING_FAILED'], true)) {
             return match ($service) {
                 'flight' => self::CATEGORY_FLIGHTS,
                 'hotel' => self::CATEGORY_HOTELS,
@@ -122,7 +123,7 @@ final class NotificationInboxContract
             $code === 'EXCHANGE_RATE_DAILY_BUY_REPORT' => self::CATEGORY_PAYMENTS,
             str_starts_with($code, 'OFFER_'),
             str_starts_with($code, 'POINTS_'),
-            in_array($code, ['POST_TRIP_NEXT', 'LOYALTY_NEAR_REWARD', 'POST_TRIP_THANKS', 'LOYALTY_TIER_CHANGED', 'LOYALTY_BENEFIT_UNLOCKED', 'ACCOUNT_WELCOME_LOYALTY', 'LOYALTY_DISCOUNT_CAMPAIGN', 'REWARD_AVAILABLE', 'TIER_UPGRADED'], true) => self::CATEGORY_OFFERS,
+            in_array($code, ['POST_TRIP_NEXT', 'LOYALTY_NEAR_REWARD', 'POST_TRIP_THANKS', 'LOYALTY_TIER_CHANGED', 'LOYALTY_BENEFIT_UNLOCKED', 'ACCOUNT_WELCOME_LOYALTY', 'LOYALTY_DISCOUNT_CAMPAIGN', 'HOME_CONTENT_CAMPAIGN', 'REWARD_AVAILABLE', 'TIER_UPGRADED'], true) => self::CATEGORY_OFFERS,
             default => match (true) {
                 str_contains(strtolower($code), 'hotel') => self::CATEGORY_HOTELS,
                 default => self::CATEGORY_PAYMENTS,
@@ -137,7 +138,7 @@ final class NotificationInboxContract
     {
         return collect(array_keys(self::actionMap()))
             ->merge([
-                'ORDER_CREATED', 'ORDER_CONFIRMED', 'FLIGHT_TICKET_ISSUED', 'HOTEL_BOOKING_CONFIRMED',
+                'ORDER_CREATED', 'ORDER_CONFIRMED', 'ORDER_SHARED', 'ORDER_STATUS_CHANGED', 'FLIGHT_TICKET_ISSUED', 'HOTEL_BOOKING_CONFIRMED',
                 'INSURANCE_POLICY_ISSUED', 'ESIM_ORDER_CONFIRMED', 'PAYMENT_SUCCEEDED', 'PAYMENT_FAILED',
                 'PAYMENT_REMINDER', 'PAYMENT_EXPIRED', 'REFUND_ISSUED', 'REFUND_INITIATED', 'REFUND_COMPLETED',
                 'REFUND_FAILED', 'FLIGHT_STATUS_UPDATED', 'FLIGHT_REMINDER_24H', 'FLIGHT_REMINDER_3H',
@@ -240,6 +241,9 @@ final class NotificationInboxContract
             ],
             'LINK_REQUEST_RECEIVED', 'LINK_REQUEST_ACCEPTED', 'LINK_REQUEST_REJECTED' => [
                 self::action('open_linked_accounts', 'Open linked accounts', 'فتح الحسابات المرتبطة', '/linked-accounts'),
+            ],
+            'ORDER_SHARED', 'ORDER_STATUS_CHANGED' => [
+                self::action('view_order', 'View booking', 'عرض الحجز', $orderLink),
             ],
             'PAYMENT_PENDING', 'PAYMENT_REQUIRES_ACTION' => [
                 self::action('complete_payment', 'Complete payment', 'إتمام الدفع', $orderLink),

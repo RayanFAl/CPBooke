@@ -36,6 +36,10 @@ Route::prefix('app')->as('app.')->controller(AppDownloadController::class)->grou
 
 Route::redirect('/download', '/app');
 
+Route::get('/invite/{token}', [\App\Http\Controllers\PassengerInviteController::class, 'show'])
+    ->where('token', '[A-Za-z0-9]+')
+    ->name('passenger.invite.show');
+
 if (app()->environment('local') || config('app.debug')) {
     Route::prefix('_dev/mail-preview')->as('dev.mail.')->controller(\App\Http\Controllers\Dev\MailPreviewController::class)->group(function (): void {
         Route::get('/', 'index')->name('index');

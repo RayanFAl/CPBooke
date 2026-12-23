@@ -15,10 +15,11 @@ class LinkedAccountSearchUserResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
+            'found' => true,
             'id' => (string) $this->resource->id,
+            'user_id' => (string) $this->resource->id,
+            'customer_id' => (string) $this->resource->id,
             'name' => $this->resource->full_name ?: $this->resource->name,
-            'phone' => $this->resource->phone,
-            'email' => $this->resource->email,
             'avatar' => $this->resource->avatarUrl(),
         ];
     }

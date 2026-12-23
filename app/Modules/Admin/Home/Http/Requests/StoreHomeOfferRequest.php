@@ -38,6 +38,7 @@ class StoreHomeOfferRequest extends FormRequest
             'action_payload' => ['nullable'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
             'is_active' => ['sometimes', 'boolean'],
+            'notify_users' => ['sometimes', 'boolean'],
             'starts_at' => ['nullable', 'date'],
             'ends_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
             'platforms' => ['nullable', 'array'],
@@ -49,6 +50,7 @@ class StoreHomeOfferRequest extends FormRequest
     {
         $this->merge([
             'is_active' => $this->boolean('is_active'),
+            'notify_users' => $this->boolean('notify_users'),
         ]);
     }
 

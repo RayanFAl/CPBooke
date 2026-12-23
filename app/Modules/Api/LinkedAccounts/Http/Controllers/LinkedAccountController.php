@@ -158,11 +158,9 @@ class LinkedAccountController extends Controller
         );
 
         if ($user === null) {
-            return ApiResponse::error(
+            return ApiResponse::success(
+                ['found' => false],
                 'No user was found for the provided identifier.',
-                ['identifier' => ['No user was found for the provided identifier.']],
-                'not_found',
-                404,
             );
         }
 

@@ -44,7 +44,10 @@ class SavedPassengerService
                 $this->clearDefaultForUser($user);
             }
 
-            return SavedPassenger::query()->create($data->toAttributes($user->id));
+            $attributes = $data->toAttributes($user->id);
+            $attributes['is_self'] = false;
+
+            return SavedPassenger::query()->create($attributes);
         });
     }
 
@@ -71,6 +74,37 @@ class SavedPassengerService
     public function delete(SavedPassenger $passenger): void
     {
         $passenger->delete();
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    public function upsertSelf(User $user, array $attributes): SavedPassenger
+    {
+        return DB::transaction(function () use ($user, $attributes): SavedPassenger {
+            $passenger = SavedPassenger::query()
+                ->where('user_id', $user->id)
+                ->where('is_self', true)
+                ->first();
+
+            $attributes['user_id'] = $user->id;
+            $attributes['is_self'] = true;
+            $attributes['is_default'] = true;
+            $attributes['linked_user_id'] = null;
+            $attributes['pending_linked_user_id'] = null;
+
+            if ($passenger === null) {
+                $this->clearDefaultForUser($user);
+
+                return SavedPassenger::query()->create($attributes);
+            }
+
+            $this->clearDefaultForUser($user, $passenger->id);
+            $passenger->fill($attributes);
+            $passenger->save();
+
+            return $passenger->refresh();
+        });
     }
 
     public function streamPassportImage(SavedPassenger $passenger): StreamedResponse

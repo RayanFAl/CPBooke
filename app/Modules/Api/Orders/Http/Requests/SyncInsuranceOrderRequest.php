@@ -148,6 +148,7 @@ class SyncInsuranceOrderRequest extends ApiFormRequest
             'passengers.*.type' => ['nullable', 'string', 'max:20'],
             'passengers.*.first_name' => ['nullable', 'string', 'max:120'],
             'passengers.*.last_name' => ['nullable', 'string', 'max:120'],
+            ...\App\Modules\Api\Orders\Support\PassengerLinkFields::rules(),
             'items' => ['required', 'array', 'min:1'],
             'items.*.type' => ['required', 'string', 'max:30'],
             'items.*.product_type' => ['required', 'string', 'max:30'],

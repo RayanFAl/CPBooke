@@ -27,6 +27,7 @@ const form = useForm({
     action_payload: props.banner?.action_payload_json ?? '',
     sort_order: props.banner?.sort_order ?? 0,
     is_active: props.banner?.is_active ?? true,
+    notify_users: !props.banner?.id,
     starts_at: props.banner?.starts_at ?? '',
     ends_at: props.banner?.ends_at ?? '',
     platforms: props.banner?.platforms ?? [],
@@ -192,6 +193,24 @@ const submit = () => {
                     <label class="inline-flex items-center gap-2 text-sm">
                         <input v-model="form.is_active" type="checkbox" class="rounded border-slate-300">
                         {{ t('Active') }}
+                    </label>
+
+                    <label
+                        v-if="!isEdit"
+                        class="flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-700"
+                    >
+                        <input
+                            v-model="form.notify_users"
+                            type="checkbox"
+                            class="mt-0.5 rounded border-slate-300"
+                            :disabled="!form.is_active"
+                        >
+                        <span>
+                            {{ t('Send push notification to everyone about this banner') }}
+                            <span class="mt-0.5 block text-xs text-slate-500">
+                                {{ t('Customers with the app installed will get a push and an in-app notice.') }}
+                            </span>
+                        </span>
                     </label>
 
                     <div class="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">

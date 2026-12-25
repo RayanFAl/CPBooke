@@ -39,7 +39,7 @@ const props = defineProps({
     queue: { type: Object, default: () => ({}) },
 });
 
-const { t } = useAdminLocale();
+const { t, locale, translateText } = useAdminLocale();
 const page = usePage();
 const flashSuccess = computed(() => page.props.flash?.success || '');
 
@@ -112,6 +112,22 @@ const toggleSettings = () => {
         // ignore storage failures
     }
 };
+
+const monthLabel = computed(() => {
+    if (!form.month) {
+        return '';
+    }
+
+    const [year, month] = String(form.month).split('-').map(Number);
+    if (!year || !month) {
+        return form.month;
+    }
+
+    return new Intl.DateTimeFormat(locale.value === 'ar' ? 'ar' : 'en', {
+        month: 'long',
+        year: 'numeric',
+    }).format(new Date(year, month - 1, 1));
+});
 
 const weekdays = computed(() => [
     t('Mon'),
@@ -226,9 +242,15 @@ const runWarmNow = () => {
 
 const formatPrice = (value) => {
     if (value == null) return '—';
-    return Number(value).toLocaleString(undefined, {
+    const formatted = Number(value).toLocaleString(locale.value === 'ar' ? 'ar' : 'en', {
         maximumFractionDigits: 0,
     });
+    const code = String(props.currency || 'LYD').toUpperCase();
+    const text = code === 'LYD'
+        ? (locale.value === 'ar' ? `${formatted} د.ل` : `LYD ${formatted}`)
+        : `${formatted} ${code}`;
+
+    return `\u2066${text}\u2069`;
 };
 
 const cellTone = (cell) => {
@@ -308,19 +330,18 @@ onUnmounted(() => stopPolling());
     >
         <Head :title="t('Flight Calendar')" />
 
-        <section class="flex items-start gap-3 lg:gap-4">
+        <section class="flex items-start gap-3 pb-20 lg:gap-4 lg:pb-0">
             <!-- Main cards (calendar) -->
             <div class="mx-auto min-w-0 max-w-3xl flex-1 space-y-4">
                 <div
                     v-if="flashSuccess"
                     class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800"
                 >
-                    {{ flashSuccess }}
+                    {{ translateText(flashSuccess) }}
                 </div>
 
                 <AgencyProviderCredentialsForm
                     :status-url="route('admin.flight-calendar.provider-status')"
-                    :save-url="route('admin.flight-calendar.provider-credentials')"
                     :test-url="route('admin.flight-calendar.provider-test')"
                 />
 
@@ -449,12 +470,15 @@ onUnmounted(() => stopPolling());
                                 :airports="airports"
                                 :exclude="form.origin"
                             />
-                            <AdminInput
-                                v-model="form.month"
-                                :label="t('Month')"
-                                type="month"
-                                class="[&_input]:h-[42px] [&_input]:py-0"
-                            />
+                            <div class="space-y-1.5">
+                                <AdminInput
+                                    v-model="form.month"
+                                    :label="t('Month')"
+                                    type="month"
+                                    class="[&_input]:h-[42px] [&_input]:py-0"
+                                />
+                                <p class="text-xs text-slate-500">{{ monthLabel }}</p>
+                            </div>
                         </div>
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <AdminButton
@@ -492,13 +516,20 @@ onUnmounted(() => stopPolling());
                 <div class="admin-panel overflow-hidden">
                     <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-5">
                         <div>
-                            <p class="text-sm font-semibold text-slate-900">
-                                {{ filters.origin }}
-                                <span class="mx-1 font-normal text-slate-400">→</span>
-                                {{ filters.destination }}
+                            <p class="text-sm font-semibold text-slate-900" dir="ltr">
+                                <template v-if="locale === 'ar'">
+                                    {{ filters.destination }}
+                                    <span class="mx-1 font-normal text-slate-400">←</span>
+                                    {{ filters.origin }}
+                                </template>
+                                <template v-else>
+                                    {{ filters.origin }}
+                                    <span class="mx-1 font-normal text-slate-400">→</span>
+                                    {{ filters.destination }}
+                                </template>
                             </p>
                             <p class="mt-0.5 text-xs text-slate-500">
-                                {{ filters.month }} · {{ currency }} · {{ t('economy') }}
+                                {{ filters.month }} · {{ currency === 'LYD' && locale === 'ar' ? 'د.ل' : currency }} · {{ t('economy') }}
                                 · {{ t('cache') }} {{ calendarTtlLabel }}
                             </p>
                         </div>
@@ -515,7 +546,7 @@ onUnmounted(() => stopPolling());
                             <div
                                 v-for="(label, idx) in weekdays"
                                 :key="`${label}-${idx}`"
-                                class="py-1 text-center text-[10px] font-medium uppercase tracking-wide text-slate-400"
+                                class="py-1 text-center text-[10px] font-medium text-slate-400"
                             >
                                 {{ label }}
                             </div>
@@ -536,7 +567,7 @@ onUnmounted(() => stopPolling());
                                         {{ cell.day }}
                                         <span
                                             v-if="currentSearchDate === cell.date"
-                                            class="ml-0.5 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-[#2f6db8]"
+                                            class="ms-0.5 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-[#2f6db8]"
                                         />
                                     </div>
                                     <div
@@ -579,7 +610,7 @@ onUnmounted(() => stopPolling());
                     @click="toggleSettings"
                 >
                     <span
-                        class="text-[10px] font-semibold uppercase tracking-wider"
+                        class="text-[10px] font-semibold "
                         style="writing-mode: vertical-rl; transform: rotate(180deg);"
                     >
                         {{ t('Cache') }}

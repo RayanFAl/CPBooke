@@ -198,8 +198,11 @@ class FeaturedAirportService
                 'iata_code',
                 'icao_code',
                 'name_en',
+                'name_ar',
                 'city_en',
+                'city_ar',
                 'country_name_en',
+                'country_name_ar',
                 'country_iso2',
             ])
             ->where(function ($builder) use ($search): void {

@@ -11,6 +11,7 @@ use App\Modules\Settings\Services\SystemSettingsService;
 use App\Support\Rbac\RbacRegistry;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class SystemSettingsTest extends TestCase
@@ -212,6 +213,8 @@ class SystemSettingsTest extends TestCase
         $this->assertSame('new-sms-token', $settings->sms_token);
         $this->assertSame('https://wa.example.test/send', $settings->whatsapp_endpoint);
         $this->assertSame('old-wa-token', $settings->whatsapp_token);
+        $this->assertTokenStoredEncrypted('sms_token', 'new-sms-token');
+        $this->assertTokenStoredEncrypted('whatsapp_token', 'old-wa-token');
 
         $service = app(SystemSettingsService::class);
         $service->forgetCache();
@@ -307,7 +310,7 @@ class SystemSettingsTest extends TestCase
 
         $this->actingAs($actor)
             ->put(route('admin.settings.update'), [
-                'section' => 'integrations',
+                'section' => 'credentials',
                 'hotel_provider_base_url' => 'https://agency.example.test/agency/median/api/v1',
                 'hotel_provider_token' => 'settings-hotel-token',
                 'default_currency' => 'LYD',
@@ -319,6 +322,7 @@ class SystemSettingsTest extends TestCase
         $settings = SystemSetting::query()->firstOrFail();
         $this->assertSame('https://agency.example.test/agency/median/api/v1', $settings->hotel_provider_base_url);
         $this->assertSame('settings-hotel-token', $settings->hotel_provider_token);
+        $this->assertTokenStoredEncrypted('hotel_provider_token', 'settings-hotel-token');
 
         $service = app(SystemSettingsService::class);
         $service->forgetCache();
@@ -469,5 +473,37 @@ class SystemSettingsTest extends TestCase
 
         $this->assertSame('50.00', $resolved['commission_amount']);
         $this->assertSame('150.00', $resolved['supplier_cost']);
+    }
+
+    public function test_existing_plaintext_channel_tokens_are_encrypted_by_migration(): void
+    {
+        SystemSetting::query()->create(SystemSetting::defaultAttributes());
+
+        DB::table('system_settings')->update([
+            'sms_token' => 'legacy-sms-token',
+            'whatsapp_token' => 'legacy-wa-token',
+            'hotel_provider_token' => 'legacy-hotel-token',
+        ]);
+
+        $migration = require database_path('migrations/2026_12_25_120000_encrypt_system_setting_tokens.php');
+        $migration->up();
+        $migration->up();
+
+        $settings = SystemSetting::query()->firstOrFail();
+        $this->assertSame('legacy-sms-token', $settings->sms_token);
+        $this->assertSame('legacy-wa-token', $settings->whatsapp_token);
+        $this->assertSame('legacy-hotel-token', $settings->hotel_provider_token);
+        $this->assertTokenStoredEncrypted('sms_token', 'legacy-sms-token');
+        $this->assertTokenStoredEncrypted('whatsapp_token', 'legacy-wa-token');
+        $this->assertTokenStoredEncrypted('hotel_provider_token', 'legacy-hotel-token');
+    }
+
+    private function assertTokenStoredEncrypted(string $column, string $plaintext): void
+    {
+        $stored = DB::table('system_settings')->value($column);
+
+        $this->assertIsString($stored);
+        $this->assertNotSame($plaintext, $stored);
+        $this->assertStringNotContainsString($plaintext, $stored);
     }
 }

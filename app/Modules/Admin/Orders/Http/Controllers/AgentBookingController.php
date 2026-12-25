@@ -7,7 +7,6 @@ use App\Models\User;
 use App\Modules\Admin\Home\Services\AdminHotelLookupService;
 use App\Modules\Admin\Orders\Http\Requests\StoreAgentBookingRequest;
 use App\Modules\Admin\Orders\Services\AgentBookingService;
-use App\Modules\Admin\Settings\Services\SystemSettingsAdminService;
 use App\Modules\Settings\Services\SystemSettingsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -22,7 +21,6 @@ class AgentBookingController
         private readonly AgentBookingService $agentBookingService,
         private readonly AdminHotelLookupService $hotelLookupService,
         private readonly SystemSettingsService $systemSettingsService,
-        private readonly SystemSettingsAdminService $systemSettingsAdminService,
     ) {
     }
 
@@ -109,58 +107,14 @@ class AgentBookingController
         ]);
     }
 
-    public function hotelStoreCredentials(Request $request): JsonResponse
+    public function hotelStoreCredentials(): JsonResponse
     {
         Gate::authorize('orders.agent-book');
 
-        $validated = $request->validate([
-            'hotel_provider_base_url' => ['required', 'string', 'max:500'],
-            'hotel_provider_token' => ['nullable', 'string', 'max:2000'],
-            'provider_api_ssl_verify' => ['sometimes', 'boolean'],
-            'provider_api_timeout' => ['sometimes', 'integer', 'min:5', 'max:180'],
-            'clear_hotel_provider_token' => ['sometimes', 'boolean'],
-        ]);
-
-        $token = trim((string) ($validated['hotel_provider_token'] ?? ''));
-        $clearToken = (bool) ($validated['clear_hotel_provider_token'] ?? false);
-        $tokenAlreadySet = $this->systemSettingsService->hotelProviderToken() !== null;
-
-        if (! $clearToken && $token === '' && ! $tokenAlreadySet) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Agency token is required.',
-            ], 422);
-        }
-
-        $payload = [
-            'hotel_provider_base_url' => rtrim((string) $validated['hotel_provider_base_url'], '/'),
-            'provider_api_ssl_verify' => array_key_exists('provider_api_ssl_verify', $validated)
-                ? (bool) $validated['provider_api_ssl_verify']
-                : $this->systemSettingsService->providerApiSslVerify(),
-            'provider_api_timeout' => array_key_exists('provider_api_timeout', $validated)
-                ? (int) $validated['provider_api_timeout']
-                : $this->systemSettingsService->providerApiTimeout(),
-        ];
-
-        if ($clearToken) {
-            $payload['clear_hotel_provider_token'] = true;
-        } elseif ($token !== '') {
-            $payload['hotel_provider_token'] = $token;
-        }
-
-        $this->systemSettingsAdminService->update($request->user(), $payload);
-
         return response()->json([
-            'success' => true,
-            'message' => 'Hotel provider credentials saved.',
-            'data' => [
-                'configured' => $this->hotelLookupService->isConfigured(),
-                'base_url' => $this->systemSettingsService->hotelProviderBaseUrl(),
-                'token_set' => $this->systemSettingsService->hotelProviderToken() !== null,
-                'ssl_verify' => $this->systemSettingsService->providerApiSslVerify(),
-                'timeout' => $this->systemSettingsService->providerApiTimeout(),
-            ],
-        ]);
+            'success' => false,
+            'message' => 'Save the agency link and token in Settings.',
+        ], 403);
     }
 
     public function hotelCities(Request $request): JsonResponse

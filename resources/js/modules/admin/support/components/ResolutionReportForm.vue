@@ -59,7 +59,7 @@ const submit = () => {
                 <h3 class="text-lg font-semibold text-slate-950">{{ t('Resolution Report Form') }}</h3>
                 <p class="mt-1 text-sm text-slate-500">{{ t('Capture the real cause, final actions, and ticket outcome before marking the case complete.') }}</p>
             </div>
-            <span class="inline-flex rounded-full bg-[#2f6db8]/5 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-[#2f6db8]">
+            <span class="inline-flex rounded-full bg-[#2f6db8]/5 px-3 py-1 text-xs font-semibold  text-[#2f6db8]">
                 {{ report ? t('Update') : t('Required For Close') }}
             </span>
         </div>
@@ -124,7 +124,7 @@ const submit = () => {
         </div>
 
         <div class="flex items-center justify-end gap-3">
-            <button type="submit" class="inline-flex items-center justify-center rounded-2xl bg-slate-950 px-4 py-3 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-60" :disabled="form.processing">
+            <button type="submit" class="inline-flex items-center justify-center rounded-2xl bg-[#2f6db8] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#255991] disabled:opacity-60" :disabled="form.processing">
                 {{ report ? t('Update Resolution Report') : t('Save Resolution Report') }}
             </button>
         </div>

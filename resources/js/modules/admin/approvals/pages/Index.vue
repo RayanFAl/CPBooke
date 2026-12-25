@@ -12,7 +12,7 @@ const props = defineProps({
     statuses: { type: Array, default: () => [] },
 });
 
-const { t } = useAdminLocale();
+const { t, formatMoney } = useAdminLocale();
 const rejectingId = ref(null);
 
 const filterForm = reactive({
@@ -75,7 +75,7 @@ const submitReject = () => {
     });
 };
 
-const formatType = (type) => type.replaceAll('_', ' ');
+const formatType = (type) => t(type);
 
 const snapshotLine = (approval) => {
     const snapshot = approval.snapshot ?? {};
@@ -87,19 +87,19 @@ const snapshotLine = (approval) => {
     const parts = [];
 
     if (snapshot.selling_price != null) {
-        parts.push(`${t('Sell')}: ${snapshot.selling_price}`);
+        parts.push(`${t('Sell')}: ${formatMoney(snapshot.selling_price, snapshot.currency)}`);
     }
 
     if (snapshot.supplier_cost != null) {
-        parts.push(`${t('Cost')}: ${snapshot.supplier_cost}`);
+        parts.push(`${t('Cost')}: ${formatMoney(snapshot.supplier_cost, snapshot.currency)}`);
     }
 
     if (snapshot.profit_amount != null) {
-        parts.push(`${t('Profit')}: ${snapshot.profit_amount}`);
+        parts.push(`${t('Profit')}: ${formatMoney(snapshot.profit_amount, snapshot.currency)}`);
     }
 
     if (snapshot.balance_before != null) {
-        parts.push(`${t('Wallet')}: ${snapshot.balance_before}`);
+        parts.push(`${t('Wallet')}: ${formatMoney(snapshot.balance_before, snapshot.currency)}`);
     }
 
     return parts.join(' · ') || '—';
@@ -117,13 +117,13 @@ const snapshotLine = (approval) => {
             <form class="flex flex-col gap-3 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm md:flex-row" @submit.prevent="applyFilters">
                 <select v-model="filterForm.status" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
                     <option value="all">{{ t('All statuses') }}</option>
-                    <option v-for="status in statuses" :key="status" :value="status">{{ status }}</option>
+                    <option v-for="status in statuses" :key="status" :value="status">{{ t(status) }}</option>
                 </select>
                 <select v-model="filterForm.type" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
                     <option value="">{{ t('All types') }}</option>
                     <option v-for="type in types" :key="type" :value="type">{{ formatType(type) }}</option>
                 </select>
-                <button type="submit" class="rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800">
+                <button type="submit" class="rounded-xl bg-[#2f6db8] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#255991]">
                     {{ t('Filter') }}
                 </button>
             </form>
@@ -131,7 +131,7 @@ const snapshotLine = (approval) => {
             <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
                 <div class="overflow-x-auto">
                     <table class="admin-data-table min-w-full divide-y divide-slate-200 text-sm">
-                    <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <thead class="bg-slate-50 text-xs font-semibold text-slate-500">
                         <tr>
                             <th class="px-4 py-3">#</th>
                             <th class="px-4 py-3">{{ t('Type') }}</th>
@@ -160,8 +160,8 @@ const snapshotLine = (approval) => {
                             <td class="px-4 py-3 text-xs text-slate-600">{{ snapshotLine(approval) }}</td>
                             <td class="px-4 py-3 text-slate-700">{{ approval.requested_by }}</td>
                             <td class="px-4 py-3">
-                                <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium uppercase tracking-wide text-slate-700">
-                                    {{ approval.status }}
+                                <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
+                                    {{ t(approval.status) }}
                                 </span>
                                 <p v-if="approval.execution_error" class="mt-1 text-xs text-rose-600">{{ approval.execution_error }}</p>
                             </td>

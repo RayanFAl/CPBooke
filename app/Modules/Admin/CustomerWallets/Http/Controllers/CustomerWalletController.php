@@ -116,7 +116,7 @@ class CustomerWalletController
                 'customerWallet' => $customerWallet,
                 'receipt' => $transaction->id,
             ])
-            ->with('success', $transaction->adminTopUpSummary() ?: 'Wallet top-up recorded.');
+            ->with('success', 'Wallet top-up recorded.');
     }
 
     public function debit(DebitCustomerWalletRequest $request, CustomerWallet $customerWallet): RedirectResponse
@@ -128,7 +128,12 @@ class CustomerWalletController
                 $customerWallet,
                 $data['amount'],
                 $request->user(),
-                ['description' => $data['note'] ?? null],
+                [
+                    'description' => $data['note'] ?? null,
+                    'metadata' => [
+                        'note' => filled($data['note'] ?? null) ? $data['note'] : null,
+                    ],
+                ],
             );
         } catch (InsufficientCustomerWalletBalanceException $exception) {
             throw ValidationException::withMessages([
@@ -245,7 +250,7 @@ class CustomerWalletController
                 'customerWallet' => $transaction->customer_wallet_id,
                 'receipt' => $transaction->id,
             ])
-            ->with('success', $transaction->adminTopUpSummary() ?: 'Wallet top-up recorded.');
+            ->with('success', 'Wallet top-up recorded.');
     }
 
     public function printTransaction(CustomerWallet $customerWallet, CustomerWalletTransaction $transaction): View
@@ -371,6 +376,9 @@ class CustomerWalletController
             'reason_label' => $transaction->reason()
                 ? CustomerWalletTransaction::adminCreditReasonLabel($transaction->reason())
                 : null,
+            'reason_label_ar' => $transaction->reason()
+                ? $this->reasonLabelAr($transaction->reason())
+                : null,
             'note' => $transaction->note(),
             'description' => $transaction->description,
             'summary' => $transaction->adminTopUpSummary(),
@@ -400,7 +408,7 @@ class CustomerWalletController
     {
         return match ($type) {
             CustomerWalletTransaction::TYPE_ADMIN_CREDIT => 'شحن من الإدارة',
-            CustomerWalletTransaction::TYPE_ADMIN_DEBIT => 'خصم إداري',
+            CustomerWalletTransaction::TYPE_ADMIN_DEBIT => 'خصم من الإدارة',
             CustomerWalletTransaction::TYPE_BOOKING => 'حجز',
             CustomerWalletTransaction::TYPE_REFUND => 'استرداد',
             CustomerWalletTransaction::TYPE_CREDIT => 'إضافة',
@@ -408,6 +416,18 @@ class CustomerWalletController
             CustomerWalletTransaction::TYPE_BONUS => 'مكافأة',
             CustomerWalletTransaction::TYPE_ADJUSTMENT => 'تسوية',
             default => $type,
+        };
+    }
+
+    private function reasonLabelAr(string $reason): string
+    {
+        return match ($reason) {
+            CustomerWalletTransaction::REASON_CASH_RECEIVED => 'نقد مستلم',
+            CustomerWalletTransaction::REASON_BANK_TRANSFER => 'تحويل بنكي',
+            CustomerWalletTransaction::REASON_COMPENSATION => 'تعويض',
+            CustomerWalletTransaction::REASON_PROMOTIONAL => 'رصيد ترويجي',
+            CustomerWalletTransaction::REASON_CORRECTION => 'تصحيح رصيد',
+            default => 'أخرى',
         };
     }
 

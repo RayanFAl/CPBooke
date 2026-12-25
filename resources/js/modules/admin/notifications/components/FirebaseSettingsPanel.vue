@@ -81,7 +81,7 @@ const restoreFirebase = () => {
                 <div class="min-w-0">
                     <h2 class="text-base font-semibold text-slate-950">{{ t('Firebase Settings') }}</h2>
                     <p class="mt-1 text-sm text-slate-600">
-                        {{ t('Configure FCM credentials used for push delivery.') }}
+                        {{ t('Upload the Firebase file so phone notifications can be sent.') }}
                     </p>
                 </div>
 
@@ -98,11 +98,11 @@ const restoreFirebase = () => {
 
             <dl class="mt-5 grid gap-3 sm:grid-cols-2">
                 <div class="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3">
-                    <dt class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">{{ t('Project') }}</dt>
+                    <dt class="text-xs font-semibold  text-slate-400">{{ t('Project') }}</dt>
                     <dd class="mt-1 truncate text-sm font-medium text-slate-900">{{ projectLabel }}</dd>
                 </div>
                 <div class="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3">
-                    <dt class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">{{ t('Service account') }}</dt>
+                    <dt class="text-xs font-semibold  text-slate-400">{{ t('Service account') }}</dt>
                     <dd class="mt-1 truncate text-sm font-medium text-slate-900">{{ accountLabel }}</dd>
                 </div>
             </dl>

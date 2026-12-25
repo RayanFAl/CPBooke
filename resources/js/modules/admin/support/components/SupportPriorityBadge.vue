@@ -27,7 +27,7 @@ const labelByPriority = {
 
 <template>
     <span
-        class="inline-flex rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em]"
+        class="inline-flex shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold"
         :class="paletteByPriority[priority] ?? 'bg-slate-100 text-slate-700'"
     >
         {{ t(labelByPriority[priority] ?? priority) }}

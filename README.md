@@ -1,6 +1,10 @@
 # CPBooke
 
-Admin Control Panel foundation for the Booke platform.
+لوحة تحكم Booke لتشغيل الحجوزات والدعم والمالية ومحتوى التطبيق.
+
+الوثائق الوظيفية: [`docs/control-panel.md`](docs/control-panel.md)
+
+دليل التشغيل للموظفين: [`docs/staff-operations.md`](docs/staff-operations.md)
 
 ## Stack
 

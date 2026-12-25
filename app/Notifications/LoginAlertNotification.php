@@ -2,7 +2,7 @@
 
 namespace App\Notifications;
 
-use Illuminate\Notifications\Messages\MailMessage;
+use App\Mail\SecurityAlertMail;
 use Illuminate\Notifications\Notification;
 
 class LoginAlertNotification extends Notification
@@ -23,18 +23,17 @@ class LoginAlertNotification extends Notification
         return ['mail'];
     }
 
-    public function toMail(object $notifiable): MailMessage
+    public function toMail(object $notifiable): SecurityAlertMail
     {
-        $mail = (new MailMessage)
-            ->subject($this->title)
-            ->greeting(__('Hello :name', ['name' => $notifiable->name ?? '']))
-            ->line($this->body)
-            ->line(__('Device: :device', ['device' => $this->deviceName !== '' ? $this->deviceName : 'Unknown']));
-
-        if ($this->ip) {
-            $mail->line(__('IP address: :ip', ['ip' => $this->ip]));
-        }
-
-        return $mail->line(__('If this was not you, change your password immediately and review active sessions.'));
+        return new SecurityAlertMail(
+            SecurityAlertMail::VARIANT_LOGIN,
+            (string) ($notifiable->full_name ?? $notifiable->name ?? ''),
+            is_string($notifiable->preferred_locale ?? null) ? $notifiable->preferred_locale : null,
+            [
+                'device_name' => $this->deviceName,
+                'ip' => $this->ip,
+                'cta_url' => rtrim((string) config('app.url'), '/'),
+            ],
+        );
     }
 }

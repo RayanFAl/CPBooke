@@ -440,7 +440,7 @@ onBeforeUnmount(() => {
                         <div class="rounded-[1.75rem] border border-slate-200 bg-white p-5 shadow-sm">
                             <div class="flex items-center justify-between gap-3">
                                 <div>
-                                    <p class="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-700">{{ t('Inbox') }}</p>
+                                    <p class="text-xs font-semibold  text-cyan-700">{{ t('Inbox') }}</p>
                                     <h3 class="mt-2 text-lg font-semibold text-slate-950">{{ t('Your conversations') }}</h3>
                                 </div>
                                 <AdminButton size="sm" @click="selectedTicketId = null">
@@ -486,7 +486,7 @@ onBeforeUnmount(() => {
                     <section class="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm">
                         <div v-if="isCreatingNewConversation" class="p-6 sm:p-8">
                             <div class="max-w-2xl">
-                                <p class="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-700">{{ t('Start Support Chat') }}</p>
+                                <p class="text-xs font-semibold  text-cyan-700">{{ t('Start Support Chat') }}</p>
                                 <h3 class="mt-2 text-2xl font-semibold text-slate-950">{{ t('Open a new conversation') }}</h3>
                                 <p class="mt-3 text-sm leading-6 text-slate-600">{{ t('This creates or reuses your live support ticket through the same support API used by the mobile client.') }}</p>
                             </div>
@@ -531,7 +531,7 @@ onBeforeUnmount(() => {
                         <div v-else class="flex h-[72vh] flex-col">
                             <div class="border-b border-slate-200 bg-slate-50 px-6 py-5">
                                 <div>
-                                    <p class="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-700">{{ t('Active Chat') }}</p>
+                                    <p class="text-xs font-semibold  text-cyan-700">{{ t('Active Chat') }}</p>
                                     <h3 class="mt-2 text-xl font-semibold text-slate-950">{{ selectedTicketRecord?.subject }}</h3>
                                     <p class="mt-2 text-sm text-slate-500">{{ selectedTicketRecord?.code }} · {{ statusLabel(selectedTicketRecord?.status) }}</p>
                                 </div>

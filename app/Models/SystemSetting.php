@@ -66,6 +66,9 @@ class SystemSetting extends Model
             'settings_version' => 'integer',
             'mail_port' => 'integer',
             'mail_password' => 'encrypted',
+            'sms_token' => 'encrypted',
+            'whatsapp_token' => 'encrypted',
+            'hotel_provider_token' => 'encrypted',
             'metadata' => 'array',
         ];
     }

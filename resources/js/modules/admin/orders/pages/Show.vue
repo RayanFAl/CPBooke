@@ -427,11 +427,24 @@ const formatMoney = (amount, currency = null) => {
         return t('Restricted');
     }
 
-    return new Intl.NumberFormat(locale.value, {
-        style: 'currency',
-        currency: currency || defaultCurrency.value,
+    const code = currency || defaultCurrency.value || 'LYD';
+    const formatted = new Intl.NumberFormat(locale.value === 'ar' ? 'ar' : 'en', {
+        minimumFractionDigits: code === 'LYD' ? 3 : 2,
+        maximumFractionDigits: code === 'LYD' ? 3 : 2,
     }).format(Number(amount));
+
+    if (code === 'LYD') {
+        return isolateMoney(locale.value === 'ar' ? `${formatted} د.ل` : `LYD ${formatted}`);
+    }
+
+    if (code === 'USD') {
+        return isolateMoney(locale.value === 'ar' ? `${formatted} $` : `$${formatted}`);
+    }
+
+    return isolateMoney(`${formatted} ${code}`);
 };
+
+const isolateMoney = (value) => `\u2066${value}\u2069`;
 
 const prettyJson = (payload) => JSON.stringify(payload ?? {}, null, 2);
 
@@ -567,7 +580,7 @@ const handleTicketAction = ({ action }) => {
 
     <AdminLayout
         :title="order.booking_reference || `${t('Order')} #${order.id}`"
-        description="Review booking details, financials, timeline, and operational actions."
+        description="Booking details, payment, and actions."
         :breadcrumbs="orderBreadcrumbs"
     >
         <section class="space-y-4">
@@ -597,7 +610,7 @@ const handleTicketAction = ({ action }) => {
                                 <span class="mx-1.5 text-slate-300">·</span>
                                 <span>{{ providerDisplay.name }}</span>
                                 <span v-if="canViewFinancials" class="mx-1.5 text-slate-300">·</span>
-                                <span v-if="canViewFinancials" class="tabular-nums font-medium text-slate-900">
+                                <span v-if="canViewFinancials" class="tabular-nums font-medium text-slate-900" dir="ltr">
                                     {{ formatMoney(order.total_amount, order.currency) }}
                                 </span>
                             </p>
@@ -616,7 +629,7 @@ const handleTicketAction = ({ action }) => {
                             <Link
                                 v-if="canViewSupport"
                                 :href="supportCreateLink"
-                                class="inline-flex items-center rounded-xl bg-[#255991] px-3.5 py-2 text-sm font-medium text-white transition hover:bg-[#2f6db8]"
+                                class="inline-flex items-center rounded-xl bg-[#2f6db8] px-3.5 py-2 text-sm font-medium text-white transition hover:bg-[#255991]"
                             >
                                 {{ t('New ticket') }}
                             </Link>
@@ -720,7 +733,7 @@ const handleTicketAction = ({ action }) => {
                     </div>
 
                     <div v-if="order.error_message" class="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-rose-700">{{ t('Error message') }}</p>
+                        <p class="text-xs font-semibold  text-rose-700">{{ t('Error message') }}</p>
                         <p class="mt-1 text-sm text-rose-800">{{ order.error_message }}</p>
                     </div>
                 </div>
@@ -732,7 +745,7 @@ const handleTicketAction = ({ action }) => {
                             :key="tab.id"
                             type="button"
                             class="shrink-0 rounded-xl px-3.5 py-2 text-sm font-medium transition"
-                            :class="activeTab === tab.id ? 'bg-slate-950 text-white shadow-sm' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'"
+                            :class="activeTab === tab.id ? 'bg-[#2f6db8] text-white shadow-sm' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'"
                             :aria-current="activeTab === tab.id ? 'page' : undefined"
                             @click="changeTab(tab.id)"
                         >
@@ -748,15 +761,15 @@ const handleTicketAction = ({ action }) => {
                         <h2 class="text-base font-semibold text-slate-950">{{ t('Order summary') }}</h2>
                         <dl class="mt-4 grid gap-3 sm:grid-cols-2">
                             <div>
-                                <dt class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ t('Booking reference') }}</dt>
+                                <dt class="text-xs font-semibold  text-slate-500">{{ t('Booking reference') }}</dt>
                                 <dd class="mt-1 text-sm font-medium text-slate-900">{{ order.booking_reference || `#${order.id}` }}</dd>
                             </div>
                             <div>
-                                <dt class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ t('Service') }}</dt>
+                                <dt class="text-xs font-semibold  text-slate-500">{{ t('Service') }}</dt>
                                 <dd class="mt-1 text-sm text-slate-900">{{ serviceTypeLabel }}</dd>
                             </div>
                             <div>
-                                <dt class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ t('Customer') }}</dt>
+                                <dt class="text-xs font-semibold  text-slate-500">{{ t('Customer') }}</dt>
                                 <dd class="mt-1 text-sm text-slate-900">
                                     <button type="button" class="font-medium hover:text-[#2f6db8]" @click="openCustomerDrawer">
                                         {{ order.customer?.name || '—' }}
@@ -765,25 +778,25 @@ const handleTicketAction = ({ action }) => {
                                 </dd>
                             </div>
                             <div>
-                                <dt class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ t('Created') }}</dt>
+                                <dt class="text-xs font-semibold  text-slate-500">{{ t('Created') }}</dt>
                                 <dd class="mt-1 text-sm text-slate-900">{{ formatDateTime(order.created_at) }}</dd>
                             </div>
                             <div>
-                                <dt class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ t('Order status') }}</dt>
+                                <dt class="text-xs font-semibold  text-slate-500">{{ t('Order status') }}</dt>
                                 <dd class="mt-1"><OrderStatusBadge :status="order.status" /></dd>
                             </div>
                             <div>
-                                <dt class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ t('Payment status') }}</dt>
+                                <dt class="text-xs font-semibold  text-slate-500">{{ t('Payment status') }}</dt>
                                 <dd class="mt-1"><PaymentStatusBadge :status="order.payment_status" /></dd>
                             </div>
                             <div v-if="canViewFinancials">
-                                <dt class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ t('Total amount') }}</dt>
+                                <dt class="text-xs font-semibold  text-slate-500">{{ t('Total amount') }}</dt>
                                 <dd class="mt-1 text-sm font-semibold tabular-nums text-slate-950">
                                     {{ formatMoney(order.total_amount, order.currency) }}
                                 </dd>
                             </div>
                             <div>
-                                <dt class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ t('Ticket number') }}</dt>
+                                <dt class="text-xs font-semibold  text-slate-500">{{ t('Ticket number') }}</dt>
                                 <dd class="mt-1 font-mono text-sm text-slate-900">{{ order.ticket_number || '—' }}</dd>
                             </div>
                         </dl>
@@ -859,7 +872,7 @@ const handleTicketAction = ({ action }) => {
                     <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                         <div>
                             <h3 class="text-base font-semibold text-slate-950">{{ t('Financial Summary') }}</h3>
-                            <p class="mt-1 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">{{ t('Net Amount') }}</p>
+                            <p class="mt-1 text-xs font-semibold  text-slate-500">{{ t('Net Amount') }}</p>
                             <p class="mt-1 text-2xl font-semibold tabular-nums text-slate-950">
                                 {{ formatMoney(order.financial_insight?.net_amount, order.financial_insight?.currency) }}
                             </p>
@@ -868,27 +881,27 @@ const handleTicketAction = ({ action }) => {
 
                     <dl class="mt-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
                         <div class="rounded-xl bg-slate-50 px-3 py-2.5">
-                            <dt class="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">{{ t('Selling price') }}</dt>
+                            <dt class="text-[11px] font-semibold  text-slate-500">{{ t('Selling price') }}</dt>
                             <dd class="mt-1 text-sm tabular-nums text-slate-900">{{ formatMoney(order.selling_price ?? order.total_amount, order.currency) }}</dd>
                         </div>
                         <div class="rounded-xl bg-slate-50 px-3 py-2.5">
-                            <dt class="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">{{ t('Supplier cost') }}</dt>
+                            <dt class="text-[11px] font-semibold  text-slate-500">{{ t('Supplier cost') }}</dt>
                             <dd class="mt-1 text-sm tabular-nums text-slate-900">{{ formatMoney(order.supplier_cost, order.currency) }}</dd>
                         </div>
                         <div class="rounded-xl bg-slate-50 px-3 py-2.5">
-                            <dt class="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">{{ t('Commission') }}</dt>
+                            <dt class="text-[11px] font-semibold  text-slate-500">{{ t('Commission') }}</dt>
                             <dd class="mt-1 text-sm tabular-nums text-slate-900">{{ formatMoney(order.commission_amount, order.currency) }}</dd>
                         </div>
                         <div class="rounded-xl bg-slate-50 px-3 py-2.5">
-                            <dt class="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">{{ t('Markup') }}</dt>
+                            <dt class="text-[11px] font-semibold  text-slate-500">{{ t('Markup') }}</dt>
                             <dd class="mt-1 text-sm tabular-nums text-slate-900">{{ formatMoney(order.markup_amount, order.currency) }}</dd>
                         </div>
                         <div class="rounded-xl bg-slate-50 px-3 py-2.5">
-                            <dt class="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">{{ t('Profit') }}</dt>
+                            <dt class="text-[11px] font-semibold  text-slate-500">{{ t('Profit') }}</dt>
                             <dd class="mt-1 text-sm font-semibold tabular-nums text-emerald-700">{{ formatMoney(order.profit_amount, order.currency) }}</dd>
                         </div>
                         <div class="rounded-xl bg-slate-50 px-3 py-2.5">
-                            <dt class="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">{{ t('Margin') }}</dt>
+                            <dt class="text-[11px] font-semibold  text-slate-500">{{ t('Margin') }}</dt>
                             <dd class="mt-1 text-sm tabular-nums text-slate-900">{{ order.margin_percent != null ? `${order.margin_percent}%` : '—' }}</dd>
                         </div>
                     </dl>
@@ -933,17 +946,17 @@ const handleTicketAction = ({ action }) => {
                     <div class="mt-4 space-y-3">
                         <details class="group rounded-xl border border-slate-200 bg-slate-50 p-3.5">
                             <summary class="cursor-pointer list-none text-sm font-semibold text-slate-950">{{ t('Service payload JSON') }}</summary>
-                            <pre class="mt-3 overflow-x-auto rounded-xl bg-slate-950 p-3 text-xs leading-5 text-slate-100">{{ prettyJson(order.details) }}</pre>
+                            <pre class="mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white p-3 text-xs leading-5 text-slate-800">{{ prettyJson(order.details) }}</pre>
                         </details>
 
                         <details class="group rounded-xl border border-slate-200 bg-slate-50 p-3.5">
                             <summary class="cursor-pointer list-none text-sm font-semibold text-slate-950">{{ t('Provider request payload') }}</summary>
-                            <pre class="mt-3 overflow-x-auto rounded-xl bg-slate-950 p-3 text-xs leading-5 text-slate-100">{{ prettyJson(order.request_payload) }}</pre>
+                            <pre class="mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white p-3 text-xs leading-5 text-slate-800">{{ prettyJson(order.request_payload) }}</pre>
                         </details>
 
                         <details class="group rounded-xl border border-slate-200 bg-slate-50 p-3.5">
                             <summary class="cursor-pointer list-none text-sm font-semibold text-slate-950">{{ t('Provider response payload') }}</summary>
-                            <pre class="mt-3 overflow-x-auto rounded-xl bg-slate-950 p-3 text-xs leading-5 text-slate-100">{{ prettyJson(order.response_payload) }}</pre>
+                            <pre class="mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white p-3 text-xs leading-5 text-slate-800">{{ prettyJson(order.response_payload) }}</pre>
                         </details>
 
                         <div class="rounded-xl border px-3.5 py-3" :class="order.error_message ? 'border-rose-200 bg-rose-50' : 'border-slate-200 bg-slate-50'">
@@ -1180,19 +1193,19 @@ const handleTicketAction = ({ action }) => {
                 <div class="rounded-xl border border-slate-200 p-4">
                     <div class="flex items-center justify-between gap-3">
                         <h4 class="text-sm font-semibold text-slate-950">{{ t('Quick stats') }}</h4>
-                        <span v-if="customerContextLoading" class="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">{{ t('Loading') }}</span>
+                        <span v-if="customerContextLoading" class="text-xs font-medium  text-slate-400">{{ t('Loading') }}</span>
                     </div>
                     <div class="mt-3 grid gap-3 sm:grid-cols-2">
                         <div class="rounded-xl bg-slate-50 px-3 py-3">
-                            <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">{{ t('Recent orders') }}</p>
+                            <p class="text-[11px] font-semibold  text-slate-500">{{ t('Recent orders') }}</p>
                             <p class="mt-1 text-lg font-semibold tabular-nums text-slate-950">{{ customerContext.recentOrdersCount ?? '—' }}</p>
                         </div>
                         <div class="rounded-xl bg-slate-50 px-3 py-3">
-                            <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">{{ t('Active tickets') }}</p>
+                            <p class="text-[11px] font-semibold  text-slate-500">{{ t('Active tickets') }}</p>
                             <p class="mt-1 text-lg font-semibold tabular-nums text-slate-950">{{ customerContext.activeTicketCount ?? '—' }}</p>
                         </div>
                         <div class="rounded-xl bg-slate-50 px-3 py-3 sm:col-span-2">
-                            <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">{{ t('Last activity') }}</p>
+                            <p class="text-[11px] font-semibold  text-slate-500">{{ t('Last activity') }}</p>
                             <p class="mt-1 text-sm font-medium text-slate-950">{{ formatDateTime(customerContext.lastActivity || order.updated_at) }}</p>
                         </div>
                     </div>

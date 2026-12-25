@@ -1,8 +1,8 @@
 <script setup>
 import AdminLayout from '../../layouts/AdminLayout.vue';
 import { useAdminLocale } from '../../composables/useAdminLocale';
-import { useForm, usePage } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { Head, useForm, usePage } from '@inertiajs/vue3';
+import { computed, nextTick, onMounted, ref } from 'vue';
 
 const props = defineProps({
     settings: { type: Object, required: true },
@@ -26,10 +26,8 @@ const props = defineProps({
     notifications_url: { type: String, required: true },
 });
 
-const { t } = useAdminLocale();
+const { t, locale, translateText } = useAdminLocale();
 const page = usePage();
-const activeTab = ref('company');
-
 const tabs = [
     { id: 'company', label: 'Company' },
     { id: 'contact', label: 'Contact & Emails' },
@@ -38,7 +36,31 @@ const tabs = [
     { id: 'channels', label: 'Channels' },
     { id: 'features', label: 'Feature Flags' },
     { id: 'integrations', label: 'Integrations' },
+    { id: 'credentials', label: 'Connection keys' },
 ];
+
+const requestedTab = typeof window !== 'undefined'
+    ? new URLSearchParams(window.location.search).get('tab')
+    : null;
+const activeTab = ref(tabs.some((tab) => tab.id === requestedTab) ? requestedTab : 'company');
+const tabStrip = ref(null);
+
+const scrollActiveTabIntoView = () => {
+    const button = tabStrip.value?.querySelector(`[data-tab="${activeTab.value}"]`);
+    button?.scrollIntoView({ inline: 'center', block: 'nearest' });
+};
+
+const selectTab = (tabId) => {
+    activeTab.value = tabId;
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', tabId);
+    window.history.replaceState({}, '', url);
+    nextTick(scrollActiveTabIntoView);
+};
+
+onMounted(() => {
+    nextTick(scrollActiveTabIntoView);
+});
 
 const form = useForm({
     company_name: props.settings.company_name ?? '',
@@ -173,6 +195,22 @@ const sendTestMail = () => {
         });
 };
 
+const formatUpdatedAt = (value) => {
+    if (!value) {
+        return '';
+    }
+
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) {
+        return value;
+    }
+
+    return new Intl.DateTimeFormat(locale.value === 'ar' ? 'ar-LY' : 'en-GB', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+    }).format(date);
+};
+
 const modeBadgeClass = (mode) => {
     if (mode === 'configured') {
         return 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200/80';
@@ -189,8 +227,9 @@ const modeBadgeClass = (mode) => {
 <template>
     <AdminLayout
         title="Settings"
-        description="Operational settings live here: company profile, mailboxes, SMTP, SMS/WhatsApp gateways, and feature flags."
+        description="Company profile, mailboxes, message channels, and feature switches."
     >
+        <Head :title="t('Settings')" />
         <section class="space-y-5">
             <header class="rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:px-6">
                 <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500">
@@ -198,7 +237,7 @@ const modeBadgeClass = (mode) => {
                         {{ t('Version') }} {{ settings.settings_version }}
                     </span>
                     <span v-if="settings.updated_at" class="rounded-lg bg-slate-50 px-3 py-1.5 ring-1 ring-slate-200/80">
-                        {{ settings.updated_at }}
+                        {{ formatUpdatedAt(settings.updated_at) }}
                     </span>
                 </div>
 
@@ -210,13 +249,13 @@ const modeBadgeClass = (mode) => {
                         v-if="flashSuccess"
                         class="rounded-xl bg-emerald-50/90 px-4 py-3 text-sm text-emerald-800 ring-1 ring-emerald-100"
                     >
-                        {{ flashSuccess }}
+                        {{ translateText(flashSuccess) }}
                     </p>
                     <p
                         v-if="flashError"
                         class="rounded-xl bg-rose-50/90 px-4 py-3 text-sm text-rose-800 ring-1 ring-rose-100"
                     >
-                        {{ flashError }}
+                        {{ translateText(flashError) }}
                     </p>
                 </div>
             </header>
@@ -225,16 +264,17 @@ const modeBadgeClass = (mode) => {
                 class="overflow-x-auto rounded-[1.5rem] border border-slate-200/80 bg-white/90 p-1.5 shadow-sm backdrop-blur"
                 aria-label="Settings sections"
             >
-                <div class="flex min-w-max gap-1">
+                <div ref="tabStrip" class="flex min-w-max gap-1">
                     <button
                         v-for="tab in tabs"
                         :key="tab.id"
                         type="button"
+                        :data-tab="tab.id"
                         class="rounded-xl px-4 py-2.5 text-sm font-medium transition"
                         :class="activeTab === tab.id
                             ? 'bg-[#2f6db8] text-white shadow-sm shadow-[#2f6db8]/25'
                             : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'"
-                        @click="activeTab = tab.id"
+                        @click="selectTab(tab.id)"
                     >
                         {{ t(tab.label) }}
                     </button>
@@ -255,7 +295,10 @@ const modeBadgeClass = (mode) => {
                             {{ t('Customer-facing contacts and outbound mail delivery.') }}
                         </template>
                         <template v-else-if="activeTab === 'integrations'">
-                            {{ t('Connect the Flight Agency API here (PROVIDER_API_BASE_URL + TOKEN), then review channel health.') }}
+                            {{ t('Review channel health. Connection links and tokens are saved in Connection keys.') }}
+                        </template>
+                        <template v-else-if="activeTab === 'credentials'">
+                            {{ t('Save tokens and connection links here. Other screens only show whether a connection is ready.') }}
                         </template>
                         <template v-else>
                             {{ t('Edit this section, then save when you are ready.') }}
@@ -283,7 +326,7 @@ const modeBadgeClass = (mode) => {
                                 v-model="form.logo_path"
                                 type="text"
                                 :class="fieldClass"
-                                placeholder="storage path or URL"
+                                :placeholder="t('storage path or URL')"
                             />
                         </label>
                     </div>
@@ -335,13 +378,13 @@ const modeBadgeClass = (mode) => {
                         <section class="rounded-2xl bg-slate-50/70 p-5 ring-1 ring-slate-100">
                             <h4 class="text-sm font-semibold text-slate-900">{{ t('SMTP delivery') }}</h4>
                             <p class="mt-1 text-sm text-slate-500">
-                                {{ t('Configure the outbound mail server here. Leave mailer empty to keep using .env defaults until you save SMTP values.') }}
+                                {{ t('Configure the outbound mail server here. Leave the mailer empty to keep the saved server default until you save SMTP values.') }}
                             </p>
                             <div class="mt-4 grid gap-4 md:grid-cols-2">
                                 <label class="block text-sm">
                                     <span class="mb-1.5 block font-medium text-slate-700">{{ t('Mailer') }}</span>
                                     <select v-model="form.mail_mailer" :class="fieldClass">
-                                        <option value="">{{ t('Use .env default') }}</option>
+                                        <option value="">{{ t('Use saved server default') }}</option>
                                         <option value="smtp">SMTP</option>
                                         <option value="log">{{ t('Log only (dev)') }}</option>
                                     </select>
@@ -367,23 +410,18 @@ const modeBadgeClass = (mode) => {
                                     <span class="mb-1.5 block font-medium text-slate-700">{{ t('SMTP username') }}</span>
                                     <input v-model="form.mail_username" type="text" :class="fieldClass" autocomplete="off" />
                                 </label>
-                                <label class="block text-sm">
-                                    <span class="mb-1.5 block font-medium text-slate-700">{{ t('SMTP password') }}</span>
-                                    <input
-                                        v-model="form.mail_password"
-                                        type="password"
-                                        autocomplete="new-password"
-                                        :class="fieldClass"
-                                        :placeholder="mailPasswordSet ? '•••••••• (saved — enter new to replace)' : t('Paste password')"
-                                    />
-                                    <span v-if="mailPasswordSet" class="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-slate-500">
-                                        <span>{{ t('Password is saved.') }}</span>
-                                        <label class="inline-flex items-center gap-1.5 text-rose-700">
-                                            <input v-model="form.clear_mail_password" type="checkbox" class="rounded border-slate-300" />
-                                            {{ t('Clear password') }}
-                                        </label>
-                                    </span>
-                                </label>
+                                <div class="block text-sm md:col-span-2">
+                                    <p class="text-sm text-slate-600">
+                                        {{ t('The SMTP password is saved in Connection keys.') }}
+                                    </p>
+                                    <button
+                                        type="button"
+                                        class="mt-2 text-sm font-medium text-[#2f6db8] hover:underline"
+                                        @click="selectTab('credentials')"
+                                    >
+                                        {{ t('Open connection keys') }}
+                                    </button>
+                                </div>
                             </div>
                             <div class="mt-4 flex flex-wrap items-end gap-3 rounded-xl border border-dashed border-slate-200 bg-white/70 p-4">
                                 <label class="block min-w-[200px] flex-1 text-sm">
@@ -415,7 +453,7 @@ const modeBadgeClass = (mode) => {
                     <div v-show="activeTab === 'localization'" class="grid gap-5 md:grid-cols-3">
                         <label class="block text-sm">
                             <span class="mb-1.5 block font-medium text-slate-700">{{ t('Default currency') }}</span>
-                            <input v-model="form.default_currency" type="text" maxlength="3" :class="[fieldClass, 'uppercase']" />
+                            <input v-model="form.default_currency" type="text" maxlength="3" :class="fieldClass" />
                         </label>
                         <label class="block text-sm">
                             <span class="mb-1.5 block font-medium text-slate-700">{{ t('Timezone') }}</span>
@@ -456,7 +494,7 @@ const modeBadgeClass = (mode) => {
                             <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
                                 <div class="min-w-0">
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#2f6db8]">
+                                        <p class="text-[11px] font-semibold  text-[#2f6db8]">
                                             ADV.ly
                                         </p>
                                         <span
@@ -471,20 +509,20 @@ const modeBadgeClass = (mode) => {
                                             <template v-else>{{ t('Unavailable') }}</template>
                                         </span>
                                     </div>
-                                    <h4 class="mt-2 text-lg font-semibold tracking-tight text-slate-950">
+                                    <h4 class="mt-2 text-lg font-semibold text-slate-950">
                                         {{ t('ADV.ly SMS wallet') }}
                                     </h4>
                                     <p class="mt-1 text-sm text-slate-600">
                                         {{ adv_wallet.name || 'SMS Wallet' }}
-                                        <span v-if="adv_wallet.team_id" class="text-slate-400"> · team {{ adv_wallet.team_id }}</span>
+                                        <span v-if="adv_wallet.team_id" class="text-slate-400"> · {{ t('team :id', { id: adv_wallet.team_id }) }}</span>
                                     </p>
                                 </div>
                                 <div class="shrink-0 rounded-2xl bg-white/80 px-5 py-4 text-center shadow-sm ring-1 ring-slate-200/70 sm:min-w-[140px]">
-                                    <p class="text-[11px] font-medium uppercase tracking-[0.16em] text-slate-500">
+                                    <p class="text-xs font-semibold text-slate-500">
                                         {{ t('Quota balance') }}
                                     </p>
                                     <p
-                                        class="mt-1 text-3xl font-semibold tabular-nums tracking-tight"
+                                        class="mt-1 text-3xl font-semibold tabular-nums"
                                         :class="advStatusTone === 'exhausted' ? 'text-rose-700' : 'text-slate-950'"
                                     >
                                         {{ advBalanceLabel }}
@@ -525,7 +563,7 @@ const modeBadgeClass = (mode) => {
                                 <span>
                                     <span class="block text-sm font-medium text-slate-900">{{ t('Push enabled') }}</span>
                                     <span class="mt-0.5 block text-xs text-slate-500">
-                                        {{ t('Upload Firebase service account JSON under Admin → Notifications.') }}
+                                        {{ t('Upload the Firebase service account file from Notifications.') }}
                                         <a :href="notifications_url" class="font-medium text-[#2f6db8] hover:underline" @click.stop>
                                             {{ t('Open notifications setup') }}
                                         </a>
@@ -540,7 +578,7 @@ const modeBadgeClass = (mode) => {
                                 <div>
                                     <h4 class="text-sm font-semibold text-slate-900">{{ t('SMS gateway') }}</h4>
                                     <p class="mt-1 text-sm text-slate-500">
-                                        {{ t('Needs an API endpoint and a bearer token. Leave the token blank to keep the current one.') }}
+                                        {{ t('Turn SMS on here. The endpoint and token are saved in Connection keys.') }}
                                     </p>
                                 </div>
                                 <label class="inline-flex items-center gap-2 rounded-lg bg-white px-3 py-1.5 text-sm text-slate-700 ring-1 ring-slate-200">
@@ -553,27 +591,18 @@ const modeBadgeClass = (mode) => {
                                     <span class="mb-1.5 block font-medium text-slate-700">{{ t('SMS sender name') }}</span>
                                     <input v-model="form.sms_sender_name" type="text" :class="fieldClass" />
                                 </label>
-                                <label class="block text-sm">
-                                    <span class="mb-1.5 block font-medium text-slate-700">{{ t('SMS endpoint') }}</span>
-                                    <input v-model="form.sms_endpoint" type="url" :class="fieldClass" placeholder="https://…" />
-                                </label>
-                                <label class="block text-sm md:col-span-2">
-                                    <span class="mb-1.5 block font-medium text-slate-700">{{ t('SMS token') }}</span>
-                                    <input
-                                        v-model="form.sms_token"
-                                        type="password"
-                                        autocomplete="new-password"
-                                        :class="fieldClass"
-                                        :placeholder="smsTokenSet ? '•••••••• (saved — enter new to replace)' : t('Paste token')"
-                                    />
-                                    <span v-if="smsTokenSet" class="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-slate-500">
-                                        <span>{{ t('Token is saved.') }}</span>
-                                        <label class="inline-flex items-center gap-1.5 text-rose-700">
-                                            <input v-model="form.clear_sms_token" type="checkbox" class="rounded border-slate-300" />
-                                            {{ t('Clear token') }}
-                                        </label>
-                                    </span>
-                                </label>
+                                <div class="block text-sm md:col-span-2">
+                                    <p class="text-sm text-slate-600">
+                                        {{ smsTokenSet ? t('SMS link and token are saved.') : t('SMS link and token are not saved yet.') }}
+                                    </p>
+                                    <button
+                                        type="button"
+                                        class="mt-2 text-sm font-medium text-[#2f6db8] hover:underline"
+                                        @click="selectTab('credentials')"
+                                    >
+                                        {{ t('Open connection keys') }}
+                                    </button>
+                                </div>
                             </div>
                         </section>
 
@@ -582,7 +611,7 @@ const modeBadgeClass = (mode) => {
                                 <div>
                                     <h4 class="text-sm font-semibold text-slate-900">{{ t('WhatsApp gateway') }}</h4>
                                     <p class="mt-1 text-sm text-slate-500">
-                                        {{ t('Needs an API endpoint and a bearer token. Leave the token blank to keep the current one.') }}
+                                        {{ t('Turn WhatsApp on here. The endpoint and token are saved in Connection keys.') }}
                                     </p>
                                 </div>
                                 <label class="inline-flex items-center gap-2 rounded-lg bg-white px-3 py-1.5 text-sm text-slate-700 ring-1 ring-slate-200">
@@ -595,27 +624,18 @@ const modeBadgeClass = (mode) => {
                                     <span class="mb-1.5 block font-medium text-slate-700">{{ t('WhatsApp sender name') }}</span>
                                     <input v-model="form.whatsapp_sender_name" type="text" :class="fieldClass" />
                                 </label>
-                                <label class="block text-sm">
-                                    <span class="mb-1.5 block font-medium text-slate-700">{{ t('WhatsApp endpoint') }}</span>
-                                    <input v-model="form.whatsapp_endpoint" type="url" :class="fieldClass" placeholder="https://…" />
-                                </label>
-                                <label class="block text-sm md:col-span-2">
-                                    <span class="mb-1.5 block font-medium text-slate-700">{{ t('WhatsApp token') }}</span>
-                                    <input
-                                        v-model="form.whatsapp_token"
-                                        type="password"
-                                        autocomplete="new-password"
-                                        :class="fieldClass"
-                                        :placeholder="whatsappTokenSet ? '•••••••• (saved — enter new to replace)' : t('Paste token')"
-                                    />
-                                    <span v-if="whatsappTokenSet" class="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-slate-500">
-                                        <span>{{ t('Token is saved.') }}</span>
-                                        <label class="inline-flex items-center gap-1.5 text-rose-700">
-                                            <input v-model="form.clear_whatsapp_token" type="checkbox" class="rounded border-slate-300" />
-                                            {{ t('Clear token') }}
-                                        </label>
-                                    </span>
-                                </label>
+                                <div class="block text-sm md:col-span-2">
+                                    <p class="text-sm text-slate-600">
+                                        {{ whatsappTokenSet ? t('WhatsApp link and token are saved.') : t('WhatsApp link and token are not saved yet.') }}
+                                    </p>
+                                    <button
+                                        type="button"
+                                        class="mt-2 text-sm font-medium text-[#2f6db8] hover:underline"
+                                        @click="selectTab('credentials')"
+                                    >
+                                        {{ t('Open connection keys') }}
+                                    </button>
+                                </div>
                             </div>
                         </section>
                     </div>
@@ -657,7 +677,64 @@ const modeBadgeClass = (mode) => {
                                 <div>
                                     <h4 class="text-sm font-semibold text-slate-900">{{ t('Flight Agency API') }}</h4>
                                     <p class="mt-1 text-sm text-slate-500">
-                                        {{ t('Same as PROVIDER_API_BASE_URL + PROVIDER_API_TOKEN for flights (and hotels). Saved in Settings — no .env.') }}
+                                        {{ t('The agency link and token are managed in Settings.') }}
+                                    </p>
+                                </div>
+                                <span
+                                    class="rounded-md px-2.5 py-1 text-xs font-medium"
+                                    :class="settings.hotel_provider_configured
+                                        ? 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200/80'
+                                        : 'bg-amber-50 text-amber-900 ring-1 ring-amber-200/80'"
+                                >
+                                    {{ settings.hotel_provider_configured ? t('Connected') : t('Not connected') }}
+                                </span>
+                            </div>
+                            <button
+                                type="button"
+                                class="mt-4 text-sm font-medium text-[#2f6db8] hover:underline"
+                                @click="selectTab('credentials')"
+                            >
+                                {{ t('Open connection keys') }}
+                            </button>
+                        </section>
+
+                        <div class="grid gap-3">
+                            <p class="text-sm font-medium text-slate-800">{{ t('Channel health') }}</p>
+                            <div
+                                v-for="status in channel_statuses"
+                                :key="status.channel"
+                                class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-50/80 px-4 py-3.5 ring-1 ring-slate-100"
+                            >
+                                <div>
+                                    <p class="text-sm font-medium text-slate-900">{{ t(status.channel) }}</p>
+                                    <p class="text-xs text-slate-500">{{ status.provider }}</p>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span
+                                        class="rounded-md px-2.5 py-1 text-xs font-medium"
+                                        :class="status.enabled ? 'bg-[#2f6db8] text-white' : 'bg-slate-200/80 text-slate-600'"
+                                    >
+                                        {{ status.enabled ? t('Enabled') : t('Disabled') }}
+                                    </span>
+                                    <span class="rounded-md px-2.5 py-1 text-xs font-medium" :class="modeBadgeClass(status.mode)">
+                                        {{ t(status.mode) }}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div v-show="activeTab === 'credentials'" class="space-y-6">
+                        <p class="text-sm text-slate-600">
+                            {{ t('These values stay in Settings. Leave a token blank to keep the saved one.') }}
+                        </p>
+
+                        <section class="rounded-2xl bg-slate-50/70 p-5 ring-1 ring-slate-100">
+                            <div class="flex flex-wrap items-start justify-between gap-3">
+                                <div>
+                                    <h4 class="text-sm font-semibold text-slate-900">{{ t('Flight Agency API') }}</h4>
+                                    <p class="mt-1 text-sm text-slate-500">
+                                        {{ t('Used for flights, hotel search, and agent booking.') }}
                                     </p>
                                 </div>
                                 <span
@@ -671,10 +748,7 @@ const modeBadgeClass = (mode) => {
                             </div>
                             <div class="mt-4 grid gap-4 md:grid-cols-2">
                                 <label class="block text-sm md:col-span-2">
-                                    <span class="mb-1.5 block font-medium text-slate-700">
-                                        {{ t('Agency base URL') }}
-                                        <span class="ms-1 font-mono text-xs font-normal text-slate-400">PROVIDER_API_BASE_URL</span>
-                                    </span>
+                                    <span class="mb-1.5 block font-medium text-slate-700">{{ t('Agency base URL') }}</span>
                                     <input
                                         v-model="form.hotel_provider_base_url"
                                         type="url"
@@ -683,10 +757,7 @@ const modeBadgeClass = (mode) => {
                                     />
                                 </label>
                                 <label class="block text-sm md:col-span-2">
-                                    <span class="mb-1.5 block font-medium text-slate-700">
-                                        {{ t('Agency token') }}
-                                        <span class="ms-1 font-mono text-xs font-normal text-slate-400">PROVIDER_API_TOKEN</span>
-                                    </span>
+                                    <span class="mb-1.5 block font-medium text-slate-700">{{ t('Agency token') }}</span>
                                     <input
                                         v-model="form.hotel_provider_token"
                                         type="password"
@@ -703,10 +774,7 @@ const modeBadgeClass = (mode) => {
                                     </span>
                                 </label>
                                 <label class="block text-sm">
-                                    <span class="mb-1.5 block font-medium text-slate-700">
-                                        {{ t('Agency timeout (seconds)') }}
-                                        <span class="ms-1 font-mono text-xs font-normal text-slate-400">PROVIDER_API_DEFAULT_TIMEOUT</span>
-                                    </span>
+                                    <span class="mb-1.5 block font-medium text-slate-700">{{ t('Agency timeout (seconds)') }}</span>
                                     <input
                                         v-model.number="form.provider_api_timeout"
                                         type="number"
@@ -733,30 +801,99 @@ const modeBadgeClass = (mode) => {
                             </div>
                         </section>
 
-                        <div class="grid gap-3">
-                            <p class="text-sm font-medium text-slate-800">{{ t('Channel health') }}</p>
-                            <div
-                                v-for="status in channel_statuses"
-                                :key="status.channel"
-                                class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-50/80 px-4 py-3.5 ring-1 ring-slate-100"
-                            >
-                                <div>
-                                    <p class="text-sm font-medium capitalize text-slate-900">{{ status.channel }}</p>
-                                    <p class="text-xs text-slate-500">{{ status.provider }}</p>
-                                </div>
-                                <div class="flex items-center gap-2">
-                                    <span
-                                        class="rounded-md px-2.5 py-1 text-xs font-medium"
-                                        :class="status.enabled ? 'bg-slate-900 text-white' : 'bg-slate-200/80 text-slate-600'"
-                                    >
-                                        {{ status.enabled ? t('Enabled') : t('Disabled') }}
+                        <section class="rounded-2xl bg-slate-50/70 p-5 ring-1 ring-slate-100">
+                            <h4 class="text-sm font-semibold text-slate-900">{{ t('SMS gateway') }}</h4>
+                            <p class="mt-1 text-sm text-slate-500">
+                                {{ t('Needs an API endpoint and a bearer token. Leave the token blank to keep the current one.') }}
+                            </p>
+                            <div class="mt-4 grid gap-4 md:grid-cols-2">
+                                <label class="block text-sm md:col-span-2">
+                                    <span class="mb-1.5 block font-medium text-slate-700">{{ t('SMS endpoint') }}</span>
+                                    <input v-model="form.sms_endpoint" type="url" :class="fieldClass" placeholder="https://…" />
+                                </label>
+                                <label class="block text-sm md:col-span-2">
+                                    <span class="mb-1.5 block font-medium text-slate-700">{{ t('SMS token') }}</span>
+                                    <input
+                                        v-model="form.sms_token"
+                                        type="password"
+                                        autocomplete="new-password"
+                                        :class="fieldClass"
+                                        :placeholder="smsTokenSet ? '•••••••• (saved — enter new to replace)' : t('Paste token')"
+                                    />
+                                    <span v-if="smsTokenSet" class="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                                        <span>{{ t('Token is saved.') }}</span>
+                                        <label class="inline-flex items-center gap-1.5 text-rose-700">
+                                            <input v-model="form.clear_sms_token" type="checkbox" class="rounded border-slate-300" />
+                                            {{ t('Clear token') }}
+                                        </label>
                                     </span>
-                                    <span class="rounded-md px-2.5 py-1 text-xs font-medium" :class="modeBadgeClass(status.mode)">
-                                        {{ status.mode }}
-                                    </span>
-                                </div>
+                                </label>
                             </div>
-                        </div>
+                        </section>
+
+                        <section class="rounded-2xl bg-slate-50/70 p-5 ring-1 ring-slate-100">
+                            <h4 class="text-sm font-semibold text-slate-900">{{ t('WhatsApp gateway') }}</h4>
+                            <p class="mt-1 text-sm text-slate-500">
+                                {{ t('Needs an API endpoint and a bearer token. Leave the token blank to keep the current one.') }}
+                            </p>
+                            <div class="mt-4 grid gap-4 md:grid-cols-2">
+                                <label class="block text-sm md:col-span-2">
+                                    <span class="mb-1.5 block font-medium text-slate-700">{{ t('WhatsApp endpoint') }}</span>
+                                    <input v-model="form.whatsapp_endpoint" type="url" :class="fieldClass" placeholder="https://…" />
+                                </label>
+                                <label class="block text-sm md:col-span-2">
+                                    <span class="mb-1.5 block font-medium text-slate-700">{{ t('WhatsApp token') }}</span>
+                                    <input
+                                        v-model="form.whatsapp_token"
+                                        type="password"
+                                        autocomplete="new-password"
+                                        :class="fieldClass"
+                                        :placeholder="whatsappTokenSet ? '•••••••• (saved — enter new to replace)' : t('Paste token')"
+                                    />
+                                    <span v-if="whatsappTokenSet" class="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                                        <span>{{ t('Token is saved.') }}</span>
+                                        <label class="inline-flex items-center gap-1.5 text-rose-700">
+                                            <input v-model="form.clear_whatsapp_token" type="checkbox" class="rounded border-slate-300" />
+                                            {{ t('Clear token') }}
+                                        </label>
+                                    </span>
+                                </label>
+                            </div>
+                        </section>
+
+                        <section class="rounded-2xl bg-slate-50/70 p-5 ring-1 ring-slate-100">
+                            <h4 class="text-sm font-semibold text-slate-900">{{ t('SMTP password') }}</h4>
+                            <p class="mt-1 text-sm text-slate-500">
+                                {{ t('The mail server address stays under Contact and Emails. Only the password is saved here.') }}
+                            </p>
+                            <label class="mt-4 block text-sm">
+                                <span class="mb-1.5 block font-medium text-slate-700">{{ t('SMTP password') }}</span>
+                                <input
+                                    v-model="form.mail_password"
+                                    type="password"
+                                    autocomplete="new-password"
+                                    :class="fieldClass"
+                                    :placeholder="mailPasswordSet ? '•••••••• (saved — enter new to replace)' : t('Paste password')"
+                                />
+                                <span v-if="mailPasswordSet" class="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                                    <span>{{ t('Password is saved.') }}</span>
+                                    <label class="inline-flex items-center gap-1.5 text-rose-700">
+                                        <input v-model="form.clear_mail_password" type="checkbox" class="rounded border-slate-300" />
+                                        {{ t('Clear password') }}
+                                    </label>
+                                </span>
+                            </label>
+                        </section>
+
+                        <section class="rounded-2xl bg-slate-50/70 p-5 ring-1 ring-slate-100">
+                            <h4 class="text-sm font-semibold text-slate-900">{{ t('Firebase credentials') }}</h4>
+                            <p class="mt-1 text-sm text-slate-500">
+                                {{ t('Upload the Firebase service account file from Notifications. The file is stored on the server.') }}
+                            </p>
+                            <a :href="notifications_url" class="mt-3 inline-flex text-sm font-medium text-[#2f6db8] hover:underline">
+                                {{ t('Open notifications setup') }}
+                            </a>
+                        </section>
                     </div>
                 </div>
 
@@ -771,7 +908,7 @@ const modeBadgeClass = (mode) => {
                     </p>
                     <button
                         type="submit"
-                        class="inline-flex items-center justify-center rounded-xl bg-[#2f6db8] px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-[#2f6db8]/25 transition hover:bg-[#285f9f] disabled:opacity-60"
+                        class="inline-flex items-center justify-center rounded-xl bg-[#2f6db8] px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-[#2f6db8]/25 transition hover:bg-[#255991] disabled:opacity-60"
                         :disabled="form.processing"
                     >
                         {{ form.processing ? t('Saving…') : t('Save settings') }}

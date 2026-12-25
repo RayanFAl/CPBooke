@@ -15,7 +15,7 @@ const props = defineProps({
     coverage_note: { type: String, default: '' },
 });
 
-const { t } = useAdminLocale();
+const { t, locale, paginationLabel } = useAdminLocale();
 
 const form = reactive({
     provider_id: props.filters.provider_id ?? '',
@@ -43,11 +43,13 @@ const applyFilters = () => {
 
 const formatTime = (value) => {
     if (!value) return '—';
-    try {
-        return new Date(value).toLocaleString();
-    } catch {
-        return value;
-    }
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value;
+
+    return new Intl.DateTimeFormat(locale.value === 'ar' ? 'ar-LY' : 'en-GB', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+    }).format(date);
 };
 
 const statusClass = (code) => {
@@ -61,7 +63,7 @@ const statusClass = (code) => {
 <template>
     <AdminLayout
         title="Provider API Logs"
-        description="Sanitized provider sync and connection-test logs for technical review."
+        description="See provider request logs from order sync and connection tests."
     >
         <Head :title="t('Provider API Logs')" />
 
@@ -79,33 +81,33 @@ const statusClass = (code) => {
 
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <div class="text-xs uppercase tracking-wide text-slate-500">{{ t('Total requests') }}</div>
+                    <div class="text-xs font-semibold text-slate-500">{{ t('Total requests') }}</div>
                     <div class="mt-1 text-2xl font-semibold text-slate-900">{{ overview.total ?? 0 }}</div>
                 </div>
                 <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <div class="text-xs uppercase tracking-wide text-slate-500">{{ t('Success rate') }}</div>
+                    <div class="text-xs font-semibold text-slate-500">{{ t('Success rate') }}</div>
                     <div class="mt-1 text-2xl font-semibold text-slate-900">{{ overview.success_rate ?? 0 }}%</div>
                 </div>
                 <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <div class="text-xs uppercase tracking-wide text-slate-500">{{ t('Failures') }}</div>
+                    <div class="text-xs font-semibold text-slate-500">{{ t('Failures') }}</div>
                     <div class="mt-1 text-2xl font-semibold text-slate-900">{{ overview.failures ?? 0 }}</div>
                 </div>
                 <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <div class="text-xs uppercase tracking-wide text-slate-500">{{ t('Avg response time') }}</div>
+                    <div class="text-xs font-semibold text-slate-500">{{ t('Avg response time') }}</div>
                     <div class="mt-1 text-2xl font-semibold text-slate-900">
                         {{ overview.avg_response_time_ms != null ? `${overview.avg_response_time_ms} ms` : '—' }}
                     </div>
                 </div>
             </div>
 
-            <form class="grid gap-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-4 lg:grid-cols-8" @submit.prevent="applyFilters">
-                <select v-model="form.provider_id" class="rounded-xl border border-slate-200 px-3 py-2 text-sm">
+            <form class="grid gap-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-2 xl:grid-cols-4" @submit.prevent="applyFilters">
+                <select v-model="form.provider_id" class="min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-sm">
                     <option value="">{{ t('All providers') }}</option>
                     <option v-for="provider in providers" :key="provider.id" :value="provider.id">
                         {{ provider.name }}
                     </option>
                 </select>
-                <select v-model="form.service" class="rounded-xl border border-slate-200 px-3 py-2 text-sm">
+                <select v-model="form.service" class="min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-sm">
                     <option value="">{{ t('All services') }}</option>
                     <option v-for="service in services" :key="service" :value="service">{{ service }}</option>
                 </select>
@@ -115,7 +117,7 @@ const statusClass = (code) => {
                     class="rounded-xl border border-slate-200 px-3 py-2 text-sm"
                     :placeholder="t('Endpoint')"
                 >
-                <select v-model="form.success" class="rounded-xl border border-slate-200 px-3 py-2 text-sm">
+                <select v-model="form.success" class="min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-sm">
                     <option value="">{{ t('All results') }}</option>
                     <option value="success">{{ t('Success') }}</option>
                     <option value="failed">{{ t('Failed') }}</option>
@@ -132,11 +134,11 @@ const statusClass = (code) => {
                     v-model="form.correlation_id"
                     type="search"
                     class="rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                    :placeholder="t('Correlation ID')"
+                    :placeholder="t('Request number')"
                 >
                 <input v-model="form.date_from" type="date" class="rounded-xl border border-slate-200 px-3 py-2 text-sm">
                 <input v-model="form.date_to" type="date" class="rounded-xl border border-slate-200 px-3 py-2 text-sm">
-                <button type="submit" class="rounded-xl bg-slate-950 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 md:col-span-4 lg:col-span-8 lg:w-40">
+                <button type="submit" class="rounded-xl bg-[#2f6db8] px-4 py-2 text-sm font-medium text-white hover:bg-[#255991] md:col-span-2 xl:col-span-4 xl:w-40">
                     {{ t('Filter') }}
                 </button>
             </form>
@@ -144,7 +146,7 @@ const statusClass = (code) => {
             <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
                 <div class="overflow-x-auto">
                     <table class="admin-data-table min-w-full divide-y divide-slate-200 text-sm">
-                        <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                        <thead class="bg-slate-50 text-start text-xs font-semibold text-slate-500">
                             <tr>
                                 <th class="px-4 py-3">{{ t('When') }}</th>
                                 <th class="px-4 py-3">{{ t('Provider') }}</th>
@@ -167,7 +169,7 @@ const statusClass = (code) => {
                                 </td>
                                 <td class="px-4 py-3">
                                     <div class="font-medium text-slate-900">
-                                        <span class="mr-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold">{{ log.http_method }}</span>
+                                        <span class="me-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold">{{ log.http_method }}</span>
                                         {{ log.endpoint_label || log.endpoint_key }}
                                     </div>
                                     <div class="mt-1 text-xs text-slate-500">{{ log.service }} · {{ log.endpoint_path }}</div>
@@ -191,7 +193,7 @@ const statusClass = (code) => {
                                         {{ log.error_summary }}
                                     </div>
                                 </td>
-                                <td class="px-4 py-3 text-right">
+                                <td class="px-4 py-3 text-end">
                                     <Link
                                         :href="route('admin.provider-api-logs.show', log.id)"
                                         class="text-sm font-medium text-[#2f6db8] hover:text-[#255991]"
@@ -210,6 +212,25 @@ const statusClass = (code) => {
                             </tr>
                         </tbody>
                     </table>
+                </div>
+                <div
+                    v-if="logs.last_page > 1"
+                    class="flex flex-col gap-3 border-t border-slate-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                >
+                    <p class="text-sm text-slate-500">
+                        {{ t('Showing') }} {{ logs.from ?? 0 }} {{ t('to') }} {{ logs.to ?? 0 }} {{ t('of') }} {{ logs.total }} {{ t('logs.') }}
+                    </p>
+                    <nav class="flex flex-wrap gap-2">
+                        <component
+                            :is="link.url ? Link : 'span'"
+                            v-for="link in logs.links"
+                            :key="`${link.label}-${link.url}`"
+                            :href="link.url"
+                            class="rounded-xl px-3 py-2 text-sm font-medium transition"
+                            :class="link.active ? 'bg-[#2f6db8] text-white' : 'border border-slate-200 text-slate-600 hover:bg-slate-50'"
+                            v-html="paginationLabel(link.label)"
+                        />
+                    </nav>
                 </div>
             </div>
         </section>

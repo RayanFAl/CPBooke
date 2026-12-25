@@ -125,7 +125,7 @@ onMounted(() => {
                         v-if="summaryLines.length"
                         class="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-900"
                     >
-                        <p class="text-xs font-semibold uppercase tracking-wide text-emerald-700">{{ t('Selected') }}</p>
+                        <p class="text-xs font-semibold text-emerald-700">{{ t('Selected') }}</p>
                         <p class="mt-1">{{ summaryLines.join(' · ') }}</p>
                     </div>
                     <p v-else class="text-sm text-slate-500">
@@ -133,7 +133,7 @@ onMounted(() => {
                     </p>
                     <button
                         type="button"
-                        class="w-full rounded-xl bg-slate-950 px-4 py-3 text-sm font-semibold text-white"
+                        class="w-full rounded-xl bg-[#2f6db8] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#255991]"
                         @click="modalOpen = true"
                     >
                         {{ openLabel }}

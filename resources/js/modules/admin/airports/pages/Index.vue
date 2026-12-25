@@ -49,7 +49,17 @@ const props = defineProps({
     },
 });
 
-const { t, paginationLabel } = useAdminLocale();
+const { t, isArabic, paginationLabel, translateText } = useAdminLocale();
+
+const localizedText = (arabic, english) => {
+    const primary = isArabic.value ? (arabic || english) : (english || arabic);
+
+    return displayValue(primary);
+};
+
+const countryLabel = (country) => (
+    isArabic.value ? (country.label_ar || country.label) : country.label
+);
 
 const activeTab = ref('directory');
 
@@ -188,7 +198,10 @@ const formatType = (value) => {
         return '-';
     }
 
-    return String(value).replaceAll('_', ' ');
+    const key = String(value);
+    const translated = t(key);
+
+    return translated === key ? key.replaceAll('_', ' ') : translated;
 };
 
 const typeBadgeClass = (value) => {
@@ -344,12 +357,12 @@ onUnmounted(() => {
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2">
-                        <div class="rounded-xl bg-slate-950 px-3 py-2 text-xs font-semibold text-white sm:text-sm">
+                        <div class="rounded-xl bg-[#2f6db8] px-3 py-2 text-xs font-semibold text-white sm:text-sm">
                             {{ airportsCountLabel }}
                         </div>
                         <Link
                             :href="route('admin.airports.create')"
-                            class="inline-flex items-center justify-center rounded-xl bg-[#255991] px-3.5 py-2 text-sm font-medium text-white transition hover:bg-[#2f6db8]"
+                            class="inline-flex items-center justify-center rounded-xl bg-[#2f6db8] px-3.5 py-2 text-sm font-medium text-white transition hover:bg-[#255991]"
                         >
                             {{ t('Create airport') }}
                         </Link>
@@ -364,7 +377,7 @@ onUnmounted(() => {
                             type="button"
                             class="inline-flex shrink-0 items-center rounded-xl px-3.5 py-2 text-sm font-medium transition"
                             :class="activeTab === tab.id
-                                ? 'bg-slate-950 text-white shadow-sm'
+                                ? 'bg-[#2f6db8] text-white shadow-sm'
                                 : 'bg-slate-50 text-slate-600 hover:bg-slate-100'"
                             :aria-current="activeTab === tab.id ? 'page' : undefined"
                             @click="changeTab(tab.id)"
@@ -399,7 +412,7 @@ onUnmounted(() => {
                             >
                                 <option value="">{{ t('All countries') }}</option>
                                 <option v-for="country in country_options" :key="country.value" :value="country.value">
-                                    {{ country.label }}
+                                    {{ countryLabel(country) }}
                                 </option>
                             </select>
                         </label>
@@ -432,7 +445,7 @@ onUnmounted(() => {
                         <div class="flex flex-wrap items-end gap-2">
                             <button
                                 type="submit"
-                                class="inline-flex items-center justify-center rounded-xl bg-slate-950 px-3.5 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800"
+                                class="inline-flex items-center justify-center rounded-xl bg-[#2f6db8] px-3.5 py-2.5 text-sm font-medium text-white transition hover:bg-[#255991]"
                             >
                                 {{ t('Apply') }}
                             </button>
@@ -447,17 +460,57 @@ onUnmounted(() => {
                     </div>
                 </form>
 
-                <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div class="space-y-3 md:hidden">
+                    <article
+                        v-for="airport in airports.data"
+                        :key="`m-${airport.id}`"
+                        class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                        role="link"
+                        tabindex="0"
+                        @click="openAirportPage(airport)"
+                        @keydown.enter.prevent="openAirportPage(airport)"
+                    >
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="min-w-0">
+                                <p class="font-semibold text-slate-950">
+                                    {{ usesFullSchema ? localizedText(airport.name_ar, airport.name_en) : airport.name }}
+                                </p>
+                                <p class="mt-1 text-sm text-slate-600">
+                                    {{ usesFullSchema ? (airport.iata_code || airport.icao_code || '—') : (airport.code || '—') }}
+                                    ·
+                                    {{ usesFullSchema ? localizedText(airport.city_ar, airport.city_en) : (airport.city || '—') }}
+                                </p>
+                                <p class="mt-1 text-xs text-slate-500">
+                                    {{ usesFullSchema ? localizedText(airport.country_name_ar, airport.country_name_en) : (airport.country || '—') }}
+                                </p>
+                            </div>
+                            <div v-if="usesFullSchema" @click.stop>
+                                <AirportFeaturedStar
+                                    :airport-key="airport.airport_key ?? airport.id"
+                                    :is-featured="isAirportFeatured(airport)"
+                                    :featured-count="featuredCount"
+                                    :max-featured="maxFeaturedAirports"
+                                    size="sm"
+                                />
+                            </div>
+                        </div>
+                    </article>
+                    <p v-if="airports.data.length === 0" class="rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-10 text-center text-sm text-slate-500">
+                        {{ t('No airports matched the selected filters.') }}
+                    </p>
+                </div>
+
+                <div class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:block">
                     <div class="overflow-x-auto">
                         <table class="min-w-full divide-y divide-slate-200">
                             <thead class="bg-slate-50">
-                                <tr class="text-left text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
+                                <tr class="text-start text-xs font-semibold text-slate-500">
                                     <template v-if="usesFullSchema">
                                         <th class="w-12 px-3 py-3"></th>
                                         <th class="px-4 py-3">{{ t('IATA code') }}</th>
                                         <th class="px-4 py-3">{{ t('ICAO code') }}</th>
-                                        <th class="px-4 py-3">{{ t('Name (English)') }}</th>
-                                        <th class="px-4 py-3">{{ t('City (English)') }}</th>
+                                        <th class="px-4 py-3">{{ t('Name') }}</th>
+                                        <th class="px-4 py-3">{{ t('City') }}</th>
                                         <th class="px-4 py-3">{{ t('Country') }}</th>
                                         <th class="px-4 py-3">{{ t('Type') }}</th>
                                     </template>
@@ -475,7 +528,7 @@ onUnmounted(() => {
                                     :key="airport.id"
                                     class="group cursor-pointer bg-white align-top transition hover:bg-[#2f6db8]/5"
                                     role="link"
-                                    :aria-label="`${t('Open airport record')} ${usesFullSchema ? airport.name_en : airport.name}`"
+                                    :aria-label="`${t('Open airport record')} ${usesFullSchema ? localizedText(airport.name_ar, airport.name_en) : airport.name}`"
                                     tabindex="0"
                                     @click="openAirportPage(airport)"
                                     @keydown.enter.prevent="openAirportPage(airport)"
@@ -493,11 +546,11 @@ onUnmounted(() => {
                                         </td>
                                         <td class="px-4 py-3.5 font-semibold text-slate-900">{{ displayValue(airport.iata_code) }}</td>
                                         <td class="px-4 py-3.5">{{ displayValue(airport.icao_code) }}</td>
-                                        <td class="px-4 py-3.5 font-medium text-slate-900">{{ displayValue(airport.name_en) }}</td>
-                                        <td class="px-4 py-3.5">{{ displayValue(airport.city_en) }}</td>
+                                        <td class="px-4 py-3.5 font-medium text-slate-900">{{ localizedText(airport.name_ar, airport.name_en) }}</td>
+                                        <td class="px-4 py-3.5">{{ localizedText(airport.city_ar, airport.city_en) }}</td>
                                         <td class="px-4 py-3.5">
-                                            <div>{{ displayValue(airport.country_name_en) }}</div>
-                                            <div v-if="airport.country_iso2" class="mt-0.5 text-[11px] uppercase tracking-[0.16em] text-slate-400">
+                                            <div>{{ localizedText(airport.country_name_ar, airport.country_name_en) }}</div>
+                                            <div v-if="airport.country_iso2" class="mt-0.5 text-[11px] text-slate-400">
                                                 {{ airport.country_iso2 }}
                                             </div>
                                         </td>
@@ -531,24 +584,24 @@ onUnmounted(() => {
                             </tbody>
                         </table>
                     </div>
+                </div>
 
-                    <div class="flex flex-col gap-3 border-t border-slate-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                        <p class="text-sm text-slate-500">
-                            {{ t('Showing') }} {{ airports.from ?? 0 }} {{ t('to') }} {{ airports.to ?? 0 }} {{ t('of') }} {{ airports.total }} {{ t('airports.') }}
-                        </p>
+                <div class="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+                    <p class="text-sm text-slate-500">
+                        {{ t('Showing') }} {{ airports.from ?? 0 }} {{ t('to') }} {{ airports.to ?? 0 }} {{ t('of') }} {{ airports.total }} {{ t('airports.') }}
+                    </p>
 
-                        <nav class="flex flex-wrap gap-2">
-                            <component
-                                :is="link.url ? Link : 'span'"
-                                v-for="link in airports.links"
-                                :key="`${link.label}-${link.url}`"
-                                :href="link.url"
-                                class="rounded-xl px-3 py-2 text-sm font-medium transition"
-                                :class="link.active ? 'bg-slate-950 text-white' : 'border border-slate-200 text-slate-600 hover:bg-slate-50'"
-                                v-html="paginationLabel(link.label)"
-                            />
-                        </nav>
-                    </div>
+                    <nav class="flex flex-wrap gap-2">
+                        <component
+                            :is="link.url ? Link : 'span'"
+                            v-for="link in airports.links"
+                            :key="`${link.label}-${link.url}`"
+                            :href="link.url"
+                            class="rounded-xl px-3 py-2 text-sm font-medium transition"
+                            :class="link.active ? 'bg-[#2f6db8] text-white' : 'border border-slate-200 text-slate-600 hover:bg-slate-50'"
+                            v-html="paginationLabel(link.label)"
+                        />
+                    </nav>
                 </div>
             </div>
 
@@ -584,7 +637,7 @@ onUnmounted(() => {
                         :class="importStatusTone"
                     >
                         <p class="font-semibold">{{ importStatusLabel }}</p>
-                        <p v-if="importStatus?.message" class="mt-1">{{ importStatus.message }}</p>
+                        <p v-if="importStatus?.message" class="mt-1">{{ translateText(importStatus.message) }}</p>
                         <p v-if="importStatus?.stats" class="mt-2 text-xs">
                             {{ t('Inserted') }}: {{ importStatus.stats.imported ?? 0 }} ·
                             {{ t('Updated') }}: {{ importStatus.stats.updated ?? 0 }} ·
@@ -597,15 +650,18 @@ onUnmounted(() => {
                     <div class="space-y-4">
                         <label class="block space-y-2 text-sm font-medium text-slate-700">
                             <span>{{ t('Import file') }}</span>
-                            <input
-                                ref="fileInput"
-                                type="file"
-                                accept=".xlsx,.xls,.csv"
-                                class="block w-full rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-sm text-slate-900 file:me-4 file:rounded-lg file:border-0 file:bg-slate-950 file:px-4 file:py-2 file:text-sm file:font-medium file:text-white"
-                                :disabled="importIsRunning || importForm.processing"
-                                @change="onFileChange"
-                            >
-                            <span v-if="selectedFileName" class="text-xs text-slate-500">{{ selectedFileName }}</span>
+                            <label class="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-4 text-sm">
+                                <span class="truncate text-slate-600">{{ selectedFileName || t('No file chosen') }}</span>
+                                <span class="shrink-0 rounded-lg bg-white px-3 py-1.5 font-medium text-[#2f6db8] ring-1 ring-slate-200">{{ t('Choose file') }}</span>
+                                <input
+                                    ref="fileInput"
+                                    type="file"
+                                    accept=".xlsx,.xls,.csv"
+                                    class="sr-only"
+                                    :disabled="importIsRunning || importForm.processing"
+                                    @change="onFileChange"
+                                >
+                            </label>
                             <p v-if="importForm.errors.file" class="text-sm text-rose-600">{{ importForm.errors.file }}</p>
                         </label>
 
@@ -622,7 +678,7 @@ onUnmounted(() => {
 
                     <button
                         type="submit"
-                        class="inline-flex items-center justify-center rounded-xl bg-[#255991] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#2f6db8] disabled:cursor-not-allowed disabled:opacity-60"
+                        class="inline-flex items-center justify-center rounded-xl bg-[#2f6db8] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#255991] disabled:cursor-not-allowed disabled:opacity-60"
                         :disabled="importIsRunning || importForm.processing || !importForm.file"
                     >
                         {{ importForm.processing ? t('Uploading...') : t('Start import') }}

@@ -374,7 +374,7 @@ onBeforeUnmount(() => {
 
     <AdminLayout
         title="Support"
-        description="Triage tickets and open live chat threads."
+        description="Open a ticket to reply."
     >
         <section class="space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
@@ -418,7 +418,7 @@ onBeforeUnmount(() => {
                 </div>
 
                 <form class="flex flex-wrap items-center gap-2" @submit.prevent="applyFilters">
-                    <label class="flex h-11 min-w-[16rem] flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3">
+                    <label class="flex h-11 w-full min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 sm:min-w-[16rem]">
                         <span class="sr-only">{{ t('Search') }}</span>
                         <input
                             v-model="filterForm.search"
@@ -428,11 +428,11 @@ onBeforeUnmount(() => {
                         >
                     </label>
 
-                    <label class="flex h-11 min-w-[8.5rem] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3">
+                    <label class="flex h-11 w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 sm:w-auto sm:min-w-[12rem]">
                         <span class="text-xs font-medium text-slate-500">{{ t('Priority') }}</span>
                         <select
                             v-model="filterForm.priority"
-                            class="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-slate-900 outline-none focus:ring-0"
+                            class="min-w-0 flex-1 border-0 bg-transparent py-0 text-sm text-slate-900 outline-none focus:ring-0"
                         >
                             <option value="">{{ t('All priorities') }}</option>
                             <option v-for="priority in priority_options" :key="priority.name" :value="priority.name">
@@ -441,11 +441,11 @@ onBeforeUnmount(() => {
                         </select>
                     </label>
 
-                    <label class="flex h-11 min-w-[8rem] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3">
+                    <label class="flex h-11 w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 sm:w-auto sm:min-w-[12rem]">
                         <span class="text-xs font-medium text-slate-500">{{ t('Sort') }}</span>
                         <select
                             v-model="filterForm.sort"
-                            class="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-slate-900 outline-none focus:ring-0"
+                            class="min-w-0 flex-1 border-0 bg-transparent py-0 text-sm text-slate-900 outline-none focus:ring-0"
                         >
                             <option v-for="sort in sort_options" :key="sort.name" :value="sort.name">
                                 {{ t(sort.label) }}
@@ -460,12 +460,6 @@ onBeforeUnmount(() => {
                         @click="showAdvancedFilters = !showAdvancedFilters"
                     >
                         {{ t('More filters') }}
-                        <span
-                            v-if="hasAdvancedFiltersActive"
-                            class="ms-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#2f6db8] px-1.5 text-[11px] font-semibold text-white"
-                        >
-                            !
-                        </span>
                     </button>
 
                     <button
@@ -480,9 +474,9 @@ onBeforeUnmount(() => {
 
                 <div
                     v-if="showAdvancedFilters"
-                    class="mt-3 grid gap-2 border-t border-slate-100 pt-3 sm:grid-cols-2 xl:grid-cols-5"
+                    class="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3"
                 >
-                    <label class="flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3">
+                    <label class="flex h-11 min-w-[15rem] flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3">
                         <span class="text-xs font-medium text-slate-500">{{ t('Status') }}</span>
                         <select
                             v-model="filterForm.status"
@@ -495,7 +489,7 @@ onBeforeUnmount(() => {
                         </select>
                     </label>
 
-                    <label class="flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3">
+                    <label class="flex h-11 min-w-[15rem] flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3">
                         <span class="text-xs font-medium text-slate-500">{{ t('Category') }}</span>
                         <select
                             v-model="filterForm.category"
@@ -508,7 +502,7 @@ onBeforeUnmount(() => {
                         </select>
                     </label>
 
-                    <label class="flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3">
+                    <label class="flex h-11 min-w-[15rem] flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3">
                         <span class="text-xs font-medium text-slate-500">{{ t('Assigned agent') }}</span>
                         <select
                             v-model="filterForm.assigned_agent_id"
@@ -521,7 +515,7 @@ onBeforeUnmount(() => {
                         </select>
                     </label>
 
-                    <label class="flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3">
+                    <label class="flex h-11 min-w-[15rem] flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3">
                         <span class="text-xs font-medium text-slate-500">{{ t('Customer') }}</span>
                         <input
                             v-model="filterForm.user_id"
@@ -532,7 +526,7 @@ onBeforeUnmount(() => {
                         >
                     </label>
 
-                    <label class="flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3">
+                    <label class="flex h-11 min-w-[15rem] flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3">
                         <span class="text-xs font-medium text-slate-500">{{ t('Order ID') }}</span>
                         <input
                             v-model="filterForm.order_id"
@@ -558,10 +552,10 @@ onBeforeUnmount(() => {
             </div>
 
             <div class="admin-panel overflow-hidden">
-                <div class="overflow-x-auto">
+                <div class="hidden overflow-x-auto md:block">
                     <table class="min-w-full divide-y divide-slate-200">
                         <thead class="bg-slate-50">
-                            <tr class="text-left text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
+                            <tr class="text-left text-xs font-semibold  text-slate-500">
                                 <th class="px-5 py-3.5">{{ t('Ticket') }}</th>
                                 <th class="px-5 py-3.5">{{ t('Customer') }}</th>
                                 <th class="px-5 py-3.5">{{ t('Status') }}</th>
@@ -589,7 +583,7 @@ onBeforeUnmount(() => {
                                                 class="mt-2 inline-flex h-2.5 w-2.5 shrink-0 rounded-full bg-rose-500 shadow-[0_0_0_4px_rgba(244,63,94,0.12)]"
                                             />
                                             <div>
-                                                <div class="font-semibold text-slate-950">{{ ticket.ticket_number }}</div>
+                                                <div class="whitespace-nowrap font-semibold text-slate-950">{{ ticket.ticket_number }}</div>
                                                 <div class="mt-1 line-clamp-1 text-slate-600">{{ ticket.subject }}</div>
                                                 <div class="mt-2 flex flex-wrap items-center gap-2">
                                                     <SupportPriorityBadge :priority="ticket.priority" />
@@ -602,7 +596,7 @@ onBeforeUnmount(() => {
                                         <div class="font-medium text-slate-900">{{ ticket.user.name || t('Unknown user') }}</div>
                                         <div class="mt-1 truncate text-slate-500">{{ ticket.user.email || t('No email') }}</div>
                                     </td>
-                                    <td class="px-5 py-4">
+                                    <td class="whitespace-nowrap px-5 py-4">
                                         <SupportStatusBadge :status="ticket.status" />
                                     </td>
                                     <td class="px-5 py-4">
@@ -646,22 +640,22 @@ onBeforeUnmount(() => {
                                     <td colspan="6" class="px-5 py-4">
                                         <div class="grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
                                             <div>
-                                                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ t('Order') }}</p>
+                                                <p class="text-xs font-semibold  text-slate-500">{{ t('Order') }}</p>
                                                 <p class="mt-1 text-slate-800">
                                                     <span v-if="ticket.order">{{ ticket.order.reference }}</span>
                                                     <span v-else class="text-slate-400">{{ t('No linked order') }}</span>
                                                 </p>
                                             </div>
                                             <div>
-                                                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ t('Category') }}</p>
+                                                <p class="text-xs font-semibold  text-slate-500">{{ t('Category') }}</p>
                                                 <p class="mt-1 text-slate-800">{{ formatLabel(ticket.category) }}</p>
                                             </div>
                                             <div>
-                                                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ t('Created') }}</p>
+                                                <p class="text-xs font-semibold  text-slate-500">{{ t('Created') }}</p>
                                                 <p class="mt-1 text-slate-800">{{ formatDateTime(ticket.created_at) }}</p>
                                             </div>
                                             <div>
-                                                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ t('SLA') }}</p>
+                                                <p class="text-xs font-semibold  text-slate-500">{{ t('SLA') }}</p>
                                                 <div class="mt-1">
                                                     <SupportSlaBadge :status="ticket.sla_status" />
                                                 </div>
@@ -678,6 +672,30 @@ onBeforeUnmount(() => {
                             </tr>
                         </tbody>
                     </table>
+                </div>
+
+                <div v-if="tickets.data.length === 0" class="px-5 py-10 text-center text-sm text-slate-500 md:hidden">
+                    {{ t('No support tickets are available yet.') }}
+                </div>
+
+                <div v-else class="divide-y divide-slate-100 md:hidden">
+                    <button
+                        v-for="ticket in tickets.data"
+                        :key="`mobile-${ticket.id}`"
+                        type="button"
+                        class="block w-full px-4 py-4 text-start transition hover:bg-[#2f6db8]/5"
+                        @click="openTicketPage(ticket)"
+                    >
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="min-w-0">
+                                <p class="font-semibold text-slate-950">{{ ticket.ticket_number }}</p>
+                                <p class="mt-1 line-clamp-2 text-sm text-slate-600">{{ ticket.subject }}</p>
+                            </div>
+                            <SupportStatusBadge :status="ticket.status" />
+                        </div>
+                        <p class="mt-2 text-sm text-slate-800">{{ ticket.user.name || t('Unknown user') }}</p>
+                        <p class="mt-1 text-xs text-slate-500">{{ ticket.assignee?.name || t('Unassigned') }}</p>
+                    </button>
                 </div>
 
                 <div v-if="tickets.links?.length" class="flex flex-col gap-4 border-t border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">

@@ -21,10 +21,12 @@ class BookeMailTemplateTest extends TestCase
         $this->assertStringContainsString(BookeMailTheme::PRIMARY, $html);
         $this->assertStringContainsString(BookeMailTheme::ACCENT, $html);
         $this->assertStringContainsString('dir="rtl"', $html);
+        $this->assertStringContainsString('text-align:right', $html);
         $this->assertStringContainsString('تم الدفع بنجاح', $html);
         $this->assertStringContainsString('مرحباً أحمد', $html);
         $this->assertStringContainsString('support@booke.ly', $html);
-        $this->assertStringContainsString('/images/app_logo.png', $html);
+        $this->assertStringContainsString('alt="Booke"', $html);
+        $this->assertStringContainsString('width="48"', $html);
     }
 
     public function test_notification_mail_renders_ltr_for_english(): void
@@ -33,6 +35,7 @@ class BookeMailTemplateTest extends TestCase
         $html = $mail->render();
 
         $this->assertStringContainsString('dir="ltr"', $html);
+        $this->assertStringContainsString('text-align:left', $html);
         $this->assertStringContainsString('Payment successful', $html);
         $this->assertStringContainsString('Need help? Contact us at', $html);
     }
@@ -45,6 +48,35 @@ class BookeMailTemplateTest extends TestCase
         $this->assertStringContainsString(BookeMailTheme::PRIMARY, $html);
         $this->assertStringContainsString('482913', $html);
         $this->assertStringContainsString('Password reset code', $html);
+        $this->assertStringContainsString('text-align:left', $html);
+        $this->assertStringContainsString('dir="ltr"', $html);
+    }
+
+    public function test_arabic_password_reset_otp_mail_starts_on_the_right(): void
+    {
+        $mail = new PasswordResetOtpMail('482913', 10, 'أحمد', 'ar');
+        $html = $mail->render();
+
+        $this->assertStringContainsString('dir="rtl"', $html);
+        $this->assertStringContainsString('text-align:right', $html);
+        $this->assertStringContainsString('مرحباً أحمد،', $html);
+        $this->assertStringContainsString('استخدم هذا الرمز لإعادة تعيين كلمة المرور:', $html);
+        $this->assertStringContainsString('رمز التحقق', $html);
+        $this->assertStringNotContainsString('Use this code to reset your password:', $html);
+    }
+
+    public function test_arabic_notification_keeps_amount_and_order_code_in_reading_order(): void
+    {
+        $mail = new TemplateNotificationMail(
+            'تم تأكيد حجزك CP-DEMO-HTL1',
+            'تم تأكيد حجز الفندق بمبلغ 420.00 LYD.',
+            'ar',
+        );
+        $html = $mail->render();
+
+        $this->assertStringContainsString('text-align:right', $html);
+        $this->assertStringContainsString('<span dir="ltr" style="unicode-bidi:isolate;">420.00 LYD</span>', $html);
+        $this->assertStringContainsString('<span dir="ltr" style="unicode-bidi:isolate;">CP-DEMO-HTL1</span>', $html);
     }
 
     public function test_security_login_mail_renders_clean_layout(): void

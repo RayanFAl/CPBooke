@@ -3,7 +3,6 @@ import AdminLayout from '../../layouts/AdminLayout.vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import { useAdminLocale } from '../../composables/useAdminLocale';
-import { usePlatformCurrency } from '../../composables/usePlatformCurrency';
 
 const props = defineProps({
     wallet: { type: Object, required: true },
@@ -11,8 +10,7 @@ const props = defineProps({
     can_manage: { type: Boolean, default: false },
 });
 
-const { locale, t, backArrow } = useAdminLocale();
-const { defaultCurrency } = usePlatformCurrency();
+const { locale, t, backArrow, formatMoney, translateText } = useAdminLocale();
 const page = usePage();
 const flashSuccess = computed(() => page.props.flash?.success ?? null);
 
@@ -26,10 +24,6 @@ const adjustForm = useForm({
     note: '',
 });
 
-const formatMoney = (amount, currency) => new Intl.NumberFormat(locale.value, {
-    style: 'currency',
-    currency: currency || props.wallet.currency || defaultCurrency.value,
-}).format(Number(amount ?? 0));
 
 const formatDateTime = (value) => {
     if (!value) {
@@ -73,6 +67,7 @@ const submitAdjust = () => {
 <template>
     <AdminLayout
         :title="wallet.provider_name"
+        :translate-title="false"
         :description="wallet.currency"
         eyebrow="Provider ledger"
     >
@@ -84,8 +79,8 @@ const submitAdjust = () => {
                     {{ backArrow }} {{ t('Provider ledger') }}
                 </Link>
                 <div class="mt-4 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                    <div class="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-4 text-right lg:ms-auto">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('Current balance') }}</p>
+                    <div class="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-4 text-end lg:ms-auto">
+                        <p class="text-xs font-semibold text-slate-500">{{ t('Current balance') }}</p>
                         <p class="mt-1 text-3xl font-semibold" :class="wallet.is_negative ? 'text-rose-700' : 'text-slate-950'">
                             {{ formatMoney(wallet.balance, wallet.currency) }}
                         </p>
@@ -107,7 +102,7 @@ const submitAdjust = () => {
                     </div>
                 </div>
                 <p v-if="flashSuccess" class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-                    {{ flashSuccess }}
+                    {{ translateText(flashSuccess) }}
                 </p>
             </div>
 
@@ -129,7 +124,7 @@ const submitAdjust = () => {
                         <input v-model="depositForm.note" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" :placeholder="t('Optional bank reference')">
                     </div>
                 </div>
-                <button type="submit" class="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-800 disabled:opacity-60" :disabled="depositForm.processing">
+                <button type="submit" class="rounded-xl bg-[#2f6db8] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#255991] disabled:opacity-60" :disabled="depositForm.processing">
                     {{ t('Add deposit') }}
                 </button>
             </form>
@@ -152,7 +147,7 @@ const submitAdjust = () => {
                 </div>
                 <div class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-slate-200 text-sm">
-                        <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        <thead class="bg-slate-50 text-start text-xs font-semibold text-slate-500">
                             <tr>
                                 <th class="px-4 py-3">{{ t('When') }}</th>
                                 <th class="px-4 py-3">{{ t('Type') }}</th>

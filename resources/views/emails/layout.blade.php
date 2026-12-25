@@ -19,7 +19,6 @@
     $isRtl = (bool) ($rtl ?? false);
     $alignStart = $align ?? ($isRtl ? 'right' : 'left');
     $dirValue = $dir ?? ($isRtl ? 'rtl' : 'ltr');
-    $padStart = $isRtl ? 'right' : 'left';
     $logoSrc = $logoUrl ?? '';
     if (isset($message) && !empty($logoPath) && is_file($logoPath)) {
         $logoSrc = $message->embed($logoPath);
@@ -34,12 +33,25 @@
                 {{-- Brand mark above card --}}
                 <tr>
                     <td style="padding:0 8px 18px;text-align:center;">
-                        @if(!empty($logoSrc))
-                            <img src="{{ $logoSrc }}" alt="{{ $brandName ?? 'Booke' }}" width="48" height="48" style="display:inline-block;border:0;border-radius:12px;vertical-align:middle;background-color:#FFFFFF;">
-                        @endif
-                        <span dir="ltr" style="display:inline-block;margin-{{ $padStart }}:12px;vertical-align:middle;font-size:22px;font-weight:700;color:{{ $colors['primary'] }};unicode-bidi:isolate;">
-                            {{ $brandName ?? 'Booke' }}
-                        </span>
+                        <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" dir="ltr" style="margin:0 auto;">
+                            <tr>
+                                @if($isRtl)
+                                    <td style="vertical-align:middle;padding-right:12px;">
+                                        <span dir="ltr" style="display:inline-block;font-size:22px;font-weight:700;color:{{ $colors['primary'] }};unicode-bidi:isolate;">{{ $brandName ?? 'Booke' }}</span>
+                                    </td>
+                                @endif
+                                @if(!empty($logoSrc))
+                                    <td style="vertical-align:middle;">
+                                        <img src="{{ $logoSrc }}" alt="{{ $brandName ?? 'Booke' }}" width="48" height="48" style="display:block;border:0;border-radius:12px;background-color:#FFFFFF;">
+                                    </td>
+                                @endif
+                                @unless($isRtl)
+                                    <td style="vertical-align:middle;padding-left:12px;">
+                                        <span dir="ltr" style="display:inline-block;font-size:22px;font-weight:700;color:{{ $colors['primary'] }};unicode-bidi:isolate;">{{ $brandName ?? 'Booke' }}</span>
+                                    </td>
+                                @endunless
+                            </tr>
+                        </table>
                     </td>
                 </tr>
 
@@ -51,7 +63,7 @@
                             {{-- Brand accent strip --}}
                             <tr>
                                 <td style="height:4px;line-height:4px;font-size:0;background-color:{{ $colors['primary'] }};">
-                                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" dir="ltr" style="direction:ltr;">
                                         <tr>
                                             <td width="72%" style="height:4px;background-color:{{ $colors['primary'] }};font-size:0;line-height:0;">&nbsp;</td>
                                             <td width="28%" style="height:4px;background-color:{{ $colors['accent'] }};font-size:0;line-height:0;">&nbsp;</td>
@@ -71,7 +83,7 @@
                             @endisset
 
                             <tr>
-                                <td dir="{{ $dirValue }}" style="padding:28px 32px 32px;direction:{{ $dirValue }};background-color:{{ $colors['cardBackground'] }};color:{{ $colors['textPrimary'] }};font-size:15px;line-height:1.85;text-align:{{ $alignStart }};unicode-bidi:plaintext;">
+                                <td dir="{{ $dirValue }}" style="padding:28px 32px 32px;direction:{{ $dirValue }};background-color:{{ $colors['cardBackground'] }};color:{{ $colors['textPrimary'] }};font-size:15px;line-height:1.85;text-align:{{ $alignStart }};unicode-bidi:embed;">
                                     @yield('content')
                                 </td>
                             </tr>
@@ -85,7 +97,7 @@
                             <tr>
                                 <td dir="{{ $dirValue }}" style="padding:22px 32px 26px;direction:{{ $dirValue }};background-color:{{ $colors['surface'] }};text-align:{{ $alignStart }};">
                                     @if(!empty($supportEmail) || !empty($supportPhone))
-                                        <p style="margin:0 0 8px;font-size:13px;line-height:1.7;color:{{ $colors['textSecondary'] }};">
+                                        <p dir="{{ $dirValue }}" style="margin:0 0 8px;direction:{{ $dirValue }};text-align:{{ $alignStart }};font-size:13px;line-height:1.7;color:{{ $colors['textSecondary'] }};unicode-bidi:embed;">
                                             {{ $footerHelp ?? 'Need help? Contact us at' }}
                                             @if(!empty($supportEmail))
                                                 <a dir="ltr" href="mailto:{{ $supportEmail }}" style="color:{{ $colors['primary'] }};text-decoration:none;font-weight:700;unicode-bidi:isolate;">{{ $supportEmail }}</a>
@@ -98,7 +110,7 @@
                                             @endif
                                         </p>
                                     @endif
-                                    <p style="margin:0;font-size:12px;line-height:1.6;color:#94a3b8;">
+                                    <p dir="{{ $dirValue }}" style="margin:0;direction:{{ $dirValue }};text-align:{{ $alignStart }};font-size:12px;line-height:1.6;color:#94a3b8;unicode-bidi:embed;">
                                         {{ $footerAutomated ?? 'This is an automated message from' }}
                                         <span dir="ltr" style="unicode-bidi:isolate;">{{ $brandName ?? 'Booke' }}</span>.
                                     </p>
@@ -110,8 +122,8 @@
 
                 <tr>
                     <td style="padding:18px 8px 0;text-align:center;">
-                        <p style="margin:0;font-size:11px;line-height:1.5;color:#94a3b8;">
-                            © {{ date('Y') }}
+                        <p dir="{{ $dirValue }}" style="margin:0;direction:{{ $dirValue }};text-align:center;font-size:11px;line-height:1.5;color:#94a3b8;unicode-bidi:embed;">
+                            <span dir="ltr" style="unicode-bidi:isolate;">© {{ date('Y') }}</span>
                             <span dir="ltr" style="unicode-bidi:isolate;">{{ $brandName ?? 'Booke' }}</span>
                             · {{ $footerRights ?? 'All rights reserved' }}
                         </p>

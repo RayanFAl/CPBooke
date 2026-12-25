@@ -10,16 +10,21 @@ const props = defineProps({
     can_approve: { type: Boolean, default: false },
 });
 
-const { t, backArrow } = useAdminLocale();
+const { locale, t, backArrow } = useAdminLocale();
 
 const formatTime = (value) => {
     if (!value) return '—';
     try {
-        return new Date(value).toLocaleString();
+        return new Intl.DateTimeFormat(locale.value === 'ar' ? 'ar' : 'en', {
+            dateStyle: 'medium',
+            timeStyle: 'short',
+        }).format(new Date(value));
     } catch {
         return value;
     }
 };
+
+const formatType = (type) => t(type);
 
 const approve = () => {
     router.post(route('admin.approvals.approve', props.approval.id));
@@ -42,7 +47,7 @@ const retry = () => {
 </script>
 
 <template>
-    <AdminLayout :title="`Approval #${approval.id}`">
+    <AdminLayout :title="`${t('Approval')} #${approval.id}`">
         <Head :title="`${t('Approval')} #${approval.id}`" />
 
         <section class="space-y-6">
@@ -51,24 +56,24 @@ const retry = () => {
                     {{ backArrow }} {{ t('Approvals') }}
                 </Link>
                 <p class="mt-3 text-sm text-slate-600">
-                    {{ approval.type }} · {{ approval.entity_type }} #{{ approval.entity_id }} · {{ approval.status }}
+                    {{ formatType(approval.type) }} · {{ approval.entity_type }} #{{ approval.entity_id }} · {{ t(approval.status) }}
                 </p>
 
                 <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <div class="rounded-2xl bg-slate-50 p-3 text-sm">
-                        <p class="text-xs uppercase text-slate-500">{{ t('Requested by') }}</p>
+                        <p class="text-xs font-medium text-slate-500">{{ t('Requested by') }}</p>
                         <p class="mt-1 font-medium text-slate-900">{{ approval.requested_by || '—' }}</p>
                     </div>
                     <div class="rounded-2xl bg-slate-50 p-3 text-sm">
-                        <p class="text-xs uppercase text-slate-500">{{ t('Approved by') }}</p>
+                        <p class="text-xs font-medium text-slate-500">{{ t('Approved by') }}</p>
                         <p class="mt-1 font-medium text-slate-900">{{ approval.approved_by || '—' }}</p>
                     </div>
                     <div class="rounded-2xl bg-slate-50 p-3 text-sm">
-                        <p class="text-xs uppercase text-slate-500">{{ t('Created') }}</p>
+                        <p class="text-xs font-medium text-slate-500">{{ t('Created') }}</p>
                         <p class="mt-1 font-medium text-slate-900">{{ formatTime(approval.created_at) }}</p>
                     </div>
                     <div class="rounded-2xl bg-slate-50 p-3 text-sm">
-                        <p class="text-xs uppercase text-slate-500">{{ t('Executed') }}</p>
+                        <p class="text-xs font-medium text-slate-500">{{ t('Executed') }}</p>
                         <p class="mt-1 font-medium text-slate-900">{{ formatTime(approval.executed_at) }}</p>
                     </div>
                 </div>
@@ -101,7 +106,7 @@ const retry = () => {
                     <button
                         v-if="approval.status === 'failed'"
                         type="button"
-                        class="rounded-xl bg-slate-950 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                        class="rounded-xl bg-[#2f6db8] px-4 py-2 text-sm font-medium text-white hover:bg-[#255991]"
                         @click="retry"
                     >
                         {{ t('Retry execution') }}

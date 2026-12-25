@@ -27,7 +27,7 @@ const props = defineProps({
     },
 });
 
-const { locale, t, backArrow, forwardArrow, settlementStatusLabel, settlementItemStatusLabel, paginationLabel } = useAdminLocale();
+const { locale, t, backArrow, forwardArrow, settlementStatusLabel, settlementItemStatusLabel, paginationLabel, formatMoney } = useAdminLocale();
 
 const resolvingId = ref(null);
 const resolvingItem = ref(null);
@@ -43,10 +43,12 @@ const invoiceForm = useForm({
     invoice_file: null,
     attachment: null,
 });
+const invoiceFileName = ref('');
 
 const attachmentForm = useForm({
     file: null,
 });
+const attachmentFileName = ref('');
 
 const resolveForm = useForm({
     resolution: 'accept_variance',
@@ -114,7 +116,7 @@ const overviewMetrics = computed(() => [
     {
         key: 'total',
         label: t('Booke cost'),
-        value: props.settlement.expected_cost,
+        value: formatMoney(props.settlement.expected_cost, props.settlement.currency),
     },
     {
         key: 'matched',
@@ -129,7 +131,7 @@ const overviewMetrics = computed(() => [
     {
         key: 'difference',
         label: t('Difference'),
-        value: props.settlement.difference,
+        value: formatMoney(props.settlement.difference, props.settlement.currency),
         emphasize: Number(props.settlement.difference) !== 0,
     },
 ]);
@@ -274,10 +276,6 @@ const toggleExpanded = (itemId) => {
     expandedItemId.value = expandedItemId.value === itemId ? null : itemId;
 };
 
-const formatMoney = (amount, currency) => new Intl.NumberFormat(locale.value, {
-    style: 'currency',
-    currency: currency || props.settlement.currency || 'LYD',
-}).format(Number(amount ?? 0));
 
 const formatFetchedAt = (value) => {
     if (!value) {
@@ -324,7 +322,7 @@ const itemStatusClass = (status) => {
                         </Link>
 
                         <div class="mt-3 flex flex-wrap items-center gap-2">
-                            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-[#2f6db8]">
+                            <p class="text-xs font-semibold text-[#2f6db8]">
                                 {{ settlement.provider_name }}
                             </p>
                             <span
@@ -363,7 +361,7 @@ const itemStatusClass = (status) => {
                             type="button"
                             class="rounded-xl px-3.5 py-2 text-sm font-medium transition"
                             :class="primaryAction.tone === 'primary'
-                                ? 'bg-[#255991] text-white hover:bg-[#2f6db8]'
+                                ? 'bg-[#2f6db8] text-white hover:bg-[#255991]'
                                 : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'"
                             @click="primaryAction.run"
                         >
@@ -396,7 +394,7 @@ const itemStatusClass = (status) => {
                             type="button"
                             class="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium transition"
                             :class="activeStage === stage.id
-                                ? 'bg-slate-950 text-white shadow-sm'
+                                ? 'bg-[#2f6db8] text-white shadow-sm'
                                 : 'bg-slate-50 text-slate-600 hover:bg-slate-100'"
                             :aria-current="activeStage === stage.id ? 'page' : undefined"
                             @click="changeStage(stage.id)"
@@ -443,21 +441,26 @@ const itemStatusClass = (status) => {
                             v-model="invoiceForm.csv_text"
                             rows="5"
                             class="w-full rounded-xl border border-slate-200 px-3.5 py-3 font-mono text-sm outline-none transition focus:border-[#2f6db8]"
+                            dir="ltr"
                             placeholder="BK-1001,531.00&#10;BK-1002,420.50"
                         />
                         <label class="block space-y-1.5 text-sm font-medium text-slate-700">
                             <span>{{ t('Invoice file') }}</span>
-                            <input
-                                type="file"
-                                accept=".csv,.txt,.xlsx,.xlsm"
-                                class="block w-full rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-4 text-sm"
-                                @change="invoiceForm.invoice_file = $event.target.files[0]"
-                            >
+                            <span class="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-4 text-sm">
+                                <span class="truncate text-slate-600">{{ invoiceFileName || t('No file chosen') }}</span>
+                                <span class="shrink-0 rounded-lg bg-white px-3 py-1.5 font-medium text-[#2f6db8] ring-1 ring-slate-200">{{ t('Choose file') }}</span>
+                                <input
+                                    type="file"
+                                    accept=".csv,.txt,.xlsx,.xlsm"
+                                    class="sr-only"
+                                    @change="invoiceForm.invoice_file = $event.target.files[0]; invoiceFileName = $event.target.files[0]?.name ?? ''"
+                                >
+                            </span>
                         </label>
                         <div class="flex flex-wrap gap-2">
                             <button
                                 type="submit"
-                                class="rounded-xl bg-[#255991] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#2f6db8] disabled:opacity-60"
+                                class="rounded-xl bg-[#2f6db8] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#255991] disabled:opacity-60"
                                 :disabled="invoiceForm.processing"
                             >
                                 {{ invoiceForm.processing ? t('Importing…') : t('Import & compare') }}
@@ -499,7 +502,7 @@ const itemStatusClass = (status) => {
                         <div>
                             <h2 class="text-base font-semibold text-slate-950">{{ t('Line items') }}</h2>
                             <p class="mt-1 text-sm text-slate-500">
-                                {{ t('Invoice amount') }}: {{ settlement.supplier_invoice_total || '—' }}
+                                {{ t('Invoice amount') }}: {{ settlement.supplier_invoice_total ? formatMoney(settlement.supplier_invoice_total, settlement.currency) : '—' }}
                             </p>
                         </div>
                         <form class="flex flex-wrap gap-2" @submit.prevent="applyItemFilter">
@@ -514,7 +517,7 @@ const itemStatusClass = (status) => {
                             </select>
                             <button
                                 type="submit"
-                                class="rounded-xl bg-slate-950 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-slate-800"
+                                class="rounded-xl bg-[#2f6db8] px-3.5 py-2 text-sm font-medium text-white transition hover:bg-[#255991]"
                             >
                                 {{ t('Filter') }}
                             </button>
@@ -523,7 +526,7 @@ const itemStatusClass = (status) => {
 
                     <div class="overflow-x-auto">
                         <table class="min-w-full divide-y divide-slate-200 text-sm">
-                            <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
+                            <thead class="bg-slate-50 text-start text-xs font-semibold text-slate-500">
                                 <tr>
                                     <th class="px-4 py-3">{{ t('Booking') }}</th>
                                     <th class="px-4 py-3">{{ t('Booke cost') }}</th>
@@ -545,13 +548,13 @@ const itemStatusClass = (status) => {
                                                 {{ item.booking_reference || '—' }}
                                             </button>
                                         </td>
-                                        <td class="px-4 py-3.5 tabular-nums">{{ item.supplier_cost ?? item.wallet_debit ?? '—' }}</td>
-                                        <td class="px-4 py-3.5 tabular-nums">{{ item.supplier_invoice_cost ?? '—' }}</td>
+                                        <td class="px-4 py-3.5 tabular-nums">{{ (item.supplier_cost ?? item.wallet_debit) != null && (item.supplier_cost ?? item.wallet_debit) !== '' ? formatMoney(item.supplier_cost ?? item.wallet_debit, settlement.currency) : '—' }}</td>
+                                        <td class="px-4 py-3.5 tabular-nums">{{ item.supplier_invoice_cost ? formatMoney(item.supplier_invoice_cost, settlement.currency) : '—' }}</td>
                                         <td
                                             class="px-4 py-3.5 tabular-nums"
                                             :class="Number(item.difference) !== 0 ? 'font-medium text-amber-700' : ''"
                                         >
-                                            {{ item.difference }}
+                                            {{ formatMoney(item.difference, settlement.currency) }}
                                         </td>
                                         <td class="px-4 py-3.5">
                                             <span
@@ -603,7 +606,7 @@ const itemStatusClass = (status) => {
                             :key="`${link.label}-${link.url}`"
                             :href="link.url"
                             class="rounded-xl px-3 py-2 text-sm font-medium transition"
-                            :class="link.active ? 'bg-slate-950 text-white' : 'border border-slate-200 text-slate-600 hover:bg-slate-50'"
+                            :class="link.active ? 'bg-[#2f6db8] text-white' : 'border border-slate-200 text-slate-600 hover:bg-slate-50'"
                             v-html="paginationLabel(link.label)"
                         />
                     </div>
@@ -630,14 +633,14 @@ const itemStatusClass = (status) => {
                             <div class="min-w-0">
                                 <p class="font-medium text-slate-950">{{ item.booking_reference || `Item #${item.id}` }}</p>
                                 <p class="mt-1 text-sm text-slate-500">
-                                    {{ t('Difference') }}: {{ item.difference }}
+                                    {{ t('Difference') }}: {{ formatMoney(item.difference, settlement.currency) }}
                                     · {{ settlementItemStatusLabel(item.status) }}
                                 </p>
                             </div>
                             <button
                                 v-if="canMutate"
                                 type="button"
-                                class="rounded-xl bg-[#255991] px-3.5 py-2 text-sm font-medium text-white transition hover:bg-[#2f6db8]"
+                                class="rounded-xl bg-[#2f6db8] px-3.5 py-2 text-sm font-medium text-white transition hover:bg-[#255991]"
                                 @click="openResolve(item)"
                             >
                                 {{ t('Resolve') }}
@@ -661,11 +664,11 @@ const itemStatusClass = (status) => {
                     <dl class="mt-4 grid gap-3 sm:grid-cols-3">
                         <div class="rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-3">
                             <dt class="text-xs text-slate-500">{{ t('Booke cost') }}</dt>
-                            <dd class="mt-1 font-semibold text-slate-950">{{ settlement.expected_cost }}</dd>
+                            <dd class="mt-1 font-semibold text-slate-950">{{ formatMoney(settlement.expected_cost, settlement.currency) }}</dd>
                         </div>
                         <div class="rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-3">
                             <dt class="text-xs text-slate-500">{{ t('Invoice amount') }}</dt>
-                            <dd class="mt-1 font-semibold text-slate-950">{{ settlement.supplier_invoice_total || '—' }}</dd>
+                            <dd class="mt-1 font-semibold text-slate-950">{{ settlement.supplier_invoice_total ? formatMoney(settlement.supplier_invoice_total, settlement.currency) : '—' }}</dd>
                         </div>
                         <div class="rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-3">
                             <dt class="text-xs text-slate-500">{{ t('Difference') }}</dt>
@@ -673,7 +676,7 @@ const itemStatusClass = (status) => {
                                 class="mt-1 font-semibold"
                                 :class="Number(settlement.difference) !== 0 ? 'text-amber-700' : 'text-slate-950'"
                             >
-                                {{ settlement.difference }}
+                                {{ formatMoney(settlement.difference, settlement.currency) }}
                             </dd>
                         </div>
                     </dl>
@@ -682,7 +685,7 @@ const itemStatusClass = (status) => {
                         <button
                             v-if="canApprove"
                             type="button"
-                            class="rounded-xl bg-[#255991] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#2f6db8]"
+                            class="rounded-xl bg-[#2f6db8] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#255991]"
                             @click="approvePeriod"
                         >
                             {{ t('Approve period') }}
@@ -690,7 +693,7 @@ const itemStatusClass = (status) => {
                         <button
                             v-if="canClose"
                             type="button"
-                            class="rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800"
+                            class="rounded-xl bg-[#2f6db8] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#255991]"
                             @click="closePeriod"
                         >
                             {{ t('Close period') }}
@@ -755,7 +758,7 @@ const itemStatusClass = (status) => {
                             type="button"
                             class="inline-flex shrink-0 rounded-xl px-3.5 py-2 text-sm font-medium transition"
                             :class="secondaryTab === 'attachments'
-                                ? 'bg-slate-950 text-white'
+                                ? 'bg-[#2f6db8] text-white'
                                 : 'bg-slate-50 text-slate-600 hover:bg-slate-100'"
                             @click="secondaryTab = 'attachments'"
                         >
@@ -765,7 +768,7 @@ const itemStatusClass = (status) => {
                             type="button"
                             class="inline-flex shrink-0 rounded-xl px-3.5 py-2 text-sm font-medium transition"
                             :class="secondaryTab === 'wallets'
-                                ? 'bg-slate-950 text-white'
+                                ? 'bg-[#2f6db8] text-white'
                                 : 'bg-slate-50 text-slate-600 hover:bg-slate-100'"
                             @click="secondaryTab = 'wallets'"
                         >
@@ -794,12 +797,16 @@ const itemStatusClass = (status) => {
                         class="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center"
                         @submit.prevent="uploadAttachment"
                     >
-                        <input
-                            type="file"
-                            accept=".csv,.txt,.xlsx,.xlsm,.pdf"
-                            class="block w-full text-sm"
-                            @change="attachmentForm.file = $event.target.files[0]"
-                        >
+                        <label class="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-sm">
+                            <span class="truncate text-slate-600">{{ attachmentFileName || t('No file chosen') }}</span>
+                            <span class="shrink-0 rounded-lg bg-white px-3 py-1.5 font-medium text-[#2f6db8] ring-1 ring-slate-200">{{ t('Choose file') }}</span>
+                            <input
+                                type="file"
+                                accept=".csv,.txt,.xlsx,.xlsm,.pdf"
+                                class="sr-only"
+                                @change="attachmentForm.file = $event.target.files[0]; attachmentFileName = $event.target.files[0]?.name ?? ''"
+                            >
+                        </label>
                         <button
                             type="submit"
                             class="rounded-xl border border-slate-200 px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
@@ -822,7 +829,7 @@ const itemStatusClass = (status) => {
                     </div>
 
                     <p v-if="provider_api_wallets.error" class="mt-3 text-sm text-rose-700">
-                        {{ provider_api_wallets.error }}
+                        {{ t(provider_api_wallets.error) }}
                     </p>
                     <p
                         v-else-if="provider_api_wallets.available && provider_api_wallets.wallet_count === 0"
@@ -860,7 +867,7 @@ const itemStatusClass = (status) => {
         >
             <form class="space-y-4" @submit.prevent="submitResolve">
                 <div v-if="resolvingItem" class="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm text-slate-600">
-                    <p>{{ t('Difference') }}: <span class="font-semibold text-slate-950">{{ resolvingItem.difference }}</span></p>
+                    <p>{{ t('Difference') }}: <span class="font-semibold text-slate-950">{{ formatMoney(resolvingItem.difference, settlement.currency) }}</span></p>
                     <p class="mt-1">{{ t('Status') }}: {{ settlementItemStatusLabel(resolvingItem.status) }}</p>
                 </div>
 
@@ -946,7 +953,7 @@ const itemStatusClass = (status) => {
                     </button>
                     <button
                         type="button"
-                        class="rounded-xl bg-[#255991] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#2f6db8] disabled:opacity-60"
+                        class="rounded-xl bg-[#2f6db8] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#255991] disabled:opacity-60"
                         :disabled="resolveForm.processing"
                         @click="submitResolve"
                     >

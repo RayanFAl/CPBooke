@@ -20,17 +20,14 @@ const props = defineProps({
     },
 });
 
-const { locale, t } = useAdminLocale();
+const { t, formatMoney } = useAdminLocale();
 const { defaultCurrency } = usePlatformCurrency();
 
 const filterForm = reactive({
     search: props.filters.search ?? '',
 });
 
-const formatMoney = (amount, currency) => new Intl.NumberFormat(locale.value, {
-    style: 'currency',
-    currency: currency || defaultCurrency.value,
-}).format(Number(amount ?? 0));
+const formatWalletMoney = (amount, currency) => formatMoney(amount, currency || defaultCurrency.value);
 
 const applyFilters = () => {
     router.get(route('admin.provider-wallets.index'), {
@@ -84,7 +81,7 @@ const openWallet = (wallet) => {
                     <div class="flex gap-2">
                         <button
                             type="submit"
-                            class="rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800"
+                            class="rounded-xl bg-[#2f6db8] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#255991]"
                         >
                             {{ t('Search') }}
                         </button>
@@ -102,7 +99,7 @@ const openWallet = (wallet) => {
             <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
                 <div class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-slate-200 text-sm">
-                        <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        <thead class="bg-slate-50 text-start text-xs font-semibold text-slate-500">
                             <tr>
                                 <th class="px-4 py-3">{{ t('Provider') }}</th>
                                 <th class="px-4 py-3">{{ t('Currency') }}</th>
@@ -131,7 +128,7 @@ const openWallet = (wallet) => {
                                         class="font-semibold"
                                         :class="wallet.is_negative ? 'text-rose-700' : 'text-slate-950'"
                                     >
-                                        {{ formatMoney(wallet.balance, wallet.currency) }}
+                                        {{ formatWalletMoney(wallet.balance, wallet.currency) }}
                                     </span>
                                 </td>
                                 <td class="px-4 py-3">

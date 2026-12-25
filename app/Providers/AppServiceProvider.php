@@ -30,7 +30,9 @@ use App\Policies\OrderPolicy;
 use App\Policies\SavedAddressPolicy;
 use App\Policies\SavedPassengerPolicy;
 use App\Policies\SavedVehiclePolicy;
+use App\Mail\StaffPasswordResetMail;
 use App\Support\Rbac\RbacRegistry;
+use Illuminate\Auth\Notifications\ResetPassword;
 use App\Modules\Settings\Services\SystemSettingsService;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
@@ -83,6 +85,24 @@ class AppServiceProvider extends ServiceProvider
     {
         Schema::defaultStringLength(191);
         Vite::prefetch(concurrency: 3);
+
+        ResetPassword::toMailUsing(function (object $notifiable, string $token): StaffPasswordResetMail {
+            $email = method_exists($notifiable, 'getEmailForPasswordReset')
+                ? $notifiable->getEmailForPasswordReset()
+                : (string) ($notifiable->email ?? '');
+
+            $url = url(route('password.reset', [
+                'token' => $token,
+                'email' => $email,
+            ], false));
+
+            return new StaffPasswordResetMail(
+                resetUrl: $url,
+                expiresInMinutes: (int) config('auth.passwords.'.config('auth.defaults.passwords').'.expire', 60),
+                recipientName: (string) ($notifiable->name ?? ''),
+                mailLocale: is_string($notifiable->preferred_locale ?? null) ? $notifiable->preferred_locale : null,
+            );
+        });
 
         Gate::policy(Order::class, OrderPolicy::class);
         Gate::policy(Favorite::class, FavoritePolicy::class);

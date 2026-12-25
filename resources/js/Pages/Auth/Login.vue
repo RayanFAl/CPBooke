@@ -34,14 +34,11 @@ const submit = () => {
         <Head :title="t('Admin Login')" />
 
         <div class="mb-6">
-            <p class="text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-[#2f6db8]">
-                {{ t('Staff access') }}
-            </p>
-            <h1 class="mt-2 text-2xl font-semibold tracking-tight text-slate-950">
+            <h1 class="text-2xl font-semibold tracking-tight text-slate-950">
                 {{ t('Log in') }}
             </h1>
             <p class="mt-1.5 text-sm leading-6 text-slate-500">
-                {{ t('Sign in with an administrator account to access the Booke control panel.') }}
+                {{ t('Enter your staff email and password.') }}
             </p>
         </div>
 

@@ -25,7 +25,7 @@ const labelByStatus = {
 
 <template>
     <span
-        class="inline-flex rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em]"
+        class="inline-flex rounded-full px-3 py-1 text-xs font-semibold "
         :class="paletteByStatus[status] ?? 'bg-emerald-100 text-emerald-800'"
     >
         {{ t(labelByStatus[status] ?? status.replaceAll('_', ' ')) }}

@@ -668,7 +668,7 @@ final class NotificationTemplateCatalog
                 description: 'Sent once when a customer registers and unlocks the starter loyalty discount.',
                 subject: 'Welcome to Booke, {user_name}!',
                 body: 'Your account is ready. You unlocked {tier_name} with a permanent {discount_percentage}% fare discount.',
-                arSubject: 'أهلاً بك في بوكي، {user_name}!',
+                arSubject: 'أهلاً بك في Booke، {user_name}!',
                 arBody: 'تم إنشاء حسابك بنجاح. حصلت على {tier_name} مع خصم دائم {discount_percentage}% على السعر الأساسي.',
                 channels: [NotificationChannels::PUSH, NotificationChannels::IN_APP],
                 variables: ['user_name', 'tier_name', 'discount_percentage', 'deep_link'],

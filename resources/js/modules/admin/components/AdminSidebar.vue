@@ -22,10 +22,10 @@ const companyName = computed(() => {
     const name = String(page.props.platform?.company_name ?? '').trim();
 
     if (!name || ['BookNow', 'Booke', 'بوكي', 'CPBooke', 'Laravel'].includes(name)) {
-        return 'BOOKE';
+        return 'Booke';
     }
 
-    return name.toUpperCase();
+    return name;
 });
 
 const isActive = (item) => {
@@ -140,6 +140,13 @@ const iconPaths = {
     team: 'M6.5 3A1.5 1.5 0 005 4.5V16l5-2.5L15 16V4.5A1.5 1.5 0 0013.5 3h-7z',
     content: 'M5 3h7.5L16 6.5V17H5V3zm7.5 0V6.5H16',
     settings: 'M10 2a.75.75 0 01.75.75v.68c.62.16 1.2.44 1.72.82l.48-.48a.75.75 0 111.06 1.06l-.48.48c.10.0.1.3.82 1.72h.68a.75.75 0 010 1.5h-.68c-.16.62-.44 1.2-.82 1.72l.48.48a.75.75 0 11-1.06 1.06l-.48-.48a6.2 6.2 0 01-1.72.82v.68a.75.75 0 01-1.5 0v-.68a6.2 6.2 0 01-1.72-.82l-.48.48a.75.75 0 11-1.06-1.06l.48-.48A6.2 6.2 0 013.43 10.75H2.75a.75.75 0 010-1.5h.68c.16-.62.44-1.2.82-1.72l-.48-.48a.75.75 0 111.06-1.06l.48.48A6.2 6.2 0 019.25 3.43V2.75A.75.75 0 0110 2zm0 5.25a2.75 2.75 0 100 5.5 2.75 2.75 0 000-5.5z',
+    wallet: 'M3.5 6.5A1.5 1.5 0 015 5h10a1.5 1.5 0 011.5 1.5V8H14a2 2 0 100 4h2.5v1.5A1.5 1.5 0 0115 15H5a1.5 1.5 0 01-1.5-1.5v-7zM14 10a1 1 0 110 2 1 1 0 010-2z',
+    calendar: 'M6 2.75a.75.75 0 01.75.75V4h6.5v-.5a.75.75 0 011.5 0V4H16a1.5 1.5 0 011.5 1.5v10A1.5 1.5 0 0116 17H4a1.5 1.5 0 01-1.5-1.5v-10A1.5 1.5 0 014 4h1.25v-.5A.75.75 0 016 2.75zM4 8v7.5h12V8H4z',
+    ticket: 'M3 6.5A1.5 1.5 0 014.5 5h11A1.5 1.5 0 0117 6.5V8a1.5 1.5 0 000 3v1.5A1.5 1.5 0 0115.5 14h-11A1.5 1.5 0 013 12.5V11a1.5 1.5 0 000-3V6.5z',
+    rate: 'M3 13.5h2.2l2.1-4.2 2.4 5.4 2.2-3.4H17v1.5h-4.3l-1.7 2.6-2.5-5.6-1.6 3.2H3v-1.5z',
+    shield: 'M10 2.5 16 5v4.4c0 3.5-2.3 6.4-6 7.6-3.7-1.2-6-4.1-6-7.6V5l6-2.5z',
+    phone: 'M7 2h6a2 2 0 012 2v12a2 2 0 01-2 2H7a2 2 0 01-2-2V4a2 2 0 012-2zm0 1.5v11h6v-11H7zm2.25 12.25h1.5v1h-1.5v-1z',
+    book: 'M5 3.5h9.5A1.5 1.5 0 0116 5v11.5H6.5A1.5 1.5 0 015 15V3.5zm1.5 1.5v9.2c.3-.1.6-.2 1-.2H14.5V5H6.5z',
 };
 
 const handleNavigate = () => {
@@ -171,7 +178,7 @@ const itemClass = (active) => ([
                     class="h-9 w-9 shrink-0 rounded-lg object-contain"
                 >
                 <div class="min-w-0" :class="collapsed ? 'sr-only' : ''">
-                    <p class="text-[0.65rem] font-semibold uppercase tracking-[0.24em] text-[#F0B429]">
+                    <p class="text-xs font-semibold text-[#F0B429]">
                         {{ companyName }}
                     </p>
                     <h1 class="mt-0.5 truncate text-sm font-semibold tracking-tight text-[#F8FAFC]">

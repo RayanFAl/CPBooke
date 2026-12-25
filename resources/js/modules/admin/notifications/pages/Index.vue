@@ -13,7 +13,7 @@ const props = defineProps({
     dashboard: { type: Object, required: true },
 });
 
-const { t, isArabic } = useAdminLocale();
+const { t, isArabic, translateText } = useAdminLocale();
 const { confirm } = useAdminConfirm();
 const page = usePage();
 
@@ -213,8 +213,8 @@ const emailToLabel = computed(() => {
 const layoutTitle = computed(() => (showFirebaseSetup.value ? 'Firebase Settings' : 'Notifications'));
 const layoutDescription = computed(() => (
     showFirebaseSetup.value
-        ? 'Configure FCM credentials used for push delivery.'
-        : 'Manage notification campaigns, templates, and delivery activity.'
+        ? 'Upload the Firebase file so phone notifications can be sent.'
+        : 'Write a message, review past sends, and edit reusable templates.'
 ));
 
 const changeTab = (tabId) => {
@@ -290,6 +290,23 @@ const channelName = (channel) => {
     return map[channel] ?? channel;
 };
 
+const formatWhen = (value) => {
+    if (!value) {
+        return '—';
+    }
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) {
+        return value;
+    }
+
+    return new Intl.DateTimeFormat(isArabic.value ? 'ar-LY' : 'en-GB', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+    }).format(date);
+};
+
 const statusLabel = (status) => {
     const map = {
         sent: t('Sent'),
@@ -331,10 +348,10 @@ const logLabel = (log) => {
     <AdminLayout :title="layoutTitle" :description="layoutDescription">
         <section class="space-y-4">
             <p v-if="flashSuccess" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                {{ flashSuccess }}
+                {{ translateText(flashSuccess) }}
             </p>
             <p v-if="flashError" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
-                {{ flashError }}
+                {{ translateText(flashError) }}
             </p>
 
             <FirebaseSettingsPanel
@@ -379,14 +396,14 @@ const logLabel = (log) => {
                     </div>
 
                     <div class="px-3 py-3 sm:px-4">
-                        <nav class="flex gap-1 overflow-x-auto" aria-label="Notifications workspace">
+                        <nav class="flex gap-1 overflow-x-auto" :aria-label="t('Notifications workspace')">
                             <button
                                 v-for="tab in tabs"
                                 :key="tab.id"
                                 type="button"
                                 class="inline-flex shrink-0 items-center rounded-xl px-3.5 py-2 text-sm font-medium transition"
                                 :class="activeTab === tab.id
-                                    ? 'bg-slate-950 text-white shadow-sm'
+                                    ? 'bg-[#2f6db8] text-white shadow-sm'
                                     : 'bg-slate-50 text-slate-600 hover:bg-slate-100'"
                                 :aria-current="activeTab === tab.id ? 'page' : undefined"
                                 @click="changeTab(tab.id)"
@@ -620,8 +637,8 @@ const logLabel = (log) => {
                                                         </div>
                                                         <div class="min-w-0 flex-1">
                                                             <div class="flex items-center justify-between gap-2">
-                                                                <p class="truncate text-[0.65rem] font-semibold tracking-[0.08em] text-white/65 uppercase">Booke</p>
-                                                                <p class="text-[0.62rem] text-white/35">now</p>
+                                                                <p class="truncate text-[0.65rem] font-semibold text-white/65">Booke</p>
+                                                                <p class="text-[0.62rem] text-white/35">{{ t('now') }}</p>
                                                             </div>
                                                             <p class="mt-1 truncate text-sm font-semibold text-white">{{ previewTitle }}</p>
                                                             <p class="mt-0.5 line-clamp-3 text-[0.78rem] leading-5 text-white/70">{{ previewBody }}</p>
@@ -641,7 +658,7 @@ const logLabel = (log) => {
                                     <span class="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" />
                                     <span class="h-2.5 w-2.5 rounded-full bg-[#febc2e]" />
                                     <span class="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
-                                    <span class="ms-3 truncate text-xs font-medium text-slate-400">inbox · Booke</span>
+                                    <span class="ms-3 truncate text-xs font-medium text-slate-400">{{ t('Inbox') }} · Booke</span>
                                 </div>
                                 <div class="border-b border-slate-100 px-4 py-3.5">
                                     <div class="flex items-start gap-3">
@@ -728,11 +745,36 @@ const logLabel = (log) => {
                         </div>
                     </div>
 
-                    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div class="space-y-3 md:hidden">
+                        <article
+                            v-for="log in filteredActivityLogs"
+                            :key="`card-${log.id}`"
+                            class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                        >
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <p class="truncate text-sm font-semibold text-slate-950">{{ logLabel(log) }}</p>
+                                    <p class="mt-1 text-sm text-slate-500">{{ log.user.name || log.user.email }}</p>
+                                </div>
+                                <AdminBadge :variant="statusVariant(log.status)" :label="statusLabel(log.status)" />
+                            </div>
+                            <p class="mt-2 text-xs text-slate-500">
+                                {{ channelName(log.channel) }} · {{ formatWhen(log.created_at) }}
+                            </p>
+                            <div v-if="String(log.status).toLowerCase() === 'failed'" class="mt-3">
+                                <AdminButton size="sm" @click="retryLog(log.id)">{{ t('Retry') }}</AdminButton>
+                            </div>
+                        </article>
+                        <p v-if="filteredActivityLogs.length === 0" class="rounded-2xl border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-500">
+                            {{ recentLogs.length === 0 ? t('Nothing sent yet.') : t('No results.') }}
+                        </p>
+                    </div>
+
+                    <div class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:block">
                         <div class="overflow-x-auto">
                             <table class="min-w-full divide-y divide-slate-200">
                                 <thead class="bg-slate-50">
-                                    <tr class="text-left text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
+                                    <tr class="text-start text-xs font-semibold text-slate-500">
                                         <th class="px-4 py-3">{{ t('Notification') }}</th>
                                         <th class="px-4 py-3">{{ t('Recipient') }}</th>
                                         <th class="px-4 py-3">{{ t('Channel') }}</th>
@@ -753,7 +795,7 @@ const logLabel = (log) => {
                                         <td class="px-4 py-3.5">
                                             <AdminBadge :variant="statusVariant(log.status)" :label="statusLabel(log.status)" />
                                         </td>
-                                        <td class="px-4 py-3.5 text-slate-500">{{ log.created_at }}</td>
+                                        <td class="px-4 py-3.5 text-slate-500">{{ formatWhen(log.created_at) }}</td>
                                         <td class="px-4 py-3.5 text-end">
                                             <AdminButton
                                                 v-if="String(log.status).toLowerCase() === 'failed'"

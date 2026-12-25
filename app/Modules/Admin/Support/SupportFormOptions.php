@@ -8,7 +8,7 @@ use App\Models\User;
 class SupportFormOptions
 {
     public const STATUS_OPTIONS = [
-        ['name' => 'open', 'label' => 'Open'],
+        ['name' => 'open', 'label' => 'Open status'],
         ['name' => 'in_progress', 'label' => 'In Progress'],
         ['name' => 'waiting_customer', 'label' => 'Waiting Customer'],
         ['name' => 'resolved', 'label' => 'Resolved'],

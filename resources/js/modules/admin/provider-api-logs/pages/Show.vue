@@ -7,15 +7,17 @@ const props = defineProps({
     log: { type: Object, required: true },
 });
 
-const { t } = useAdminLocale();
+const { t, locale, backArrow } = useAdminLocale();
 
 const formatTime = (value) => {
     if (!value) return '—';
-    try {
-        return new Date(value).toLocaleString();
-    } catch {
-        return value;
-    }
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value;
+
+    return new Intl.DateTimeFormat(locale.value === 'ar' ? 'ar-LY' : 'en-GB', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+    }).format(date);
 };
 
 const pretty = (value) => {
@@ -31,7 +33,7 @@ const pretty = (value) => {
 <template>
     <AdminLayout
         title="Provider API Log Detail"
-        description="Sanitized request and response payload for technical review."
+        description="Sanitized request and response details for this provider call."
     >
         <Head :title="`${t('Provider API Logs')} #${log.id}`" />
 
@@ -41,7 +43,7 @@ const pretty = (value) => {
                     :href="route('admin.provider-api-logs.index')"
                     class="text-sm font-medium text-[#2f6db8] hover:text-[#255991]"
                 >
-                    ← {{ t('Back to Provider API Logs') }}
+                    {{ backArrow }} {{ t('Back to Provider API Logs') }}
                 </Link>
                 <span class="rounded-lg bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600">
                     {{ t('Bodies are sanitized before display.') }}
@@ -50,21 +52,21 @@ const pretty = (value) => {
 
             <div class="grid gap-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm md:grid-cols-2 lg:grid-cols-4">
                 <div>
-                    <div class="text-xs uppercase tracking-wide text-slate-500">{{ t('When') }}</div>
+                    <div class="text-xs font-semibold text-slate-500">{{ t('When') }}</div>
                     <div class="mt-1 font-medium text-slate-900">{{ formatTime(log.occurred_at) }}</div>
                 </div>
                 <div>
-                    <div class="text-xs uppercase tracking-wide text-slate-500">{{ t('Provider') }}</div>
+                    <div class="text-xs font-semibold text-slate-500">{{ t('Provider') }}</div>
                     <div class="mt-1 font-medium text-slate-900">{{ log.provider?.name || '—' }}</div>
                     <div class="text-xs text-slate-500">{{ log.provider?.key || '—' }}</div>
                 </div>
                 <div>
-                    <div class="text-xs uppercase tracking-wide text-slate-500">{{ t('Operation') }}</div>
+                    <div class="text-xs font-semibold text-slate-500">{{ t('Operation') }}</div>
                     <div class="mt-1 font-medium text-slate-900">{{ log.http_method }} {{ log.endpoint_path }}</div>
                     <div class="text-xs text-slate-500">{{ log.endpoint_key }} · {{ log.service }}</div>
                 </div>
                 <div>
-                    <div class="text-xs uppercase tracking-wide text-slate-500">{{ t('Status') }} / {{ t('Duration') }}</div>
+                    <div class="text-xs font-semibold text-slate-500">{{ t('Status') }} / {{ t('Duration') }}</div>
                     <div class="mt-1 font-medium text-slate-900">
                         {{ log.status_code ?? '—' }} · {{ log.response_time_ms != null ? `${log.response_time_ms} ms` : '—' }}
                     </div>

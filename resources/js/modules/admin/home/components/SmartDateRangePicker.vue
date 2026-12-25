@@ -156,7 +156,7 @@ const dayClass = (key) => {
     const isStart = key === props.checkIn;
     const isEnd = key === props.checkOut
         || (picking.value === 'out' && key === hoverDay.value && key > props.checkIn);
-    if (isStart || isEnd) return 'bg-slate-950 text-white hover:bg-slate-800';
+    if (isStart || isEnd) return 'bg-[#2f6db8] text-white hover:bg-[#255991]';
     if (isInRange(key)) return 'bg-slate-100 text-slate-900 hover:bg-slate-200';
     if (key === todayKey()) return 'font-semibold text-slate-950 ring-1 ring-inset ring-slate-300 hover:bg-slate-50';
     return 'text-slate-800 hover:bg-slate-50';
@@ -293,19 +293,19 @@ onBeforeUnmount(() => {
             <button
                 type="button"
                 class="rounded-xl border bg-white px-3 py-3 text-start transition"
-                :class="open && picking === 'in' ? 'border-slate-950 ring-1 ring-slate-950' : 'border-slate-300 hover:border-slate-400'"
+                :class="open && picking === 'in' ? 'border-[#2f6db8] ring-1 ring-[#2f6db8]' : 'border-slate-300 hover:border-slate-400'"
                 @click="open && picking === 'in' ? closePicker() : openPicker('in')"
             >
-                <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{{ inLabel }}</p>
+                <p class="text-[11px] font-semibold text-slate-500">{{ inLabel }}</p>
                 <p class="mt-0.5 text-sm font-semibold text-slate-950">{{ formatDisplay(checkIn) }}</p>
             </button>
             <button
                 type="button"
                 class="rounded-xl border bg-white px-3 py-3 text-start transition"
-                :class="open && picking === 'out' ? 'border-slate-950 ring-1 ring-slate-950' : 'border-slate-300 hover:border-slate-400'"
+                :class="open && picking === 'out' ? 'border-[#2f6db8] ring-1 ring-[#2f6db8]' : 'border-slate-300 hover:border-slate-400'"
                 @click="open && picking === 'out' ? closePicker() : openPicker('out')"
             >
-                <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{{ outLabel }}</p>
+                <p class="text-[11px] font-semibold text-slate-500">{{ outLabel }}</p>
                 <p class="mt-0.5 text-sm font-semibold text-slate-950">{{ formatDisplay(checkOut) }}</p>
             </button>
         </div>
@@ -330,7 +330,7 @@ onBeforeUnmount(() => {
                     <button
                         type="button"
                         class="rounded-xl px-3 py-2 text-start transition"
-                        :class="picking === 'in' ? 'bg-slate-950 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'"
+                        :class="picking === 'in' ? 'bg-[#2f6db8] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'"
                         @click="setPicking('in')"
                     >
                         <p class="text-[11px] opacity-70">{{ inLabel }}</p>
@@ -339,7 +339,7 @@ onBeforeUnmount(() => {
                     <button
                         type="button"
                         class="rounded-xl px-3 py-2 text-start transition"
-                        :class="picking === 'out' ? 'bg-slate-950 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'"
+                        :class="picking === 'out' ? 'bg-[#2f6db8] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'"
                         @click="setPicking('out')"
                     >
                         <p class="text-[11px] opacity-70">{{ outLabel }}</p>

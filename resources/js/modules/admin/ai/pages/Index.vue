@@ -1,7 +1,8 @@
 <script setup>
 import AdminLayout from '../../layouts/AdminLayout.vue';
+import AdminButton from '../../components/AdminButton.vue';
 import { useAdminLocale } from '../../composables/useAdminLocale';
-import { useForm, usePage } from '@inertiajs/vue3';
+import { Head, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 const props = defineProps({
@@ -13,7 +14,7 @@ const props = defineProps({
     test_url: { type: String, required: true },
 });
 
-const { t } = useAdminLocale();
+const { t, translateText } = useAdminLocale();
 const page = usePage();
 const testing = ref(false);
 const testResult = ref(null);
@@ -72,14 +73,14 @@ const testConnection = async () => {
         const payload = await response.json();
         testResult.value = {
             ok: response.ok && payload.success,
-            message: payload.message ?? (response.ok ? 'OK' : 'Connection failed'),
+            message: payload.message ?? (response.ok ? t('OK') : t('Connection failed')),
             reason: payload.reason ?? null,
             model: payload.model ?? null,
         };
     } catch (error) {
         testResult.value = {
             ok: false,
-            message: error?.message ?? 'Connection test failed',
+            message: error?.message ? translateText(error.message) : t('Connection test failed'),
         };
     } finally {
         testing.value = false;
@@ -90,33 +91,36 @@ const testConnection = async () => {
 <template>
     <AdminLayout
         title="AI Assistant"
-        description="Runtime toggles are saved here. GEMINI_API_KEY stays in .env only — never in the database or mobile app."
+        description="Turn the travel assistant on or off, then test the connection. The connection key is never shown on this page."
     >
+        <Head :title="t('AI Assistant')" />
         <section class="space-y-6">
             <p v-if="flashSuccess" class="rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                {{ flashSuccess }}
+                {{ translateText(flashSuccess) }}
             </p>
 
             <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                        <p class="text-sm font-medium text-slate-900">{{ integration.provider }} · {{ integration.model }}</p>
-                        <p class="text-xs text-slate-500">{{ integration.env_key }}</p>
+                        <p class="text-sm font-medium text-slate-900">{{ t(integration.provider) }} · {{ integration.model }}</p>
+                        <p class="text-xs text-slate-500">
+                            {{ integration.mode === 'missing' ? t('API key is not saved on the server.') : t('API key is stored on the server.') }}
+                        </p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                         <span
                             class="rounded-full px-2.5 py-1 text-xs font-medium"
-                            :class="integration.enabled ? 'bg-slate-900 text-white' : 'bg-slate-200 text-slate-600'"
+                            :class="integration.enabled ? 'bg-[#2f6db8] text-white' : 'bg-slate-200 text-slate-600'"
                         >
                             {{ integration.enabled ? t('Enabled') : t('Disabled') }}
                         </span>
                         <span class="rounded-full px-2.5 py-1 text-xs font-medium" :class="modeBadgeClass(integration.mode)">
-                            {{ integration.mode }}
+                            {{ integration.mode === 'missing' ? t('Key not saved') : t(integration.mode) }}
                         </span>
                         <span v-if="integration.api_key_hint" class="text-xs text-slate-500">{{ integration.api_key_hint }}</span>
                     </div>
                 </div>
-                <div class="flex flex-wrap gap-3">
+                <div class="mt-4 flex flex-wrap gap-3">
                     <button
                         type="button"
                         class="rounded-2xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-60"
@@ -137,7 +141,7 @@ const testConnection = async () => {
                     class="mt-3 rounded-2xl px-4 py-3 text-sm"
                     :class="testResult.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-700'"
                 >
-                    {{ testResult.message }}
+                    {{ translateText(testResult.message) }}
                     <span v-if="testResult.model" class="block text-xs opacity-80">{{ testResult.model }}</span>
                 </p>
             </div>
@@ -157,7 +161,7 @@ const testConnection = async () => {
 
                     <label class="flex items-center gap-3 text-sm text-slate-800 md:col-span-2">
                         <input v-model="form.prefer_rules_nlu" type="checkbox" class="rounded border-slate-300" />
-                        {{ t('Prefer Rules NLU for simple requests (Free Tier saver)') }}
+                        {{ t('Prefer simple request rules before calling the model') }}
                     </label>
 
                     <label class="block text-sm">
@@ -211,18 +215,14 @@ const testConnection = async () => {
 
                     <label class="block text-sm">
                         <span class="mb-1 block font-medium text-slate-800">{{ t('Default currency') }}</span>
-                        <input v-model="form.default_currency" type="text" maxlength="3" class="w-full rounded-2xl border-slate-200 uppercase" />
+                        <input v-model="form.default_currency" type="text" maxlength="3" class="w-full rounded-2xl border-slate-200" />
                     </label>
                 </div>
 
                 <div class="mt-6 flex justify-end">
-                    <button
-                        type="submit"
-                        class="rounded-2xl bg-slate-950 px-5 py-2.5 text-sm font-medium text-white disabled:opacity-60"
-                        :disabled="form.processing"
-                    >
+                    <AdminButton type="submit" :disabled="form.processing" :processing="form.processing">
                         {{ form.processing ? t('Saving…') : t('Save AI settings') }}
-                    </button>
+                    </AdminButton>
                 </div>
 
                 <div v-if="Object.keys(form.errors).length" class="mt-4 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700">

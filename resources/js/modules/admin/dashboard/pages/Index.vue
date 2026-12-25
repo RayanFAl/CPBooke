@@ -66,34 +66,34 @@ const maxPlatformValue = computed(() => Math.max(...platformMix.value.map((item)
 const maxRouteValue = computed(() => Math.max(...topRoutes.value.map((item) => item.value), 1));
 const generatedAtLabel = computed(() => formatDateTime(props.dashboard.generated_at));
 
-const chartText = '#94A3B8';
-const chartMuted = 'rgba(148,163,184,0.18)';
+const chartText = '#64748B';
+const chartMuted = 'rgba(148,163,184,0.35)';
 const chartColors = ['#3B82F6', '#22D3EE', '#8B5CF6', '#10B981', '#F59E0B', '#EF4444'];
 
 const kpiAccentMap = {
     emerald: {
-        border: 'border-emerald-400/30',
-        glow: 'from-emerald-400/25 via-emerald-500/5 to-transparent',
-        value: 'text-emerald-200',
-        spark: '#34D399',
+        border: 'border-slate-200',
+        glow: 'hidden',
+        value: 'text-emerald-700',
+        spark: '#059669',
     },
     sky: {
-        border: 'border-sky-400/30',
-        glow: 'from-sky-400/25 via-cyan-500/5 to-transparent',
-        value: 'text-sky-200',
-        spark: '#38BDF8',
+        border: 'border-slate-200',
+        glow: 'hidden',
+        value: 'text-[#2f6db8]',
+        spark: '#2f6db8',
     },
     amber: {
-        border: 'border-amber-400/30',
-        glow: 'from-amber-400/25 via-amber-500/5 to-transparent',
-        value: 'text-amber-200',
-        spark: '#FBBF24',
+        border: 'border-slate-200',
+        glow: 'hidden',
+        value: 'text-amber-700',
+        spark: '#d97706',
     },
     rose: {
-        border: 'border-rose-400/30',
-        glow: 'from-rose-400/25 via-rose-500/5 to-transparent',
-        value: 'text-rose-200',
-        spark: '#FB7185',
+        border: 'border-slate-200',
+        glow: 'hidden',
+        value: 'text-rose-700',
+        spark: '#e11d48',
     },
 };
 
@@ -104,27 +104,27 @@ const bookingTotal = computed(() =>
 const isSingleBookingCategory = computed(() => serviceBreakdown.value.length === 1);
 
 const spotlightToneMap = {
-    good: 'bg-emerald-500/15 text-emerald-300 ring-emerald-400/20',
-    warn: 'bg-amber-500/15 text-amber-300 ring-amber-400/20',
-    critical: 'bg-rose-500/15 text-rose-300 ring-rose-400/20',
+    good: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
+    warn: 'bg-amber-50 text-amber-800 ring-amber-200',
+    critical: 'bg-rose-50 text-rose-800 ring-rose-200',
 };
 
 const statusBadgeTone = (status) => {
     const value = String(status || '').toLowerCase();
 
     if (['completed', 'paid', 'confirmed', 'resolved', 'closed'].includes(value)) {
-        return 'bg-emerald-500/15 text-emerald-300';
+        return 'bg-emerald-100 text-emerald-800';
     }
 
     if (['failed', 'cancelled', 'canceled', 'refunded'].includes(value)) {
-        return 'bg-rose-500/15 text-rose-300';
+        return 'bg-rose-100 text-rose-800';
     }
 
     if (['pending', 'processing', 'in_progress', 'open', 'waiting_customer'].includes(value)) {
-        return 'bg-amber-500/15 text-amber-300';
+        return 'bg-amber-100 text-amber-800';
     }
 
-    return 'bg-slate-500/20 text-slate-300';
+    return 'bg-slate-100 text-slate-700';
 };
 
 const kpiSparklineFor = (key) => {
@@ -174,9 +174,9 @@ const kpiSparkOption = (points, color = '#22D3EE') => {
 
 const baseTooltip = computed(() => ({
     trigger: 'axis',
-    backgroundColor: 'rgba(17,28,48,0.96)',
-    borderColor: 'rgba(148,163,184,0.18)',
-    textStyle: { color: '#F8FAFC', fontSize: 12 },
+    backgroundColor: '#ffffff',
+    borderColor: '#e2e8f0',
+    textStyle: { color: '#0f172a', fontSize: 12 },
     extraCssText: 'border-radius:12px;backdrop-filter:blur(8px);',
 }));
 
@@ -184,7 +184,7 @@ const revenueChartOption = computed(() => {
     const revenueValues = revenueTrend.value.map((point) => Number(point.value ?? 0));
     const orderValues = orderTrend.value.map((point) => Number(point.value ?? 0));
     const labels = (revenueTrend.value.length ? revenueTrend.value : orderTrend.value)
-        .map((point) => point.label);
+        .map((point) => t(point.label));
 
     return {
         animationDuration: 650,
@@ -247,7 +247,7 @@ const revenueChartOption = computed(() => {
                 scale: false,
                 splitNumber: 4,
                 axisLabel: {
-                    color: '#67E8F9',
+                    color: '#64748B',
                     fontSize: 11,
                     formatter: (value) => metricValue(value, 'number'),
                 },
@@ -309,13 +309,13 @@ const bookingDonutOption = computed(() => {
             left: 'center',
             top: single ? '36%' : '34%',
             textStyle: {
-                color: '#F8FAFC',
+                color: '#0F172A',
                 fontSize: 28,
                 fontWeight: 700,
                 lineHeight: 32,
             },
             subtextStyle: {
-                color: '#94A3B8',
+                color: '#475569',
                 fontSize: 12,
                 fontWeight: 500,
             },
@@ -355,25 +355,20 @@ const bookingDonutOption = computed(() => {
         series: [
             {
                 type: 'pie',
-                radius: single ? ['54%', '74%'] : ['50%', '72%'],
+                radius: single ? ['46%', '64%'] : ['42%', '60%'],
                 center: ['50%', '42%'],
                 avoidLabelOverlap: true,
                 padAngle: single ? 0 : 2,
                 itemStyle: {
                     borderRadius: single ? 10 : 8,
-                    borderColor: '#111C30',
+                    borderColor: '#ffffff',
                     borderWidth: 3,
                 },
                 label: {
-                    show: !single,
-                    color: '#E2E8F0',
-                    fontSize: 11,
-                    formatter: '{d}%',
+                    show: false,
                 },
                 labelLine: {
-                    show: !single,
-                    length: 10,
-                    length2: 8,
+                    show: false,
                 },
                 data: serviceBreakdown.value.map((item) => ({
                     name: formatLabel(item.label),
@@ -510,11 +505,7 @@ const sparklineChartOption = (points, color = '#3B82F6') => ({
 
 function metricValue(value, format) {
     if (format === 'currency') {
-        return new Intl.NumberFormat(locale.value, {
-            style: 'currency',
-            currency: defaultCurrency.value || 'LYD',
-            maximumFractionDigits: 0,
-        }).format(Number(value ?? 0));
+        return formatMoney(value);
     }
 
     if (format === 'percent') {
@@ -537,11 +528,21 @@ function formatLabel(value) {
 }
 
 function formatMoney(value, currency = null) {
-    return new Intl.NumberFormat(locale.value, {
-        style: 'currency',
-        currency: currency || defaultCurrency.value || 'LYD',
-        maximumFractionDigits: 0,
-    }).format(Number(value ?? 0));
+    const code = currency || defaultCurrency.value || 'LYD';
+    const amount = Number(value ?? 0);
+    const formatted = new Intl.NumberFormat(locale.value === 'ar' ? 'ar' : 'en', {
+        maximumFractionDigits: code === 'LYD' ? 0 : 2,
+    }).format(amount);
+
+    if (code === 'LYD') {
+        return locale.value === 'ar' ? `${formatted} د.ل` : `LYD ${formatted}`;
+    }
+
+    if (code === 'USD') {
+        return locale.value === 'ar' ? `${formatted} $` : `$${formatted}`;
+    }
+
+    return `${formatted} ${code}`;
 }
 
 function formatDateTime(value) {
@@ -597,43 +598,38 @@ const onOrdersChartClick = () => {
 
     <AdminLayout
         title="Dashboard"
-        description="Orders, revenue, support, and app activity."
+        description="See today's orders, revenue, and support at a glance."
     >
-        <section class="dashboard-premium relative overflow-hidden rounded-[1.5rem] border border-cyan-400/10 bg-[#080D19] p-4 text-slate-100 shadow-[inset_0_1px_0_rgba(148,163,184,0.08)] sm:p-5 lg:p-6">
-            <div class="pointer-events-none absolute -start-24 -top-28 h-72 w-72 rounded-full bg-[#3B82F6]/25 blur-3xl" />
-            <div class="pointer-events-none absolute -end-20 top-10 h-64 w-64 rounded-full bg-[#22D3EE]/16 blur-3xl" />
-            <div class="pointer-events-none absolute bottom-[-2rem] start-1/3 h-56 w-56 rounded-full bg-[#8B5CF6]/14 blur-3xl" />
-            <div class="pointer-events-none absolute inset-x-1/4 top-1/2 h-40 rounded-full bg-[#2563EB]/10 blur-[70px]" />
-
-            <div class="relative space-y-5">
+        <section class="space-y-5">
+            <div class="space-y-5">
                 <header class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                     <div class="flex flex-wrap items-center gap-2">
                         <span
                             v-for="item in spotlightCards"
                             :key="item.label"
-                            class="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-[#111C30]/90 px-3 py-2 shadow-[0_10px_30px_-18px_rgba(59,130,246,0.65)] backdrop-blur"
+                            class="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2 shadow-[0_10px_30px_-18px_rgba(59,130,246,0.65)] backdrop-blur"
                         >
-                            <span class="text-xs font-medium text-slate-400">{{ t(item.label) }}</span>
-                            <span class="text-sm font-semibold text-slate-50">{{ metricValue(item.value, item.format) }}</span>
+                            <span class="text-xs font-medium text-slate-500">{{ t(item.label) }}</span>
+                            <bdi class="text-sm font-semibold text-slate-950" dir="ltr">{{ metricValue(item.value, item.format) }}</bdi>
                             <span
-                                class="rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase ring-1"
+                                class="rounded-md px-1.5 py-0.5 text-[10px] font-semibold ring-1"
                                 :class="spotlightToneMap[item.tone] || spotlightToneMap.good"
                             >
-                                {{ formatLabel(item.tone) }}
+                                {{ t(item.tone === 'warn' ? 'Needs attention' : item.tone === 'good' ? 'Good' : 'Critical') }}
                             </span>
                         </span>
-                        <span v-if="!spotlightCards.length" class="text-sm text-slate-400">
+                        <span v-if="!spotlightCards.length" class="text-sm text-slate-500">
                             {{ t('Last sync:') }} {{ generatedAtLabel }}
                         </span>
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2">
-                        <span v-if="spotlightCards.length" class="text-sm text-slate-400">
+                        <span v-if="spotlightCards.length" class="text-sm text-slate-500">
                             {{ t('Last sync:') }} {{ generatedAtLabel }}
                         </span>
                         <button
                             type="button"
-                            class="rounded-xl border border-white/10 bg-[#111C30] px-3.5 py-2 text-sm font-medium text-slate-200 transition hover:border-cyan-400/30 hover:bg-[#16243A] disabled:opacity-60"
+                            class="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:border-[#2f6db8]/40 hover:bg-slate-50 disabled:opacity-60"
                             :disabled="refreshing"
                             @click="refreshDashboard"
                         >
@@ -641,9 +637,9 @@ const onOrdersChartClick = () => {
                         </button>
                         <Link
                             :href="route('admin.orders.index')"
-                            class="rounded-xl bg-gradient-to-r from-[#2563EB] to-[#0891B2] px-3.5 py-2 text-sm font-semibold text-white shadow-[0_12px_28px_-14px_rgba(34,211,238,0.8)] transition hover:brightness-110"
+                            class="rounded-xl bg-[#2f6db8] px-3.5 py-2 text-sm font-semibold text-white shadow-[0_12px_28px_-14px_rgba(34,211,238,0.8)] transition hover:bg-[#255991]"
                         >
-                            {{ t('Open desk') }}
+                            {{ t('Open orders') }}
                         </Link>
                     </div>
                 </header>
@@ -653,14 +649,14 @@ const onOrdersChartClick = () => {
                         <div
                             v-for="index in 4"
                             :key="`kpi-skel-${index}`"
-                            class="h-36 animate-pulse rounded-[1.15rem] border border-white/10 bg-[#111C30]"
+                            class="h-36 animate-pulse rounded-[1.15rem] border border-slate-200 bg-white"
                         />
                     </div>
                     <div class="grid gap-4 lg:grid-cols-2">
                         <div
                             v-for="index in 2"
                             :key="`chart-skel-${index}`"
-                            class="h-72 animate-pulse rounded-[1.25rem] border border-white/10 bg-[#111C30]"
+                            class="h-72 animate-pulse rounded-[1.25rem] border border-slate-200 bg-white"
                         />
                     </div>
                 </div>
@@ -673,26 +669,25 @@ const onOrdersChartClick = () => {
                             :intensity="5.5"
                         >
                             <article
-                                class="dashboard-glass relative flex min-h-[10.75rem] min-w-0 flex-col overflow-hidden rounded-[1.15rem] border p-4 shadow-[0_20px_44px_-30px_rgba(15,23,42,0.95)]"
+                                class="admin-panel relative flex min-h-[10.75rem] min-w-0 flex-col overflow-hidden p-4"
                                 :class="(kpiAccentMap[card.accent] || kpiAccentMap.sky).border"
                             >
                                 <div
                                     class="pointer-events-none absolute inset-0 bg-gradient-to-br opacity-95"
                                     :class="(kpiAccentMap[card.accent] || kpiAccentMap.sky).glow"
                                 />
-                                <div class="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent" />
                                 <div class="relative flex min-h-0 flex-1 flex-col">
-                                    <p class="text-[0.7rem] font-medium uppercase tracking-[0.18em] text-slate-400">
+                                    <p class="text-[0.7rem] font-medium  text-slate-500">
                                         {{ t(card.label) }}
                                     </p>
                                     <p
                                         class="mt-2.5 break-words text-[1.85rem] font-bold leading-none tracking-tight sm:text-[2rem]"
                                         :class="(kpiAccentMap[card.accent] || kpiAccentMap.sky).value"
                                     >
-                                        {{ metricValue(card.value, card.format) }}
+                                        <bdi dir="ltr">{{ metricValue(card.value, card.format) }}</bdi>
                                     </p>
-                                    <p v-if="card.helper" class="mt-2.5 line-clamp-2 text-xs leading-5 text-slate-400/90">
-                                        {{ card.helper }}
+                                    <p v-if="card.helper" class="mt-2.5 line-clamp-2 text-xs leading-5 text-slate-500">
+                                        {{ t(card.helper, card.helper_params || null) }}
                                     </p>
                                     <div
                                         v-if="kpiSparklineFor(card.key).length"
@@ -719,8 +714,8 @@ const onOrdersChartClick = () => {
                             type="button"
                             class="rounded-xl px-3.5 py-2 text-sm font-medium transition"
                             :class="activeView === view.id
-                                ? 'bg-gradient-to-r from-[#2563EB] to-[#0891B2] text-white shadow-[0_10px_24px_-14px_rgba(34,211,238,0.9)]'
-                                : 'border border-white/10 bg-[#111C30] text-slate-300 hover:border-cyan-400/20 hover:bg-[#16243A]'"
+                                ? 'bg-[#2f6db8] text-white shadow-[0_10px_24px_-14px_rgba(34,211,238,0.9)]'
+                                : 'border border-slate-200 bg-white text-slate-600 hover:border-[#2f6db8]/30 hover:bg-slate-50'"
                             @click="activeView = view.id"
                         >
                             {{ view.label }}
@@ -729,23 +724,23 @@ const onOrdersChartClick = () => {
 
                     <section
                         v-if="activeView === 'app'"
-                        class="space-y-4 rounded-[1.25rem] border border-white/10 bg-[#0D1526]/90 p-4 shadow-[0_24px_60px_-40px_rgba(15,23,42,1)] backdrop-blur sm:p-5"
+                        class="space-y-4 rounded-[1.25rem] border border-slate-200 bg-white p-4 shadow-[0_24px_60px_-40px_rgba(15,23,42,1)] backdrop-blur sm:p-5"
                     >
                         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <div>
-                                <h2 class="text-lg font-semibold text-slate-50">{{ t('App pulse') }}</h2>
-                                <p class="mt-0.5 text-sm text-slate-400">{{ t('Downloads, installs, and in-app searches.') }}</p>
+                                <h2 class="text-lg font-semibold text-slate-950">{{ t('App pulse') }}</h2>
+                                <p class="mt-0.5 text-sm text-slate-500">{{ t('Downloads, installs, and in-app searches.') }}</p>
                             </div>
                             <div class="flex flex-wrap gap-2">
                                 <Link
                                     :href="route('admin.mobile-app.index')"
-                                    class="rounded-xl border border-white/10 bg-[#111C30] px-3 py-1.5 text-sm font-medium text-slate-200 hover:bg-[#16243A]"
+                                    class="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                                 >
                                     {{ t('Mobile app releases') }}
                                 </Link>
                                 <Link
                                     :href="route('admin.customers.index')"
-                                    class="rounded-xl border border-white/10 bg-[#111C30] px-3 py-1.5 text-sm font-medium text-slate-200 hover:bg-[#16243A]"
+                                    class="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                                 >
                                     {{ t('Open customers') }}
                                 </Link>
@@ -756,17 +751,17 @@ const onOrdersChartClick = () => {
                             <article
                                 v-for="card in appPulseCards"
                                 :key="card.key"
-                                class="rounded-2xl border border-white/10 bg-[#111C30] p-4"
+                                class="rounded-2xl border border-slate-200 bg-white p-4"
                             >
                                 <div class="flex items-start justify-between gap-3">
-                                    <p class="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">{{ t(card.label) }}</p>
+                                    <p class="text-xs font-medium  text-slate-500">{{ t(card.label) }}</p>
                                     <span class="mt-1 inline-flex h-2 w-2 rounded-full bg-cyan-400 shadow-[0_0_0_4px_rgba(34,211,238,0.15)]" />
                                 </div>
-                                <p class="mt-2 text-2xl font-semibold text-slate-50">
+                                <p class="mt-2 text-2xl font-semibold text-slate-950">
                                     {{ metricValue(card.value, 'number') }}
                                 </p>
-                                <p class="mt-1 text-xs text-slate-400">
-                                    <span class="font-semibold text-cyan-300">{{ metricValue(card.delta, 'number') }}</span>
+                                <p class="mt-1 text-xs text-slate-500">
+                                    <span class="font-semibold text-[#2f6db8]">{{ metricValue(card.delta, 'number') }}</span>
                                     {{ t(card.delta_label) }}
                                 </p>
                             </article>
@@ -776,48 +771,48 @@ const onOrdersChartClick = () => {
                             <article
                                 v-for="item in appPulseSpotlights"
                                 :key="item.label"
-                                class="rounded-2xl border border-white/10 bg-[#111C30]/80 px-4 py-3"
+                                class="rounded-2xl border border-slate-200 bg-white px-4 py-3"
                             >
-                                <p class="text-xs font-medium text-slate-400">{{ t(item.label) }}</p>
-                                <p class="mt-1 text-xl font-semibold text-slate-50">
+                                <p class="text-xs font-medium text-slate-500">{{ t(item.label) }}</p>
+                                <p class="mt-1 text-xl font-semibold text-slate-950">
                                     {{ metricValue(item.value, 'number') }}
                                 </p>
                             </article>
                         </div>
 
-                        <article class="rounded-2xl border border-white/10 bg-[#111C30] p-4">
+                        <article class="rounded-2xl border border-slate-200 bg-white p-4">
                             <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                                <h3 class="font-semibold text-slate-50">{{ t('Search → price → book') }}</h3>
-                                <p class="text-sm text-slate-400">
-                                    <span class="font-semibold text-cyan-300">{{ metricValue(conversion.search_to_book_rate, 'percent') }}</span>
+                                <h3 class="font-semibold text-slate-950">{{ isArabic ? t('Search ← price ← book') : t('Search → price → book') }}</h3>
+                                <p class="text-sm text-slate-500">
+                                    <bdi class="font-semibold text-[#2f6db8]" dir="ltr">{{ metricValue(conversion.search_to_book_rate, 'percent') }}</bdi>
                                     {{ t('search to book') }}
                                 </p>
                             </div>
                             <div class="mt-4 grid gap-4 md:grid-cols-3">
                                 <div class="space-y-2">
                                     <div class="flex justify-between text-sm">
-                                        <span class="text-slate-400">{{ t('Searched') }}</span>
-                                        <span class="font-semibold text-slate-100">{{ metricValue(conversion.searched, 'number') }}</span>
+                                        <span class="text-slate-500">{{ t('Searched') }}</span>
+                                        <span class="font-semibold text-slate-900">{{ metricValue(conversion.searched, 'number') }}</span>
                                     </div>
-                                    <div class="h-2 overflow-hidden rounded-full bg-white/5">
+                                    <div class="h-2 overflow-hidden rounded-full bg-slate-100">
                                         <div class="h-full rounded-full bg-[#3B82F6]" :style="{ width: barWidth(conversion.searched, conversionMax) }" />
                                     </div>
                                 </div>
                                 <div class="space-y-2">
                                     <div class="flex justify-between gap-2 text-sm">
-                                        <span class="text-slate-400">{{ t('Saw a price') }}</span>
-                                        <span class="font-semibold text-slate-100">{{ metricValue(conversion.viewed_price, 'number') }} · {{ metricValue(conversion.search_to_price_rate, 'percent') }}</span>
+                                        <span class="text-slate-500">{{ t('Saw a price') }}</span>
+                                        <bdi class="font-semibold text-slate-900" dir="ltr">{{ metricValue(conversion.viewed_price, 'number') }} · {{ metricValue(conversion.search_to_price_rate, 'percent') }}</bdi>
                                     </div>
-                                    <div class="h-2 overflow-hidden rounded-full bg-white/5">
+                                    <div class="h-2 overflow-hidden rounded-full bg-slate-100">
                                         <div class="h-full rounded-full bg-[#F59E0B]" :style="{ width: barWidth(conversion.viewed_price, conversionMax) }" />
                                     </div>
                                 </div>
                                 <div class="space-y-2">
                                     <div class="flex justify-between gap-2 text-sm">
-                                        <span class="text-slate-400">{{ t('Booked') }}</span>
-                                        <span class="font-semibold text-slate-100">{{ metricValue(conversion.booked, 'number') }} · {{ metricValue(conversion.price_to_book_rate, 'percent') }}</span>
+                                        <span class="text-slate-500">{{ t('Booked') }}</span>
+                                        <bdi class="font-semibold text-slate-900" dir="ltr">{{ metricValue(conversion.booked, 'number') }} · {{ metricValue(conversion.price_to_book_rate, 'percent') }}</bdi>
                                     </div>
-                                    <div class="h-2 overflow-hidden rounded-full bg-white/5">
+                                    <div class="h-2 overflow-hidden rounded-full bg-slate-100">
                                         <div class="h-full rounded-full bg-[#10B981]" :style="{ width: barWidth(conversion.booked, conversionMax) }" />
                                     </div>
                                 </div>
@@ -825,10 +820,10 @@ const onOrdersChartClick = () => {
                         </article>
 
                         <div class="grid gap-4 lg:grid-cols-2">
-                            <article class="rounded-2xl border border-white/10 bg-[#111C30] p-4">
+                            <article class="rounded-2xl border border-slate-200 bg-white p-4">
                                 <div class="mb-3 flex items-center justify-between">
-                                    <h3 class="font-semibold text-slate-50">{{ t('APK downloads') }}</h3>
-                                    <span class="text-xs font-medium text-slate-400">{{ t('Last 7 days') }}</span>
+                                    <h3 class="font-semibold text-slate-950">{{ t('APK downloads') }}</h3>
+                                    <span class="text-xs font-medium text-slate-500">{{ t('Last 7 days') }}</span>
                                 </div>
                                 <DashboardEChart
                                     :option="sparklineChartOption(downloadsTrend, '#3B82F6')"
@@ -838,10 +833,10 @@ const onOrdersChartClick = () => {
                                 />
                             </article>
 
-                            <article class="rounded-2xl border border-white/10 bg-[#111C30] p-4">
+                            <article class="rounded-2xl border border-slate-200 bg-white p-4">
                                 <div class="mb-3 flex items-center justify-between">
-                                    <h3 class="font-semibold text-slate-50">{{ t('In-app flight searches') }}</h3>
-                                    <span class="text-xs font-medium text-slate-400">{{ t('Last 7 days') }}</span>
+                                    <h3 class="font-semibold text-slate-950">{{ t('In-app flight searches') }}</h3>
+                                    <span class="text-xs font-medium text-slate-500">{{ t('Last 7 days') }}</span>
                                 </div>
                                 <DashboardEChart
                                     :option="sparklineChartOption(searchesTrend, '#22D3EE')"
@@ -852,53 +847,53 @@ const onOrdersChartClick = () => {
                             </article>
                         </div>
 
-                        <article class="rounded-2xl border border-white/10 bg-[#111C30] p-4">
+                        <article class="rounded-2xl border border-slate-200 bg-white p-4">
                             <div class="mb-3 flex items-center justify-between">
-                                <h3 class="font-semibold text-slate-50">{{ t('App signups') }}</h3>
-                                <span class="text-xs font-medium text-slate-400">{{ t('Last 7 days') }}</span>
+                                <h3 class="font-semibold text-slate-950">{{ t('App signups') }}</h3>
+                                <span class="text-xs font-medium text-slate-500">{{ t('Last 7 days') }}</span>
                             </div>
                             <div class="grid grid-cols-7 gap-2">
                                 <div
                                     v-for="point in signupsTrend"
                                     :key="`su-${point.label}`"
-                                    class="rounded-xl border border-white/5 bg-[#16243A]/70 px-1 py-2.5 text-center"
+                                    class="rounded-xl border border-slate-100 bg-slate-50 px-1 py-2.5 text-center"
                                 >
-                                    <p class="text-base font-semibold text-slate-50">{{ point.value }}</p>
-                                    <p class="mt-0.5 text-[10px] text-slate-400">{{ point.label }}</p>
+                                    <p class="text-base font-semibold text-slate-950">{{ point.value }}</p>
+                                    <p class="mt-0.5 text-[10px] text-slate-500">{{ t(point.label) }}</p>
                                 </div>
                             </div>
                         </article>
 
                         <div class="grid gap-4 lg:grid-cols-2">
-                            <article class="rounded-2xl border border-white/10 bg-[#111C30] p-4">
-                                <h3 class="mb-4 font-semibold text-slate-50">{{ t('Installed platforms') }}</h3>
+                            <article class="rounded-2xl border border-slate-200 bg-white p-4">
+                                <h3 class="mb-4 font-semibold text-slate-950">{{ t('Installed platforms') }}</h3>
                                 <div class="space-y-3">
                                     <div v-for="item in platformMix" :key="item.label" class="space-y-1.5">
                                         <div class="flex justify-between text-sm">
-                                            <span class="text-slate-400">{{ t(item.label) }}</span>
-                                            <span class="font-semibold text-slate-100">{{ metricValue(item.value, 'number') }}</span>
+                                            <span class="text-slate-500">{{ t(item.label) }}</span>
+                                            <span class="font-semibold text-slate-900">{{ metricValue(item.value, 'number') }}</span>
                                         </div>
-                                        <div class="h-2 overflow-hidden rounded-full bg-white/5">
+                                        <div class="h-2 overflow-hidden rounded-full bg-slate-100">
                                             <div class="h-full rounded-full bg-[#3B82F6]" :style="{ width: barWidth(item.value, maxPlatformValue) }" />
                                         </div>
                                     </div>
-                                    <p v-if="platformMix.length === 0" class="text-sm text-slate-400">{{ t('No installed devices recorded yet.') }}</p>
+                                    <p v-if="platformMix.length === 0" class="text-sm text-slate-500">{{ t('No installed devices recorded yet.') }}</p>
                                 </div>
                             </article>
 
-                            <article class="rounded-2xl border border-white/10 bg-[#111C30] p-4">
-                                <h3 class="mb-4 font-semibold text-slate-50">{{ t('Top routes') }}</h3>
+                            <article class="rounded-2xl border border-slate-200 bg-white p-4">
+                                <h3 class="mb-4 font-semibold text-slate-950">{{ t('Top routes') }}</h3>
                                 <div class="space-y-3">
                                     <div v-for="item in topRoutes" :key="item.label" class="space-y-1.5">
                                         <div class="flex justify-between gap-3 text-sm">
-                                            <span class="truncate text-slate-400">{{ item.label }}</span>
-                                            <span class="shrink-0 font-semibold text-slate-100">{{ metricValue(item.value, 'number') }}</span>
+                                            <span class="truncate text-slate-500">{{ item.label }}</span>
+                                            <span class="shrink-0 font-semibold text-slate-900">{{ metricValue(item.value, 'number') }}</span>
                                         </div>
-                                        <div class="h-2 overflow-hidden rounded-full bg-white/5">
+                                        <div class="h-2 overflow-hidden rounded-full bg-slate-100">
                                             <div class="h-full rounded-full bg-[#8B5CF6]" :style="{ width: barWidth(item.value, maxRouteValue) }" />
                                         </div>
                                     </div>
-                                    <p v-if="topRoutes.length === 0" class="text-sm text-slate-400">{{ t('No in-app searches recorded yet.') }}</p>
+                                    <p v-if="topRoutes.length === 0" class="text-sm text-slate-500">{{ t('No in-app searches recorded yet.') }}</p>
                                 </div>
                             </article>
                         </div>
@@ -910,15 +905,15 @@ const onOrdersChartClick = () => {
                     >
                         <div class="grid gap-4">
                             <DashboardTiltCard :intensity="3.5">
-                                <article class="dashboard-glass rounded-[1.25rem] border border-white/10 p-4 shadow-[0_24px_50px_-36px_rgba(59,130,246,0.55)]">
+                                <article class="admin-panel rounded-[1.25rem] border border-slate-200 p-4 shadow-[0_24px_50px_-36px_rgba(59,130,246,0.55)]">
                                     <div class="mb-2 flex items-center justify-between gap-3">
                                         <div>
-                                            <h3 class="font-semibold text-slate-50">{{ t('Revenue Trend') }}</h3>
-                                            <p class="mt-0.5 text-xs text-slate-400">{{ t('Last 7 days') }}</p>
+                                            <h3 class="font-semibold text-slate-950">{{ t('Revenue Trend') }}</h3>
+                                            <p class="mt-0.5 text-xs text-slate-500">{{ t('Last 7 days') }}</p>
                                         </div>
                                         <button
                                             type="button"
-                                            class="text-sm font-medium text-cyan-300 hover:text-cyan-200"
+                                            class="text-sm font-medium text-[#2f6db8] hover:text-[#255991]"
                                             @click="openFinanceDesk"
                                         >
                                             {{ t('Finance') }}
@@ -935,7 +930,7 @@ const onOrdersChartClick = () => {
                                         <template #emptyAction>
                                             <button
                                                 type="button"
-                                                class="rounded-lg border border-white/10 bg-[#16243A] px-3 py-1.5 text-xs font-medium text-cyan-300 hover:bg-[#1b2c46]"
+                                                class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-[#2f6db8] hover:bg-slate-100"
                                                 @click="openFinanceDesk"
                                             >
                                                 {{ t('Finance') }}
@@ -946,12 +941,12 @@ const onOrdersChartClick = () => {
                             </DashboardTiltCard>
 
                             <div class="grid gap-4 lg:grid-cols-2">
-                                <article class="dashboard-glass rounded-[1.25rem] border border-white/10 p-4">
+                                <article class="admin-panel rounded-[1.25rem] border border-slate-200 p-4">
                                     <div class="mb-2 flex items-center justify-between gap-3">
-                                        <h3 class="font-semibold text-slate-50">{{ t('What customers buy') }}</h3>
+                                        <h3 class="font-semibold text-slate-950">{{ t('What customers buy') }}</h3>
                                         <Link
                                             :href="route('admin.orders.index')"
-                                            class="text-sm font-medium text-cyan-300 hover:text-cyan-200"
+                                            class="text-sm font-medium text-[#2f6db8] hover:text-[#255991]"
                                         >
                                             {{ t('View orders') }}
                                         </Link>
@@ -967,7 +962,7 @@ const onOrdersChartClick = () => {
                                         <template #emptyAction>
                                             <Link
                                                 :href="route('admin.orders.index')"
-                                                class="rounded-lg border border-white/10 bg-[#16243A] px-3 py-1.5 text-xs font-medium text-cyan-300 hover:bg-[#1b2c46]"
+                                                class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-[#2f6db8] hover:bg-slate-100"
                                             >
                                                 {{ t('View orders') }}
                                             </Link>
@@ -975,10 +970,10 @@ const onOrdersChartClick = () => {
                                     </DashboardEChart>
                                 </article>
 
-                                <article class="dashboard-glass rounded-[1.25rem] border border-white/10 p-4">
+                                <article class="admin-panel rounded-[1.25rem] border border-slate-200 p-4">
                                     <div class="mb-2 flex items-center justify-between gap-3">
-                                        <h3 class="font-semibold text-slate-50">{{ t('Order distribution') }}</h3>
-                                        <span class="text-xs text-slate-400">{{ t('Operations') }}</span>
+                                        <h3 class="font-semibold text-slate-950">{{ t('Order distribution') }}</h3>
+                                        <span class="text-xs text-slate-500">{{ t('Operations') }}</span>
                                     </div>
                                     <DashboardEChart
                                         :option="operationsBarOption"
@@ -991,9 +986,9 @@ const onOrdersChartClick = () => {
                                         <template #emptyAction>
                                             <Link
                                                 :href="route('admin.orders.index')"
-                                                class="rounded-lg border border-white/10 bg-[#16243A] px-3 py-1.5 text-xs font-medium text-cyan-300 hover:bg-[#1b2c46]"
+                                                class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-[#2f6db8] hover:bg-slate-100"
                                             >
-                                                {{ t('Open desk') }}
+                                                {{ t('Open orders') }}
                                             </Link>
                                         </template>
                                     </DashboardEChart>
@@ -1002,12 +997,12 @@ const onOrdersChartClick = () => {
                         </div>
 
                         <div class="grid gap-4">
-                            <article class="dashboard-glass rounded-[1.25rem] border border-white/10 p-4">
+                            <article class="admin-panel rounded-[1.25rem] border border-slate-200 p-4">
                                 <div class="mb-2 flex items-center justify-between gap-3">
-                                    <h3 class="font-semibold text-slate-50">{{ t('Inbox balance') }}</h3>
+                                    <h3 class="font-semibold text-slate-950">{{ t('Inbox balance') }}</h3>
                                     <Link
                                         :href="route('admin.support.index')"
-                                        class="text-sm font-medium text-cyan-300 hover:text-cyan-200"
+                                        class="text-sm font-medium text-[#2f6db8] hover:text-[#255991]"
                                     >
                                         {{ t('Open inbox') }}
                                     </Link>
@@ -1022,7 +1017,7 @@ const onOrdersChartClick = () => {
                                     <template #emptyAction>
                                         <Link
                                             :href="route('admin.support.index')"
-                                            class="rounded-lg border border-white/10 bg-[#16243A] px-3 py-1.5 text-xs font-medium text-cyan-300 hover:bg-[#1b2c46]"
+                                            class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-[#2f6db8] hover:bg-slate-100"
                                         >
                                             {{ t('Open inbox') }}
                                         </Link>
@@ -1030,12 +1025,12 @@ const onOrdersChartClick = () => {
                                 </DashboardEChart>
                             </article>
 
-                            <article class="dashboard-glass rounded-[1.25rem] border border-white/10 p-4">
+                            <article class="admin-panel rounded-[1.25rem] border border-slate-200 p-4">
                                 <div class="mb-4 flex items-center justify-between gap-3">
-                                    <h3 class="font-semibold text-slate-50">{{ t('Newest Orders') }}</h3>
+                                    <h3 class="font-semibold text-slate-950">{{ t('Newest Orders') }}</h3>
                                     <Link
                                         :href="route('admin.orders.index')"
-                                        class="text-sm font-medium text-cyan-300 hover:text-cyan-200"
+                                        class="text-sm font-medium text-[#2f6db8] hover:text-[#255991]"
                                     >
                                         {{ t('View all') }}
                                     </Link>
@@ -1046,15 +1041,15 @@ const onOrdersChartClick = () => {
                                         v-for="order in latestOrders"
                                         :key="order.id"
                                         :href="route('admin.orders.show', order.id)"
-                                        class="block rounded-2xl border border-white/10 bg-[#16243A]/55 px-3.5 py-3 transition hover:border-cyan-400/30 hover:bg-[#16243A]"
+                                        class="block rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-3 transition hover:border-[#2f6db8]/40 hover:bg-slate-50"
                                     >
                                         <div class="flex items-start justify-between gap-3">
                                             <div class="min-w-0">
-                                                <p class="truncate font-semibold text-slate-50">{{ order.reference }}</p>
-                                                <p class="mt-0.5 truncate text-sm text-slate-400">{{ order.customer_name }}</p>
+                                                <p class="truncate font-semibold text-slate-950">{{ order.reference }}</p>
+                                                <p class="mt-0.5 truncate text-sm text-slate-500">{{ order.customer_name }}</p>
                                             </div>
                                             <div class="shrink-0 text-end">
-                                                <p class="text-sm font-semibold text-slate-50">{{ formatMoney(order.amount, order.currency) }}</p>
+                                                <p class="text-sm font-semibold text-slate-950">{{ formatMoney(order.amount, order.currency) }}</p>
                                                 <p class="mt-0.5 text-xs text-slate-500">{{ formatDateTime(order.created_at) }}</p>
                                             </div>
                                         </div>
@@ -1077,14 +1072,14 @@ const onOrdersChartClick = () => {
 
                                     <div
                                         v-if="latestOrders.length === 0"
-                                        class="rounded-2xl border border-white/5 bg-white/[0.025] px-4 py-5 text-center"
+                                        class="rounded-2xl border border-slate-100 bg-slate-50 px-4 py-5 text-center"
                                     >
-                                        <p class="text-sm text-slate-400">
+                                        <p class="text-sm text-slate-500">
                                             {{ t('No recent orders available yet.') }}
                                         </p>
                                         <Link
                                             :href="route('admin.orders.index')"
-                                            class="mt-3 inline-flex rounded-lg border border-white/10 bg-[#16243A] px-3 py-1.5 text-xs font-medium text-cyan-300 hover:bg-[#1b2c46]"
+                                            class="mt-3 inline-flex rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-[#2f6db8] hover:bg-slate-100"
                                         >
                                             {{ t('View orders') }}
                                         </Link>
@@ -1100,24 +1095,7 @@ const onOrdersChartClick = () => {
 </template>
 
 <style scoped>
-.dashboard-premium {
-    isolation: isolate;
-}
-
-.dashboard-glass {
-    background:
-        linear-gradient(180deg, rgba(22, 36, 58, 0.72), rgba(17, 28, 48, 0.92)),
-        rgba(17, 28, 48, 0.88);
-    backdrop-filter: blur(14px);
-    box-shadow:
-        inset 0 1px 0 rgba(148, 163, 184, 0.08),
-        0 18px 40px -28px rgba(8, 13, 25, 0.9);
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .dashboard-premium :deep(.dashboard-tilt) {
-        transform: none !important;
-        transition: none !important;
-    }
+:deep(.dashboard-tilt) {
+    transform: none !important;
 }
 </style>

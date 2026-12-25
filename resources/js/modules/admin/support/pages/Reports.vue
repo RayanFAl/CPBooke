@@ -99,15 +99,15 @@ const resetFilters = () => {
 
                 <form class="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-5" @submit.prevent="applyFilters">
                     <label class="block">
-                        <span class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{{ t('Date from') }}</span>
+                        <span class="text-xs font-semibold  text-slate-500">{{ t('Date from') }}</span>
                         <input v-model="filtersForm.date_from" type="date" class="mt-2 block w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-[#2f6db8]">
                     </label>
                     <label class="block">
-                        <span class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{{ t('Date to') }}</span>
+                        <span class="text-xs font-semibold  text-slate-500">{{ t('Date to') }}</span>
                         <input v-model="filtersForm.date_to" type="date" class="mt-2 block w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-[#2f6db8]">
                     </label>
                     <label class="block">
-                        <span class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{{ t('Resolution Type') }}</span>
+                        <span class="text-xs font-semibold  text-slate-500">{{ t('Resolution Type') }}</span>
                         <select v-model="filtersForm.resolution_type" class="mt-2 block w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-[#2f6db8]">
                             <option value="">{{ t('All resolution types') }}</option>
                             <option v-for="option in dashboard.filter_options.resolution_types" :key="option.name" :value="option.name">
@@ -116,7 +116,7 @@ const resetFilters = () => {
                         </select>
                     </label>
                     <label class="block">
-                        <span class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{{ t('Status After') }}</span>
+                        <span class="text-xs font-semibold  text-slate-500">{{ t('Status After') }}</span>
                         <select v-model="filtersForm.status_after" class="mt-2 block w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-[#2f6db8]">
                             <option value="">{{ t('All outcomes') }}</option>
                             <option v-for="option in dashboard.filter_options.status_after" :key="option.name" :value="option.name">
@@ -125,7 +125,7 @@ const resetFilters = () => {
                         </select>
                     </label>
                     <label class="block">
-                        <span class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{{ t('Agent') }}</span>
+                        <span class="text-xs font-semibold  text-slate-500">{{ t('Agent') }}</span>
                         <select v-model="filtersForm.agent_id" class="mt-2 block w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-[#2f6db8]">
                             <option value="">{{ t('All agents') }}</option>
                             <option v-for="agent in dashboard.filter_options.agents" :key="agent.id" :value="agent.id">
@@ -134,7 +134,7 @@ const resetFilters = () => {
                         </select>
                     </label>
                     <div class="flex flex-wrap items-end gap-3 md:col-span-2 xl:col-span-5">
-                        <button type="submit" class="inline-flex items-center justify-center rounded-2xl bg-slate-950 px-4 py-3 text-sm font-medium text-white transition hover:bg-slate-800">
+                        <button type="submit" class="inline-flex items-center justify-center rounded-2xl bg-[#2f6db8] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#255991]">
                             {{ t('Apply filters') }}
                         </button>
                         <button type="button" class="inline-flex items-center justify-center rounded-2xl border border-slate-200 px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50" @click="resetFilters">
@@ -154,7 +154,7 @@ const resetFilters = () => {
             <template v-else>
                 <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     <article v-for="card in summaryCards" :key="card.key" class="rounded-[1.5rem] border border-slate-200 bg-white p-5 shadow-sm">
-                        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{{ card.label }}</p>
+                        <p class="text-xs font-semibold  text-slate-500">{{ card.label }}</p>
                         <p class="mt-3 text-2xl font-semibold text-slate-950">{{ card.value }}</p>
                     </article>
                 </div>
@@ -188,7 +188,7 @@ const resetFilters = () => {
                         <h3 class="text-sm font-semibold text-slate-950">{{ t('Agent performance') }}</h3>
                         <div class="mt-4 overflow-x-auto">
                             <table class="min-w-full text-left text-sm">
-                                <thead class="text-xs uppercase tracking-[0.18em] text-slate-500">
+                                <thead class="text-xs  text-slate-500">
                                     <tr>
                                         <th class="px-4 py-3">{{ t('Agent') }}</th>
                                         <th class="px-4 py-3">{{ t('Resolved tickets') }}</th>
@@ -217,7 +217,7 @@ const resetFilters = () => {
                     </div>
                     <div class="mt-4 overflow-x-auto">
                         <table class="min-w-full text-left text-sm">
-                            <thead class="text-xs uppercase tracking-[0.18em] text-slate-500">
+                            <thead class="text-xs  text-slate-500">
                                 <tr>
                                     <th class="px-4 py-3">{{ t('Ticket') }}</th>
                                     <th class="px-4 py-3">{{ t('Customer') }}</th>
@@ -252,7 +252,7 @@ const resetFilters = () => {
                                                 :href="report.print_url"
                                                 target="_blank"
                                                 rel="noopener"
-                                                class="rounded-full bg-slate-950 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-slate-800"
+                                                class="rounded-full bg-[#2f6db8] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-[#255991]"
                                             >
                                                 {{ t('Print report') }}
                                             </a>

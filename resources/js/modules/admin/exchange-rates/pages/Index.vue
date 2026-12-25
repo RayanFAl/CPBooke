@@ -12,7 +12,18 @@ const props = defineProps({
     daily_report_url: { type: String, default: '' },
 });
 
-const { t } = useAdminLocale();
+const { t, locale, translateText } = useAdminLocale();
+const lydUnit = computed(() => (locale.value === 'ar' ? 'د.ل' : 'LYD'));
+const formatUpdatedAt = (value) => {
+    if (!value) {
+        return '';
+    }
+
+    return new Intl.DateTimeFormat(locale.value === 'ar' ? 'ar' : 'en', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+    }).format(new Date(value));
+};
 const page = usePage();
 const activeTab = ref('buy');
 
@@ -101,7 +112,7 @@ const submit = () => {
     >
         <section class="space-y-6">
             <p v-if="flashSuccess" class="rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                {{ flashSuccess }}
+                {{ translateText(flashSuccess) }}
             </p>
 
             <div v-if="daily_report_url" class="flex justify-end">
@@ -119,7 +130,7 @@ const submit = () => {
                     :key="tab.id"
                     type="button"
                     class="rounded-2xl px-4 py-2 text-sm font-medium transition"
-                    :class="activeTab === tab.id ? 'bg-slate-950 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'"
+                    :class="activeTab === tab.id ? 'bg-[#2f6db8] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'"
                     @click="activeTab = tab.id"
                 >
                     {{ t(tab.label) }}
@@ -151,7 +162,7 @@ const submit = () => {
                             <span class="mb-2 flex flex-wrap items-center gap-2 font-medium text-slate-800">
                                 <span class="rounded-full bg-white px-3 py-1 text-slate-900 shadow-sm">1 USD</span>
                                 <span>=</span>
-                                <span class="text-slate-600">{{ t('Buy') }} LYD</span>
+                                <span class="text-slate-600">{{ t('Buy') }} {{ lydUnit }}</span>
                             </span>
                             <div class="flex items-center gap-2">
                                 <input
@@ -163,14 +174,14 @@ const submit = () => {
                                     :disabled="rateForm.processing"
                                     placeholder="9.350"
                                 />
-                                <span class="shrink-0 text-sm font-semibold text-slate-700">LYD</span>
+                                <span class="shrink-0 text-sm font-semibold text-slate-700">{{ lydUnit }}</span>
                             </div>
                             <p v-if="rateForm.errors.usd_buy_rate_to_lyd" class="mt-2 text-xs text-rose-600">
                                 {{ rateForm.errors.usd_buy_rate_to_lyd }}
                             </p>
                         </label>
                         <p class="mt-3 text-xs text-slate-500">
-                            {{ t('Current sell') }}: {{ formatAmount(usdSell) }} LYD · {{ t('Mid') }}: {{ formatAmount(usdMid) }} LYD
+                            {{ t('Current sell') }}: {{ formatAmount(usdSell) }} {{ lydUnit }} · {{ t('Mid') }}: {{ formatAmount(usdMid) }} {{ lydUnit }}
                         </p>
                     </div>
 
@@ -180,7 +191,7 @@ const submit = () => {
                             <span class="mb-2 flex flex-wrap items-center gap-2 font-medium text-slate-800">
                                 <span class="rounded-full bg-white px-3 py-1 text-slate-900 shadow-sm">1 EUR</span>
                                 <span>=</span>
-                                <span class="text-slate-600">{{ t('Buy') }} LYD</span>
+                                <span class="text-slate-600">{{ t('Buy') }} {{ lydUnit }}</span>
                             </span>
                             <div class="flex items-center gap-2">
                                 <input
@@ -192,14 +203,14 @@ const submit = () => {
                                     :disabled="rateForm.processing"
                                     placeholder="10.850"
                                 />
-                                <span class="shrink-0 text-sm font-semibold text-slate-700">LYD</span>
+                                <span class="shrink-0 text-sm font-semibold text-slate-700">{{ lydUnit }}</span>
                             </div>
                             <p v-if="rateForm.errors.eur_buy_rate_to_lyd" class="mt-2 text-xs text-rose-600">
                                 {{ rateForm.errors.eur_buy_rate_to_lyd }}
                             </p>
                         </label>
                         <p class="mt-3 text-xs text-slate-500">
-                            {{ t('Current sell') }}: {{ formatAmount(eurSell) }} LYD · {{ t('Mid') }}: {{ formatAmount(eurMid) }} LYD
+                            {{ t('Current sell') }}: {{ formatAmount(eurSell) }} {{ lydUnit }} · {{ t('Mid') }}: {{ formatAmount(eurMid) }} {{ lydUnit }}
                         </p>
                     </div>
                 </div>
@@ -212,7 +223,7 @@ const submit = () => {
                             <span class="mb-2 flex flex-wrap items-center gap-2 font-medium text-slate-800">
                                 <span class="rounded-full bg-white px-3 py-1 text-slate-900 shadow-sm">1 USD</span>
                                 <span>=</span>
-                                <span class="text-slate-600">{{ t('Sell') }} LYD</span>
+                                <span class="text-slate-600">{{ t('Sell') }} {{ lydUnit }}</span>
                             </span>
                             <div class="flex items-center gap-2">
                                 <input
@@ -224,14 +235,14 @@ const submit = () => {
                                     :disabled="rateForm.processing"
                                     placeholder="9.420"
                                 />
-                                <span class="shrink-0 text-sm font-semibold text-slate-700">LYD</span>
+                                <span class="shrink-0 text-sm font-semibold text-slate-700">{{ lydUnit }}</span>
                             </div>
                             <p v-if="rateForm.errors.usd_sell_rate_to_lyd" class="mt-2 text-xs text-rose-600">
                                 {{ rateForm.errors.usd_sell_rate_to_lyd }}
                             </p>
                         </label>
                         <p class="mt-3 text-xs text-slate-500">
-                            {{ t('Current buy') }}: {{ formatAmount(usdBuy) }} LYD · {{ t('Mid') }}: {{ formatAmount(usdMid) }} LYD
+                            {{ t('Current buy') }}: {{ formatAmount(usdBuy) }} {{ lydUnit }} · {{ t('Mid') }}: {{ formatAmount(usdMid) }} {{ lydUnit }}
                         </p>
                     </div>
 
@@ -241,7 +252,7 @@ const submit = () => {
                             <span class="mb-2 flex flex-wrap items-center gap-2 font-medium text-slate-800">
                                 <span class="rounded-full bg-white px-3 py-1 text-slate-900 shadow-sm">1 EUR</span>
                                 <span>=</span>
-                                <span class="text-slate-600">{{ t('Sell') }} LYD</span>
+                                <span class="text-slate-600">{{ t('Sell') }} {{ lydUnit }}</span>
                             </span>
                             <div class="flex items-center gap-2">
                                 <input
@@ -253,14 +264,14 @@ const submit = () => {
                                     :disabled="rateForm.processing"
                                     placeholder="10.930"
                                 />
-                                <span class="shrink-0 text-sm font-semibold text-slate-700">LYD</span>
+                                <span class="shrink-0 text-sm font-semibold text-slate-700">{{ lydUnit }}</span>
                             </div>
                             <p v-if="rateForm.errors.eur_sell_rate_to_lyd" class="mt-2 text-xs text-rose-600">
                                 {{ rateForm.errors.eur_sell_rate_to_lyd }}
                             </p>
                         </label>
                         <p class="mt-3 text-xs text-slate-500">
-                            {{ t('Current buy') }}: {{ formatAmount(eurBuy) }} LYD · {{ t('Mid') }}: {{ formatAmount(eurMid) }} LYD
+                            {{ t('Current buy') }}: {{ formatAmount(eurBuy) }} {{ lydUnit }} · {{ t('Mid') }}: {{ formatAmount(eurMid) }} {{ lydUnit }}
                         </p>
                     </div>
                 </div>
@@ -276,12 +287,12 @@ const submit = () => {
                     </h4>
                     <div class="mt-4 grid gap-3 sm:grid-cols-2">
                         <div class="rounded-2xl bg-white px-4 py-3 text-sm text-slate-700">
-                            <p class="font-medium text-slate-900">100 USD → LYD</p>
-                            <p class="mt-1 text-lg font-semibold text-slate-950">{{ formatAmount(exampleUsdToLyd) }} LYD</p>
+                            <p class="font-medium text-slate-900">100 USD → {{ lydUnit }}</p>
+                            <p class="mt-1 text-lg font-semibold text-slate-950">{{ formatAmount(exampleUsdToLyd) }} {{ lydUnit }}</p>
                         </div>
                         <div class="rounded-2xl bg-white px-4 py-3 text-sm text-slate-700">
-                            <p class="font-medium text-slate-900">100 EUR → LYD</p>
-                            <p class="mt-1 text-lg font-semibold text-slate-950">{{ formatAmount(exampleEurToLyd) }} LYD</p>
+                            <p class="font-medium text-slate-900">100 EUR → {{ lydUnit }}</p>
+                            <p class="mt-1 text-lg font-semibold text-slate-950">{{ formatAmount(exampleEurToLyd) }} {{ lydUnit }}</p>
                         </div>
                     </div>
                 </div>
@@ -289,7 +300,7 @@ const submit = () => {
                 <div class="mt-6 flex justify-end">
                     <button
                         type="submit"
-                        class="rounded-2xl bg-slate-950 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-60"
+                        class="rounded-2xl bg-[#2f6db8] px-5 py-2.5 text-sm font-medium text-white transition hover:bg-[#255991] disabled:opacity-60"
                         :disabled="rateForm.processing"
                     >
                         {{ rateForm.processing ? t('Saving…') : t('Save exchange rates') }}
@@ -312,7 +323,7 @@ const submit = () => {
                         :key="rate.currency_code"
                         class="rounded-3xl border border-slate-200 bg-slate-50 p-5"
                     >
-                        <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">
+                        <p class="text-xs font-semibold text-slate-500">
                             {{ rate.currency_code }}
                         </p>
                         <p class="mt-2 text-base font-semibold text-slate-950">
@@ -323,23 +334,23 @@ const submit = () => {
                         </p>
                         <template v-if="rate.currency_code === 'LYD'">
                             <p class="mt-3 text-2xl font-semibold text-slate-900">
-                                1 <span class="text-sm font-medium text-slate-500">LYD</span>
+                                1 <span class="text-sm font-medium text-slate-500">{{ lydUnit }}</span>
                             </p>
                             <p class="mt-2 text-sm text-slate-600">{{ t('Fixed. Always equals itself.') }}</p>
                         </template>
                         <template v-else>
                             <p class="mt-3 text-sm text-slate-700">
-                                <span class="font-medium">{{ t('Buy') }}:</span> {{ rate.buy_rate_to_lyd }} LYD
+                                <span class="font-medium">{{ t('Buy') }}:</span> {{ rate.buy_rate_to_lyd }} {{ lydUnit }}
                             </p>
                             <p class="mt-1 text-sm text-slate-700">
-                                <span class="font-medium">{{ t('Sell') }}:</span> {{ rate.sell_rate_to_lyd }} LYD
+                                <span class="font-medium">{{ t('Sell') }}:</span> {{ rate.sell_rate_to_lyd }} {{ lydUnit }}
                             </p>
                             <p class="mt-1 text-sm text-slate-700">
-                                <span class="font-medium">{{ t('Mid') }}:</span> {{ rate.mid_rate_to_lyd }} LYD
+                                <span class="font-medium">{{ t('Mid') }}:</span> {{ rate.mid_rate_to_lyd }} {{ lydUnit }}
                             </p>
                         </template>
                         <p v-if="rate.updated_at" class="mt-3 text-xs text-slate-400">
-                            {{ t('Last updated') }}: {{ rate.updated_at }}
+                            {{ t('Last updated') }}: {{ formatUpdatedAt(rate.updated_at) }}
                         </p>
                     </div>
                 </div>

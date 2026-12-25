@@ -2,8 +2,8 @@
 
 namespace App\Notifications;
 
+use App\Mail\PasswordResetOtpMail;
 use App\Modules\Api\User\Services\ProfileOtpService;
-use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 class ProfileOtpNotification extends Notification
@@ -23,20 +23,18 @@ class ProfileOtpNotification extends Notification
         return ['mail'];
     }
 
-    public function toMail(object $notifiable): MailMessage
+    public function toMail(object $notifiable): PasswordResetOtpMail
     {
-        $subject = match ($this->purpose) {
-            ProfileOtpService::PURPOSE_EMAIL_CHANGE => __('Confirm your new email'),
-            ProfileOtpService::PURPOSE_EMAIL_VERIFY => __('Verify your email'),
-            default => __('Verification code'),
-        };
+        $variant = $this->purpose === ProfileOtpService::PURPOSE_EMAIL_CHANGE
+            ? PasswordResetOtpMail::VARIANT_EMAIL_CHANGE
+            : PasswordResetOtpMail::VARIANT_EMAIL_VERIFY;
 
-        return (new MailMessage)
-            ->subject($subject)
-            ->greeting(__('Hello :name', ['name' => $notifiable->name ?? '']))
-            ->line(__('Your verification code is:'))
-            ->line("**{$this->otp}**")
-            ->line(__('This code expires in :minutes minutes.', ['minutes' => $this->expiresInMinutes]))
-            ->line(__('If you did not request this, you can ignore this email.'));
+        return new PasswordResetOtpMail(
+            otp: $this->otp,
+            expiresInMinutes: $this->expiresInMinutes,
+            recipientName: (string) ($notifiable->full_name ?? $notifiable->name ?? ''),
+            mailLocale: is_string($notifiable->preferred_locale ?? null) ? $notifiable->preferred_locale : null,
+            variant: $variant,
+        );
     }
 }

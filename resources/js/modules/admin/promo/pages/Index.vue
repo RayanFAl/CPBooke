@@ -39,7 +39,7 @@ const onPromoSaved = (data) => {
 <template>
     <AdminLayout
         title="Promo card"
-        description="Edit the results promo card sent to the app."
+        description="Edit the offer card shown in search results and sent to the app."
     >
         <Head :title="t('Promo card')" />
 

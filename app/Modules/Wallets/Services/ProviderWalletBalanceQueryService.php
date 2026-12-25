@@ -140,14 +140,14 @@ class ProviderWalletBalanceQueryService
     private function configurationErrorMessage(bool $missingApiConfig, bool $missingTenant): string
     {
         if ($missingApiConfig && $missingTenant) {
-            return 'Set PROVIDER_API_BASE_URL, PROVIDER_API_TOKEN, and PROVIDER_AGENCY_TENANT in .env.';
+            return 'Set PROVIDER_API_BASE_URL, PROVIDER_API_TOKEN, and PROVIDER_AGENCY_TENANT in Settings.';
         }
 
         if ($missingApiConfig) {
-            return 'Set PROVIDER_API_BASE_URL and PROVIDER_API_TOKEN in .env.';
+            return 'Set PROVIDER_API_BASE_URL and PROVIDER_API_TOKEN in Settings.';
         }
 
-        return 'Set PROVIDER_AGENCY_TENANT in .env or provider agency_tenant metadata.';
+        return 'Set PROVIDER_AGENCY_TENANT in Settings or provider agency_tenant metadata.';
     }
 
     /**

@@ -13,7 +13,7 @@ const props = defineProps({
     can_manage: { type: Boolean, default: false },
 });
 
-const { t } = useAdminLocale();
+const { t, locale } = useAdminLocale();
 
 const activeTab = ref('status');
 const alertFilter = ref('all');
@@ -237,11 +237,101 @@ const formatTime = (value) => {
         return '—';
     }
 
-    try {
-        return new Date(value).toLocaleString();
-    } catch {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) {
         return value;
     }
+
+    return new Intl.DateTimeFormat(locale.value === 'ar' ? 'ar-LY' : 'en-GB', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+    }).format(date);
+};
+
+const localizeHealthText = (value) => {
+    if (!value) {
+        return '—';
+    }
+
+    const text = String(value);
+    const direct = t(text);
+    if (direct !== text) {
+        return direct;
+    }
+
+    const queue = text.match(/^Queue pending=(\d+), failed=(\d+)$/);
+    if (queue) {
+        return t('Queue pending :pending, failed :failed', { pending: queue[1], failed: queue[2] });
+    }
+
+    const failedJobs = text.match(/^Failed jobs: (\d+)$/);
+    if (failedJobs) {
+        return t('Failed jobs: :count', { count: failedJobs[1] });
+    }
+
+    const wallets = text.match(/^(\d+) provider wallet\(s\) below threshold$/);
+    if (wallets) {
+        return t(':count provider wallet(s) below threshold', { count: wallets[1] });
+    }
+
+    const settlements = text.match(/^(\d+) past settlement period\(s\) still open$/);
+    if (settlements) {
+        return t(':count past settlement period(s) still open', { count: settlements[1] });
+    }
+
+    const emailFailures = text.match(/^Email failures \(24h\): (\d+)$/);
+    if (emailFailures) {
+        return t('Email failures (24h): :count', { count: emailFailures[1] });
+    }
+
+    const whatsappFailures = text.match(/^WhatsApp failures \(24h\): (\d+)$/);
+    if (whatsappFailures) {
+        return t('WhatsApp failures (24h): :count', { count: whatsappFailures[1] });
+    }
+
+    const exceptions = text.match(/^Exceptions in last hour: (\d+)$/);
+    if (exceptions) {
+        return t('Exceptions in last hour: :count', { count: exceptions[1] });
+    }
+
+    const integration = text.match(/^(.+) integration status: (.+)$/);
+    if (integration) {
+        return t(':label integration status: :status', { label: t(integration[1]), status: t(integration[2]) });
+    }
+
+    const labeled = text.match(/^([^:]+): (.+)$/);
+    if (labeled) {
+        return `${t(labeled[1].trim())}: ${localizeHealthText(labeled[2])}`;
+    }
+
+    const notConfigured = text.match(/^(.+) not configured(?:; (\d+) failures in 24h)?$/);
+    if (notConfigured) {
+        const base = t(':label not configured', { label: t(notConfigured[1]) });
+        return notConfigured[2] ? `${base}; ${t(':count failures in 24h', { count: notConfigured[2] })}` : base;
+    }
+
+    const configured = text.match(/^(.+) configured(?:; (\d+) failures in 24h)?$/);
+    if (configured) {
+        const base = t(':label configured', { label: t(configured[1]) });
+        return configured[2] ? `${base}; ${t(':count failures in 24h', { count: configured[2] })}` : base;
+    }
+
+    const providerMissing = text.match(/^(.+) provider not configured yet$/);
+    if (providerMissing) {
+        return t(':label provider not configured yet', { label: t(providerMissing[1]) });
+    }
+
+    const live = text.match(/^(.+) live$/);
+    if (live) {
+        return t(':label live', { label: t(live[1]) });
+    }
+
+    const apiFailures = text.match(/^(.+) has (\d+) API failures in 1h$/);
+    if (apiFailures) {
+        return t(':label has :count API failures in 1h', { label: t(apiFailures[1]), count: apiFailures[2] });
+    }
+
+    return text;
 };
 
 const changeTab = (tabId) => {
@@ -325,7 +415,7 @@ const signalRelatedEvents = (key) => {
                             type="button"
                             class="inline-flex shrink-0 items-center rounded-xl px-3.5 py-2 text-sm font-medium transition"
                             :class="activeTab === tab.id
-                                ? 'bg-slate-950 text-white shadow-sm'
+                                ? 'bg-[#2f6db8] text-white shadow-sm'
                                 : 'bg-slate-50 text-slate-600 hover:bg-slate-100'"
                             :aria-current="activeTab === tab.id ? 'page' : undefined"
                             @click="changeTab(tab.id)"
@@ -414,7 +504,7 @@ const signalRelatedEvents = (key) => {
                                 :variant="alertBadge(alert.severity).variant"
                                 :label="alertBadge(alert.severity).label"
                             />
-                            <span>{{ alert.message }}</span>
+                            <span>{{ localizeHealthText(alert.message) }}</span>
                         </li>
                     </ul>
                     <p v-else class="mt-3 text-sm text-emerald-700">{{ t('No critical alerts.') }}</p>
@@ -426,7 +516,7 @@ const signalRelatedEvents = (key) => {
                 <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                     <div class="hidden md:block">
                         <table class="min-w-full divide-y divide-slate-200 text-sm">
-                            <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
+                            <thead class="bg-slate-50 text-start text-xs font-semibold text-slate-500">
                                 <tr>
                                     <th class="px-4 py-3">{{ t('Service') }}</th>
                                     <th class="px-4 py-3">{{ t('Status') }}</th>
@@ -441,7 +531,7 @@ const signalRelatedEvents = (key) => {
                                     class="cursor-pointer align-top transition hover:bg-slate-50/80"
                                     @click="openService(service)"
                                 >
-                                    <td class="px-4 py-3.5 font-medium text-slate-950">{{ service.label }}</td>
+                                    <td class="px-4 py-3.5 font-medium text-slate-950">{{ t(service.label) }}</td>
                                     <td class="px-4 py-3.5">
                                         <AdminBadge
                                             :variant="healthBadge(service.status).variant"
@@ -452,7 +542,7 @@ const signalRelatedEvents = (key) => {
                                         {{ service.latency_ms != null ? `${service.latency_ms} ms` : '—' }}
                                     </td>
                                     <td class="px-4 py-3.5 text-slate-600">
-                                        <p class="line-clamp-1 max-w-md">{{ service.message || '—' }}</p>
+                                        <p class="line-clamp-1 max-w-md">{{ localizeHealthText(service.message) }}</p>
                                     </td>
                                 </tr>
                                 <tr v-if="!(dashboard.services ?? []).length">
@@ -474,8 +564,8 @@ const signalRelatedEvents = (key) => {
                         >
                             <div class="flex items-start justify-between gap-3">
                                 <div class="min-w-0">
-                                    <p class="font-semibold text-slate-950">{{ service.label }}</p>
-                                    <p class="mt-1 line-clamp-2 text-sm text-slate-600">{{ service.message || '—' }}</p>
+                                    <p class="font-semibold text-slate-950">{{ t(service.label) }}</p>
+                                    <p class="mt-1 line-clamp-2 text-sm text-slate-600">{{ localizeHealthText(service.message) }}</p>
                                 </div>
                                 <AdminBadge
                                     :variant="healthBadge(service.status).variant"
@@ -529,7 +619,7 @@ const signalRelatedEvents = (key) => {
                                 :variant="alertBadge(alert.severity).variant"
                                 :label="alertBadge(alert.severity).label"
                             />
-                            <span>{{ alert.message }}</span>
+                            <span>{{ localizeHealthText(alert.message) }}</span>
                             <Link
                                 v-if="alert.code === 'wallet_alerts' || alert.code === 'settlement_alerts'"
                                 :href="route('admin.provider-health.index')"
@@ -639,7 +729,7 @@ const signalRelatedEvents = (key) => {
                                             {{ event.history_label }}
                                         </span>
                                     </div>
-                                    <p class="mt-1 truncate text-sm font-medium text-slate-900">{{ event.message }}</p>
+                                    <p class="mt-1 truncate text-sm font-medium text-slate-900">{{ localizeHealthText(event.message) }}</p>
                                 </div>
                                 <p class="shrink-0 text-xs text-slate-500">{{ formatTime(event.created_at) }}</p>
                             </button>
@@ -659,7 +749,7 @@ const signalRelatedEvents = (key) => {
         >
             <div v-if="selectedEvent" class="space-y-4 text-sm">
                 <div class="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3">
-                    <p class="font-medium text-slate-950">{{ selectedEvent.message }}</p>
+                    <p class="font-medium text-slate-950">{{ localizeHealthText(selectedEvent.message) }}</p>
                     <p class="mt-2 text-xs text-slate-500">{{ formatTime(selectedEvent.created_at) }}</p>
                 </div>
                 <dl class="space-y-2">
@@ -669,7 +759,7 @@ const signalRelatedEvents = (key) => {
                     </div>
                     <div v-if="selectedEvent.severity" class="flex justify-between gap-3">
                         <dt class="text-slate-500">{{ t('Severity') }}</dt>
-                        <dd class="text-slate-900">{{ selectedEvent.severity }}</dd>
+                        <dd class="text-slate-900">{{ t(selectedEvent.severity) }}</dd>
                     </div>
                     <div v-if="selectedEvent.source" class="flex justify-between gap-3">
                         <dt class="text-slate-500">{{ t('Source') }}</dt>
@@ -677,7 +767,7 @@ const signalRelatedEvents = (key) => {
                     </div>
                     <div v-if="selectedEvent.level" class="flex justify-between gap-3">
                         <dt class="text-slate-500">{{ t('Level') }}</dt>
-                        <dd class="text-slate-900">{{ selectedEvent.level }}</dd>
+                        <dd class="text-slate-900">{{ t(selectedEvent.level) }}</dd>
                     </div>
                     <div v-if="selectedEvent.context" class="space-y-1">
                         <dt class="text-slate-500">{{ t('Context') }}</dt>
@@ -691,7 +781,7 @@ const signalRelatedEvents = (key) => {
 
         <AdminDrawer
             :show="Boolean(selectedService)"
-            :title="selectedService?.label || t('Service')"
+            :title="selectedService?.label ? t(selectedService.label) : t('Service')"
             :subtitle="t('Service details')"
             size="md"
             @close="closeServiceDrawer"
@@ -710,7 +800,7 @@ const signalRelatedEvents = (key) => {
                             {{ selectedService.latency_ms != null ? `${selectedService.latency_ms} ms` : '—' }}
                         </span>
                     </div>
-                    <p class="mt-3">{{ selectedService.message || '—' }}</p>
+                    <p class="mt-3">{{ localizeHealthText(selectedService.message) }}</p>
                 </div>
                 <pre
                     v-if="selectedService.meta && Object.keys(selectedService.meta).length"

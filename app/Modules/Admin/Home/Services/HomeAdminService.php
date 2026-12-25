@@ -260,7 +260,7 @@ class HomeAdminService
             contentId: (int) $model->id,
             publicId: (string) $model->public_id,
             titleEn: $titleEn !== '' ? $titleEn : 'New on Booke',
-            titleAr: $titleAr !== '' ? $titleAr : 'جديد على بوكي',
+            titleAr: $titleAr !== '' ? $titleAr : 'جديد على Booke',
             bodyEn: $bodyEn !== '' ? $bodyEn : 'Open the app to see the latest offer.',
             bodyAr: $bodyAr !== '' ? $bodyAr : 'افتح التطبيق لمشاهدة أحدث عرض.',
             deepLink: $this->resolveDeepLink($model),

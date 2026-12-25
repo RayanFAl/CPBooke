@@ -8,20 +8,11 @@ const props = defineProps({
     currency: { type: String, default: null },
 });
 
-const { locale } = useAdminLocale();
+const { formatMoney } = useAdminLocale();
 const { defaultCurrency } = usePlatformCurrency();
 const resolvedCurrency = computed(() => props.currency || defaultCurrency.value || 'LYD');
 
-const format = (value) => {
-    try {
-        return new Intl.NumberFormat(locale.value, {
-            style: 'currency',
-            currency: resolvedCurrency.value,
-        }).format(Number(value ?? 0));
-    } catch {
-        return `${value} ${resolvedCurrency.value}`;
-    }
-};
+const format = (value) => formatMoney(value, resolvedCurrency.value);
 </script>
 
 <template>

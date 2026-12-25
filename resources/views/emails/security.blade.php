@@ -17,7 +17,6 @@
     $isRtl = (bool) ($rtl ?? false);
     $dirValue = $dir ?? ($isRtl ? 'rtl' : 'ltr');
     $start = $isRtl ? 'right' : 'left';
-    $padStart = $isRtl ? 'right' : 'left';
     $logoSrc = $logoUrl ?? '';
     if (isset($message) && !empty($logoPath) && is_file($logoPath)) {
         $logoSrc = $message->embed($logoPath);
@@ -31,21 +30,34 @@
 
                 <tr>
                     <td style="padding:0 8px 18px;text-align:center;">
-                        @if(!empty($logoSrc))
-                            <img src="{{ $logoSrc }}" alt="{{ $brandName }}" width="48" height="48" style="display:inline-block;border:0;border-radius:12px;vertical-align:middle;background-color:#FFFFFF;">
-                        @endif
-                        <span dir="ltr" style="display:inline-block;margin-{{ $padStart }}:12px;vertical-align:middle;font-size:22px;font-weight:700;color:{{ $brand }};unicode-bidi:isolate;">
-                            {{ $brandName }}
-                        </span>
+                        <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" dir="ltr" style="margin:0 auto;">
+                            <tr>
+                                @if($isRtl)
+                                    <td style="vertical-align:middle;padding-right:12px;">
+                                        <span dir="ltr" style="display:inline-block;font-size:22px;font-weight:700;color:{{ $brand }};unicode-bidi:isolate;">{{ $brandName }}</span>
+                                    </td>
+                                @endif
+                                @if(!empty($logoSrc))
+                                    <td style="vertical-align:middle;">
+                                        <img src="{{ $logoSrc }}" alt="{{ $brandName }}" width="48" height="48" style="display:block;border:0;border-radius:12px;background-color:#FFFFFF;">
+                                    </td>
+                                @endif
+                                @unless($isRtl)
+                                    <td style="vertical-align:middle;padding-left:12px;">
+                                        <span dir="ltr" style="display:inline-block;font-size:22px;font-weight:700;color:{{ $brand }};unicode-bidi:isolate;">{{ $brandName }}</span>
+                                    </td>
+                                @endunless
+                            </tr>
+                        </table>
                     </td>
                 </tr>
 
                 <tr>
                     <td style="background-color:{{ $white }};border:1px solid {{ $line }};border-radius:18px;overflow:hidden;box-shadow:0 10px 30px rgba(15,23,42,0.06);">
-                        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" dir="{{ $dirValue }}" style="direction:{{ $dirValue }};">
                             <tr>
                                 <td style="height:4px;line-height:4px;font-size:0;">
-                                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" dir="ltr" style="direction:ltr;">
                                         <tr>
                                             <td width="72%" style="height:4px;background-color:{{ $brand }};font-size:0;line-height:0;">&nbsp;</td>
                                             <td width="28%" style="height:4px;background-color:{{ $accent }};font-size:0;line-height:0;">&nbsp;</td>
@@ -55,15 +67,15 @@
                             </tr>
 
                             <tr>
-                                <td dir="{{ $dirValue }}" style="padding:28px 32px 8px;direction:{{ $dirValue }};text-align:{{ $start }};unicode-bidi:plaintext;">
-                                    <p style="margin:0 0 10px;font-size:12px;font-weight:700;color:{{ $brand }};">
+                                <td dir="{{ $dirValue }}" style="padding:28px 32px 8px;direction:{{ $dirValue }};text-align:{{ $start }};unicode-bidi:embed;">
+                                    <p dir="{{ $dirValue }}" style="margin:0 0 10px;direction:{{ $dirValue }};text-align:{{ $start }};font-size:12px;font-weight:700;color:{{ $brand }};">
                                         {{ $eyebrow }}
                                     </p>
-                                    <h1 style="margin:0 0 12px;font-size:22px;line-height:1.45;font-weight:700;color:{{ $text }};">
-                                        {{ $headline }}
+                                    <h1 dir="{{ $dirValue }}" style="margin:0 0 12px;direction:{{ $dirValue }};text-align:{{ $start }};font-size:22px;line-height:1.45;font-weight:700;color:{{ $text }};">
+                                        {!! \App\Support\Mail\BookeMailTheme::formatInlineHtml($headline) !!}
                                     </h1>
-                                    <p style="margin:0;font-size:15px;line-height:1.85;color:{{ $muted }};">
-                                        {{ $intro }}
+                                    <p dir="{{ $dirValue }}" style="margin:0;direction:{{ $dirValue }};text-align:{{ $start }};font-size:15px;line-height:1.85;color:{{ $muted }};">
+                                        {!! \App\Support\Mail\BookeMailTheme::formatInlineHtml($intro) !!}
                                     </p>
                                 </td>
                             </tr>
@@ -71,7 +83,7 @@
                             @if(!empty($details))
                                 <tr>
                                     <td style="padding:22px 32px 8px;">
-                                        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f8fafc;border:1px solid {{ $line }};border-radius:14px;">
+                                        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" dir="{{ $dirValue }}" style="direction:{{ $dirValue }};background-color:#f8fafc;border:1px solid {{ $line }};border-radius:14px;">
                                             <tr>
                                                 <td style="padding:6px 18px;">
                                                     @foreach($details as $index => $detail)
@@ -85,13 +97,13 @@
                                                                 ? "'Courier New',Courier,monospace"
                                                                 : "Tahoma,'Segoe UI',Arial,sans-serif";
                                                         @endphp
-                                                        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                                                        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" dir="{{ $dirValue }}" style="direction:{{ $dirValue }};">
                                                             <tr>
-                                                                <td style="{{ $rowPad }}text-align:{{ $start }};">
-                                                                    <span style="display:block;font-size:12px;color:{{ $muted }};margin-bottom:4px;">{{ $detail['label'] }}</span>
-                                                                    <span style="display:block;font-size:15px;font-weight:600;line-height:1.45;color:{{ $text }};font-family:{{ $valueFont }};">{{ $detail['value'] }}</span>
+                                                                <td dir="{{ $dirValue }}" style="{{ $rowPad }}direction:{{ $dirValue }};text-align:{{ $start }};">
+                                                                    <span dir="{{ $dirValue }}" style="display:block;direction:{{ $dirValue }};text-align:{{ $start }};font-size:12px;color:{{ $muted }};margin-bottom:4px;">{!! \App\Support\Mail\BookeMailTheme::formatInlineHtml($detail['label']) !!}</span>
+                                                                    <span dir="{{ $dirValue }}" style="display:block;direction:{{ $dirValue }};text-align:{{ $start }};font-size:15px;font-weight:600;line-height:1.45;color:{{ $text }};font-family:{{ $valueFont }};">{!! \App\Support\Mail\BookeMailTheme::formatInlineHtml($detail['value']) !!}</span>
                                                                     @if(!empty($detail['hint']))
-                                                                        <span style="display:block;margin-top:4px;font-size:12px;line-height:1.4;color:#94a3b8;">{{ $detail['hint'] }}</span>
+                                                                        <span dir="{{ $dirValue }}" style="display:block;direction:{{ $dirValue }};text-align:{{ $start }};margin-top:4px;font-size:12px;line-height:1.4;color:#94a3b8;">{!! \App\Support\Mail\BookeMailTheme::formatInlineHtml($detail['hint']) !!}</span>
                                                                     @endif
                                                                 </td>
                                                             </tr>
@@ -105,11 +117,11 @@
                             @endif
 
                             <tr>
-                                <td style="padding:20px 32px 8px;text-align:{{ $start }};">
-                                    <p style="margin:0 0 6px;font-size:14px;font-weight:700;line-height:1.5;color:{{ $text }};">
+                                <td dir="{{ $dirValue }}" style="padding:20px 32px 8px;direction:{{ $dirValue }};text-align:{{ $start }};">
+                                    <p dir="{{ $dirValue }}" style="margin:0 0 6px;direction:{{ $dirValue }};text-align:{{ $start }};font-size:14px;font-weight:700;line-height:1.5;color:{{ $text }};">
                                         {{ $warningTitle }}
                                     </p>
-                                    <p style="margin:0;font-size:14px;line-height:1.65;color:{{ $muted }};">
+                                    <p dir="{{ $dirValue }}" style="margin:0;direction:{{ $dirValue }};text-align:{{ $start }};font-size:14px;line-height:1.65;color:{{ $muted }};">
                                         {{ $warningBody }}
                                     </p>
                                 </td>
@@ -117,13 +129,19 @@
 
                             @if(!empty($ctaUrl) && !empty($ctaLabel))
                                 <tr>
-                                    <td style="padding:24px 32px 32px;text-align:{{ $start }};">
-                                        <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                                    <td dir="{{ $dirValue }}" style="padding:24px 32px 32px;direction:{{ $dirValue }};text-align:{{ $start }};">
+                                        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" dir="{{ $dirValue }}" style="direction:{{ $dirValue }};">
                                             <tr>
-                                                <td bgcolor="{{ $brand }}" style="background-color:{{ $brand }};border-radius:12px;">
-                                                    <a href="{{ $ctaUrl }}" style="display:inline-block;padding:13px 22px;font-size:14px;font-weight:700;color:#FFFFFF;text-decoration:none;">
-                                                        {{ $ctaLabel }}
-                                                    </a>
+                                                <td align="{{ $start }}" style="text-align:{{ $start }};">
+                                                    <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                                                        <tr>
+                                                            <td bgcolor="{{ $brand }}" style="background-color:{{ $brand }};border-radius:12px;">
+                                                                <a href="{{ $ctaUrl }}" style="display:inline-block;padding:13px 22px;font-size:14px;font-weight:700;color:#FFFFFF;text-decoration:none;">
+                                                                    {{ $ctaLabel }}
+                                                                </a>
+                                                            </td>
+                                                        </tr>
+                                                    </table>
                                                 </td>
                                             </tr>
                                         </table>
@@ -135,15 +153,17 @@
                 </tr>
 
                 <tr>
-                    <td style="padding:22px 8px 0;text-align:center;">
+                    <td dir="{{ $dirValue }}" style="padding:22px 8px 0;direction:{{ $dirValue }};text-align:{{ $start }};">
                         @if(!empty($supportEmail))
-                            <p style="margin:0 0 6px;font-size:13px;line-height:1.5;color:{{ $muted }};">
+                            <p dir="{{ $dirValue }}" style="margin:0 0 6px;direction:{{ $dirValue }};text-align:{{ $start }};font-size:13px;line-height:1.5;color:{{ $muted }};">
                                 {{ $footerHelpTitle }}
-                                <a href="mailto:{{ $supportEmail }}" style="color:{{ $brand }};text-decoration:none;font-weight:700;">{{ $supportEmail }}</a>
+                                {{ $footerHelpBody ?? '' }}
+                                <a dir="ltr" href="mailto:{{ $supportEmail }}" style="color:{{ $brand }};text-decoration:none;font-weight:700;unicode-bidi:isolate;">{{ $supportEmail }}</a>
                             </p>
                         @endif
-                        <p style="margin:0;font-size:12px;line-height:1.5;color:#94a3b8;">
-                            {{ $footerAutomated }} {{ $brandName }}
+                        <p dir="{{ $dirValue }}" style="margin:0;direction:{{ $dirValue }};text-align:{{ $start }};font-size:12px;line-height:1.5;color:#94a3b8;">
+                            {{ $footerAutomated }}
+                            <span dir="ltr" style="unicode-bidi:isolate;">{{ $brandName }}</span>
                         </p>
                     </td>
                 </tr>

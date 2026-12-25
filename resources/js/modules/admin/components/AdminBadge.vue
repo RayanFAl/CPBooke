@@ -21,7 +21,7 @@ const classes = computed(() => statusVariants[props.variant] ?? statusVariants.n
 
 <template>
     <span
-        class="inline-flex shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase tracking-[0.12em]"
+        class="inline-flex shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold"
         :class="classes"
     >
         {{ t(label) }}

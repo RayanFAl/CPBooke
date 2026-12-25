@@ -84,13 +84,13 @@ onBeforeUnmount(() => {
     >
         <button
             type="button"
-            class="inline-flex h-6 w-6 items-center justify-center rounded-full border border-[#2f6db8]/20 bg-[#2f6db8]/5 text-xs font-bold text-[#255991] transition hover:bg-[#2f6db8]/10 focus:outline-none focus:ring-2 focus:ring-[#2f6db8]"
+            class="inline-flex h-7 items-center justify-center rounded-full border border-[#2f6db8]/20 bg-[#2f6db8]/5 px-2 text-xs font-semibold text-[#255991] transition hover:bg-[#2f6db8]/10 focus:outline-none focus:ring-2 focus:ring-[#2f6db8]"
             :aria-label="label"
             :aria-expanded="open"
             :title="label"
             @click.stop="toggle"
         >
-            !
+            {{ t('Help') }}
         </button>
 
         <span

@@ -107,7 +107,7 @@ const submitWallet = () => {
                 </details>
 
                 <div class="flex gap-3 pt-2">
-                    <button type="submit" class="rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-60" :disabled="walletForm.processing">
+                    <button type="submit" class="rounded-xl bg-[#2f6db8] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#255991] disabled:opacity-60" :disabled="walletForm.processing">
                         {{ t('Create wallet') }}
                     </button>
                     <Link :href="route('admin.suppliers.index')" class="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">

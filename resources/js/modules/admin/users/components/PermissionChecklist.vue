@@ -25,7 +25,18 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue']);
 
-const { t } = useAdminLocale();
+const { t, isArabic } = useAdminLocale();
+
+const permissionCountLabel = (count) => {
+    if (!isArabic.value) {
+        return `${count} ${t(count === 1 ? 'permission' : 'permissions')}`;
+    }
+
+    if (count === 1) return 'صلاحية واحدة';
+    if (count === 2) return 'صلاحيتان';
+    if (count >= 3 && count <= 10) return `${count} صلاحيات`;
+    return `${count} صلاحية`;
+};
 
 const selectedPermissions = computed({
     get: () => props.modelValue,
@@ -97,7 +108,7 @@ const moduleSelectionLabel = (permissions) => {
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h4 class="text-sm font-semibold text-slate-950">{{ t(group.label) }}</h4>
-                        <p class="text-xs text-slate-500">{{ group.permissions.length }} {{ t('permissions') }}</p>
+                        <p class="text-xs text-slate-500">{{ permissionCountLabel(group.permissions.length) }}</p>
                     </div>
                     <button
                         type="button"

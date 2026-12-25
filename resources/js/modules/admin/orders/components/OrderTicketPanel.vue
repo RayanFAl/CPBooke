@@ -56,7 +56,7 @@ const hotelImageFailed = ref(false);
 const esimSecretsRevealed = ref(false);
 const policySheet = ref(null); // 'baggage' | 'rules' | null
 
-const labelClass = 'text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500';
+const labelClass = 'text-[11px] font-semibold  text-slate-500';
 const cardClass = 'overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm';
 
 const isHotel = computed(() => (
@@ -841,11 +841,24 @@ const formatMoney = (amount, itemCurrency = props.currency || defaultCurrency.va
         return t('Not available');
     }
 
-    return new Intl.NumberFormat(locale.value, {
-        style: 'currency',
-        currency: itemCurrency || props.currency || defaultCurrency.value,
+    const code = itemCurrency || props.currency || defaultCurrency.value || 'LYD';
+    const formatted = new Intl.NumberFormat(locale.value === 'ar' ? 'ar' : 'en', {
+        minimumFractionDigits: code === 'LYD' ? 3 : 2,
+        maximumFractionDigits: code === 'LYD' ? 3 : 2,
     }).format(Number(amount));
+
+    if (code === 'LYD') {
+        return isolateMoney(locale.value === 'ar' ? `${formatted} د.ل` : `LYD ${formatted}`);
+    }
+
+    if (code === 'USD') {
+        return isolateMoney(locale.value === 'ar' ? `${formatted} $` : `$${formatted}`);
+    }
+
+    return isolateMoney(`${formatted} ${code}`);
 };
+
+const isolateMoney = (value) => `\u2066${value}\u2069`;
 
 const passengerName = (passenger) => {
     const title = passenger.title ? `${passenger.title} ` : '';
@@ -985,7 +998,7 @@ const couponMetaParts = (row) => {
                             v-if="hotelBookingRef"
                             class="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 shadow-sm"
                         >
-                            <span class="rounded-md bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white">
+                            <span class="rounded-md bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold  text-white">
                                 {{ t('Ref') }}
                             </span>
                             <span class="font-mono text-sm font-bold tracking-wide text-slate-950">
@@ -1102,7 +1115,7 @@ const couponMetaParts = (row) => {
                 class="inline-flex max-w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-start shadow-sm transition hover:border-slate-300 hover:bg-slate-50"
                 @click="openPolicySheet('baggage')"
             >
-                <span class="rounded-md bg-slate-900 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                <span class="rounded-md bg-[#2f6db8]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#255991]">
                     {{ t('Baggage') }}
                 </span>
                 <span class="truncate text-sm font-medium text-slate-800">{{ baggageShortcutLabel }}</span>
@@ -1112,7 +1125,7 @@ const couponMetaParts = (row) => {
                 class="inline-flex max-w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-start shadow-sm transition hover:border-slate-300 hover:bg-slate-50"
                 @click="openPolicySheet('rules')"
             >
-                <span class="rounded-md bg-slate-900 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                <span class="rounded-md bg-[#2f6db8]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#255991]">
                     {{ t('Rules') }}
                 </span>
                 <span class="truncate text-sm font-medium text-slate-800">{{ rulesShortcutLabel }}</span>
@@ -1181,7 +1194,7 @@ const couponMetaParts = (row) => {
                                     :key="`${rule.title || 'rule'}-${index}`"
                                     class="rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-3"
                                 >
-                                    <p v-if="rule.title" class="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                    <p v-if="rule.title" class="text-xs font-semibold  text-slate-500">
                                         {{ rule.title }}
                                     </p>
                                     <p class="mt-1 whitespace-pre-line text-sm leading-6 text-slate-900">{{ rule.text }}</p>
@@ -1196,7 +1209,7 @@ const couponMetaParts = (row) => {
                     <div class="border-t border-slate-100 px-4 py-3">
                         <button
                             type="button"
-                            class="w-full rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white"
+                            class="w-full rounded-xl bg-[#2f6db8] px-4 py-2.5 text-sm font-medium text-white"
                             @click="closePolicySheet"
                         >
                             {{ t('Done') }}
@@ -1277,7 +1290,7 @@ const couponMetaParts = (row) => {
                                 v-if="ticket.pnr"
                                 class="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 shadow-sm"
                             >
-                                <span class="rounded-md bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white">
+                                <span class="rounded-md bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold  text-white">
                                     {{ t('PNR') }}
                                 </span>
                                 <span class="font-mono text-base font-bold tracking-[0.2em] text-slate-950">
@@ -1348,7 +1361,7 @@ const couponMetaParts = (row) => {
                         v-if="esimProduct.providerRef"
                         class="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 shadow-sm"
                     >
-                        <span class="rounded-md bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white">
+                        <span class="rounded-md bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold  text-white">
                             {{ t('Ref') }}
                         </span>
                         <span class="font-mono text-sm font-bold tracking-wide text-slate-950" dir="ltr">
@@ -1437,7 +1450,7 @@ const couponMetaParts = (row) => {
                         <dd class="text-sm font-medium text-slate-900">{{ taxAmount }}</dd>
                     </div>
                     <div v-if="totalAmount && !compactSharedContext" class="px-5 py-4">
-                        <dt class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ t('Total amount') }}</dt>
+                        <dt class="text-xs font-semibold  text-slate-500">{{ t('Total amount') }}</dt>
                         <dd class="mt-1.5 text-2xl font-semibold text-slate-950">{{ totalAmount }}</dd>
                     </div>
                     <div
@@ -1466,7 +1479,7 @@ const couponMetaParts = (row) => {
                             </svg>
                         </div>
                         <div class="min-w-0">
-                            <p class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ t('Booked by') }}</p>
+                            <p class="text-xs font-semibold  text-slate-500">{{ t('Booked by') }}</p>
                             <button
                                 v-if="bookedByClickable"
                                 type="button"

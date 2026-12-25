@@ -135,11 +135,39 @@ final class BookeMailTheme
                 continue;
             }
 
-            $parts[] = '<p dir="'.$dir.'" style="margin:0 0 12px;direction:'.$dir.';text-align:'.$align.';unicode-bidi:plaintext;font-size:15px;line-height:1.85;color:'.self::TEXT_PRIMARY.';">'
-                .e($trimmed)
+            $parts[] = '<p dir="'.$dir.'" style="margin:0 0 12px;direction:'.$dir.';text-align:'.$align.';unicode-bidi:embed;font-size:15px;line-height:1.85;color:'.self::TEXT_PRIMARY.';">'
+                .self::isolateLtrRuns(e($trimmed))
                 .'</p>';
         }
 
         return implode('', $parts);
+    }
+
+    /**
+     * Escape a single line and keep Latin tokens in their own left-to-right run.
+     */
+    public static function formatInlineHtml(string $text, ?string $locale = null): string
+    {
+        unset($locale);
+
+        return self::isolateLtrRuns(e($text));
+    }
+
+    /**
+     * Wrap emails, codes, amounts, and Latin words so Arabic lines still start on the right.
+     */
+    public static function isolateLtrRuns(string $escaped): string
+    {
+        if (preg_match('/\p{Arabic}/u', html_entity_decode($escaped, ENT_QUOTES | ENT_HTML5, 'UTF-8')) !== 1) {
+            return $escaped;
+        }
+
+        $pattern = '/(?:https?:\/\/[^\s<]+|[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}|\b\d{1,3}(?:\.\d{1,3}){3}\b|\+?\d[\d\s\-]{6,}\d|\d+(?:[.,]\d+)?\s*(?:LYD|USD|EUR)|(?:LYD|USD|EUR)\s*\d+(?:[.,]\d+)?|[A-Za-z](?:[A-Za-z0-9+\-]*[A-Za-z0-9+])?(?:\s+[A-Za-z0-9][A-Za-z0-9+\-]*)*|\d+(?:[.,]\d+)?)/i';
+
+        return preg_replace_callback(
+            $pattern,
+            static fn (array $match): string => '<span dir="ltr" style="unicode-bidi:isolate;">'.$match[0].'</span>',
+            $escaped,
+        ) ?? $escaped;
     }
 }

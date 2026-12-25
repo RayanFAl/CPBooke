@@ -28,6 +28,10 @@ const props = defineProps({
         type: String,
         default: '',
     },
+    translateTitle: {
+        type: Boolean,
+        default: true,
+    },
     breadcrumbs: {
         type: Array,
         default: () => [],
@@ -105,7 +109,7 @@ const desktopSidebarCollapsed = ref(
 const user = computed(() => page.props.auth.user);
 const flash = computed(() => page.props.flash ?? {});
 const toast = useAdminToast();
-const { isArabic, t } = useAdminLocale();
+const { isArabic, t, translateText } = useAdminLocale();
 const { helpText } = useAdminPageHelp();
 
 const navContext = computed(() => resolveNavContext(page.url.split('?')[0]));
@@ -120,7 +124,7 @@ const translatedEyebrow = computed(() => {
 
 const translatedTitle = computed(() => {
     if (props.title) {
-        return t(props.title);
+        return props.translateTitle ? t(props.title) : props.title;
     }
 
     if (navContext.value?.item) {
@@ -228,15 +232,15 @@ watch(
     flash,
     (value) => {
         if (value.success) {
-            toast.success(t(value.success));
+            toast.success(translateText(value.success));
         }
 
         if (value.error) {
-            toast.error(t(value.error));
+            toast.error(translateText(value.error));
         }
 
         if (value.info) {
-            toast.info(t(value.info));
+            toast.info(translateText(value.info));
         }
     },
     { immediate: true },
@@ -355,24 +359,26 @@ watch(
                                 </svg>
                             </button>
 
-                            <div class="min-w-0">
-                                <p v-if="translatedEyebrow" class="admin-eyebrow hidden sm:block">
+                            <div class="hidden min-w-0 sm:block">
+                                <p v-if="translatedEyebrow" class="admin-eyebrow">
                                     {{ translatedEyebrow }}
                                 </p>
                                 <div class="flex min-w-0 items-center gap-2">
-                                    <h1 class="truncate text-lg font-semibold tracking-tight text-slate-950 sm:text-xl">
+                                    <h1 class="truncate text-xl font-semibold leading-6 text-slate-950">
                                         {{ translatedTitle || t('Control Panel') }}
                                     </h1>
                                     <AdminInfoTip v-if="helpText" :text="helpText" />
                                 </div>
-                                <p v-if="translatedDescription" class="mt-0.5 hidden truncate text-sm text-slate-500 md:block">
+                                <p v-if="translatedDescription" class="mt-0.5 hidden text-sm leading-5 text-slate-500 md:block">
                                     {{ translatedDescription }}
                                 </p>
                             </div>
                         </div>
 
                         <div class="flex shrink-0 items-center gap-1.5 text-sm sm:gap-3">
-                            <AdminMobileAppHeaderLink />
+                            <span class="hidden sm:inline-flex">
+                                <AdminMobileAppHeaderLink />
+                            </span>
                             <AdminGlobalSearch />
 
                             <AdminLocaleToggle tone="light" compact />
@@ -393,6 +399,11 @@ watch(
                                 </span>
                             </Link>
                         </div>
+                    </div>
+                    <div class="border-t border-slate-100 px-4 py-2 sm:hidden">
+                        <h1 class="truncate text-base font-semibold leading-6 text-slate-950">
+                            {{ translatedTitle || t('Control Panel') }}
+                        </h1>
                     </div>
                 </header>
 

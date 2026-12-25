@@ -21,7 +21,7 @@ const props = defineProps({
     cacheInfo: { type: Object, default: () => ({}) },
 });
 
-const { t } = useAdminLocale();
+const { t, locale, translateText } = useAdminLocale();
 const page = usePage();
 const flashSuccess = computed(() => page.props.flash?.success || '');
 const flashError = computed(() => page.props.flash?.error || '');
@@ -75,10 +75,35 @@ const statusClass = (status) => {
 const formatWhen = (iso) => {
     if (!iso) return '—';
     try {
-        return new Date(iso).toLocaleString();
+        return new Intl.DateTimeFormat(locale.value === 'ar' ? 'ar' : 'en', {
+            dateStyle: 'medium',
+            timeStyle: 'short',
+        }).format(new Date(iso));
     } catch {
         return iso;
     }
+};
+
+const formatAge = (label) => {
+    if (!label || label === '—') return '—';
+    const seconds = String(label).match(/^(\d+)s$/);
+    if (seconds) return t(':count s', { count: seconds[1] });
+    const minutes = String(label).match(/^(\d+)m$/);
+    if (minutes) return t(':count m', { count: minutes[1] });
+    const hoursOnly = String(label).match(/^(\d+)h$/);
+    if (hoursOnly) return t(':count h', { count: hoursOnly[1] });
+    const hoursMinutes = String(label).match(/^(\d+)h (\d+)m$/);
+    if (hoursMinutes) return t(':hours h :mins m', { hours: hoursMinutes[1], mins: hoursMinutes[2] });
+    return label;
+};
+
+const ttlLabel = (label) => {
+    if (!label) return '—';
+    const days = String(label).match(/^(\d+) days?$/);
+    if (days) return t(days[1] === '1' ? ':count day' : ':count days', { count: days[1] });
+    const hours = String(label).match(/^(\d+) hours?$/);
+    if (hours) return t(hours[1] === '1' ? ':count hour' : ':count hours', { count: hours[1] });
+    return translateText(label);
 };
 </script>
 
@@ -94,23 +119,23 @@ const formatWhen = (iso) => {
                 v-if="flashSuccess"
                 class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800"
             >
-                {{ flashSuccess }}
+                {{ translateText(flashSuccess) }}
             </div>
             <div
                 v-if="flashError"
                 class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-800"
             >
-                {{ flashError }}
+                {{ translateText(flashError) }}
             </div>
 
             <div class="admin-panel flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
                 <div>
                     <p class="text-sm font-semibold text-slate-900">{{ t('Flight Search Cache') }}</p>
                     <p class="mt-0.5 text-xs text-slate-500">
-                        {{ t('Store') }}: {{ listing.store }}
+                        {{ t('Store') }}: {{ t(listing.store) }}
                         · {{ listing.total }} {{ t('entries') }}
-                        · TTL {{ cacheInfo.search_ttl_label || '—' }}
-                        · {{ t('Fresh') }} {{ cacheInfo.fresh_label || '—' }}
+                        · TTL {{ ttlLabel(cacheInfo.search_ttl_label) }}
+                        · {{ t('Fresh') }} {{ ttlLabel(cacheInfo.fresh_label) }}
                     </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
@@ -118,7 +143,7 @@ const formatWhen = (iso) => {
                         :href="route('admin.flight-calendar.index')"
                         class="text-sm font-medium text-[#2f6db8] hover:underline"
                     >
-                        ← {{ t('Flight Calendar') }}
+                        {{ locale === 'ar' ? '→' : '←' }} {{ t('Flight Calendar') }}
                     </Link>
                     <AdminButton
                         type="button"
@@ -147,14 +172,14 @@ const formatWhen = (iso) => {
                     v-if="listing.message"
                     class="mt-3 text-sm text-amber-800"
                 >
-                    {{ listing.message }}
+                    {{ translateText(listing.message) }}
                 </p>
             </div>
 
             <div class="admin-panel overflow-hidden">
                 <div class="overflow-x-auto">
-                    <table class="min-w-full text-left text-sm">
-                        <thead class="border-b border-slate-200 bg-slate-50/80 text-xs uppercase tracking-wide text-slate-500">
+                    <table class="min-w-full text-start text-sm">
+                        <thead class="border-b border-slate-200 bg-slate-50/80 text-xs text-slate-500">
                             <tr>
                                 <th class="px-4 py-3 font-medium">{{ t('Route / dates') }}</th>
                                 <th class="px-4 py-3 font-medium">{{ t('Status') }}</th>
@@ -162,7 +187,7 @@ const formatWhen = (iso) => {
                                 <th class="px-4 py-3 font-medium">{{ t('Cached at') }}</th>
                                 <th class="px-4 py-3 font-medium">{{ t('Expires at') }}</th>
                                 <th class="px-4 py-3 font-medium">{{ t('Age') }}</th>
-                                <th class="px-4 py-3 font-medium text-right">{{ t('Actions') }}</th>
+                                <th class="px-4 py-3 font-medium text-end">{{ t('Actions') }}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -178,12 +203,12 @@ const formatWhen = (iso) => {
                             >
                                 <td class="px-4 py-3">
                                     <p class="font-medium text-slate-900">
-                                        {{ row.origin }} → {{ row.destination }}
+                                        {{ row.origin }} {{ locale === 'ar' ? '←' : '→' }} {{ row.destination }}
                                     </p>
                                     <p class="mt-0.5 text-xs text-slate-500">
                                         {{ row.date }}
                                         <template v-if="row.return_date">→ {{ row.return_date }}</template>
-                                        · {{ row.cabin_class }}
+                                        · {{ t(row.cabin_class) }}
                                         · {{ row.adults }}A
                                     </p>
                                     <p class="mt-1 font-mono text-[11px] text-slate-400">
@@ -195,7 +220,7 @@ const formatWhen = (iso) => {
                                         class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium"
                                         :class="statusClass(row.status)"
                                     >
-                                        {{ row.status }}
+                                        {{ t(row.status) }}
                                     </span>
                                 </td>
                                 <td class="px-4 py-3 tabular-nums text-slate-700">
@@ -208,7 +233,7 @@ const formatWhen = (iso) => {
                                     {{ formatWhen(row.expires_at) }}
                                 </td>
                                 <td class="px-4 py-3 tabular-nums text-slate-600">
-                                    {{ row.age_label }}
+                                    {{ formatAge(row.age_label) }}
                                 </td>
                                 <td class="px-4 py-3">
                                     <div class="flex flex-wrap justify-end gap-2">

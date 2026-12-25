@@ -145,7 +145,7 @@ const actionTypeLabel = computed(() => {
 });
 
 const inputClass = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-[#2f6db8] focus:ring-2 focus:ring-[#2f6db8]/20 disabled:opacity-60';
-const labelClass = 'mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500';
+const labelClass = 'mb-1.5 block text-[11px] font-semibold  text-slate-500';
 
 const csrfToken = () => {
     if (typeof document === 'undefined') {
@@ -260,7 +260,7 @@ const submit = async () => {
             <section class="overflow-hidden rounded-[1.75rem] border border-slate-200 bg-[#070d18] shadow-[0_18px_50px_rgba(15,23,42,0.12)]">
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-3.5 sm:px-5">
                     <div>
-                        <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-300/90">
+                        <p class="text-[11px] font-semibold text-sky-300/90">
                             {{ t('Live preview') }}
                         </p>
                         <p class="mt-0.5 text-xs text-slate-400">
@@ -329,7 +329,7 @@ const submit = async () => {
                                     <div class="min-w-0">
                                         <div class="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 backdrop-blur-sm">
                                             <span class="h-1.5 w-1.5 rounded-full bg-sky-300" />
-                                            <span class="text-[10px] font-bold uppercase tracking-[0.18em] text-sky-100">
+                                            <span class="text-[10px] font-bold  text-sky-100">
                                                 Booke+
                                             </span>
                                         </div>
@@ -338,7 +338,7 @@ const submit = async () => {
                                         </h3>
                                     </div>
                                     <div class="shrink-0 text-end">
-                                        <span class="inline-flex items-center rounded-full border border-amber-200/35 bg-gradient-to-b from-amber-200/25 to-amber-400/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-amber-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]">
+                                        <span class="inline-flex items-center rounded-full border border-amber-200/35 bg-gradient-to-b from-amber-200/25 to-amber-400/10 px-2.5 py-1 text-[11px] font-bold text-amber-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]">
                                             {{ sampleLevel }}
                                         </span>
                                         <p class="mt-1.5 text-[10px] font-semibold text-white/50">
@@ -372,7 +372,7 @@ const submit = async () => {
                                         {{ previewCta || '—' }}
                                         <span class="text-base leading-none" aria-hidden="true">{{ isArabic ? '←' : '→' }}</span>
                                     </button>
-                                    <span class="max-w-[7rem] truncate text-[10px] font-medium uppercase tracking-wide text-white/45">
+                                    <span class="max-w-[7rem] truncate text-[10px] font-medium text-white/45">
                                         {{ actionTypeLabel }}
                                     </span>
                                 </div>
@@ -495,6 +495,7 @@ const submit = async () => {
                             :class="inputClass"
                             :disabled="!canManage"
                             placeholder="/loyalty"
+                            dir="ltr"
                         >
                     </label>
 
@@ -526,7 +527,7 @@ const submit = async () => {
                         </label>
                         <label v-if="needsActionValue" class="block text-xs">
                             <span :class="labelClass">{{ t('Action value') }}</span>
-                            <input v-model="form.action_value" type="text" :class="inputClass" :disabled="!canManage">
+                            <input v-model="form.action_value" type="text" :class="inputClass" :disabled="!canManage" dir="ltr">
                         </label>
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <label class="block text-xs">

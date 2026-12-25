@@ -23,14 +23,11 @@ const submit = () => {
         <Head :title="t('Confirm Password')" />
 
         <div class="mb-6">
-            <p class="text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-[#2f6db8]">
-                {{ t('Staff access') }}
-            </p>
-            <h1 class="mt-2 text-2xl font-semibold tracking-tight text-slate-950">
+            <h1 class="text-2xl font-semibold tracking-tight text-slate-950">
                 {{ t('Confirm Password') }}
             </h1>
             <p class="mt-1.5 text-sm leading-6 text-slate-500">
-                {{ t('This is a secure area of the application. Please confirm your password before continuing.') }}
+                {{ t('Confirm your password to continue.') }}
             </p>
         </div>
 

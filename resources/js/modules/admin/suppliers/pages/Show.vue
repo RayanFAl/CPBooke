@@ -12,7 +12,7 @@ const props = defineProps({
     can_view_settlements: { type: Boolean, default: false },
 });
 
-const { locale, t, backArrow, settlementCycleLabel, providerStatusLabel } = useAdminLocale();
+const { t, backArrow, settlementCycleLabel, providerStatusLabel, formatMoney, translateText } = useAdminLocale();
 const { defaultCurrency } = usePlatformCurrency();
 const page = usePage();
 const flashSuccess = computed(() => page.props.flash?.success ?? null);
@@ -21,20 +21,17 @@ const flashInfo = computed(() => page.props.flash?.info ?? null);
 
 const settlementsUrl = computed(() => route('admin.settlements.index', { provider_id: props.supplier.id }));
 
-const formatMoney = (amount, currency) => {
+const formatSupplierMoney = (amount, currency) => {
     if (amount === null || amount === undefined || amount === '') {
         return '—';
     }
 
-    return new Intl.NumberFormat(locale.value, {
-        style: 'currency',
-        currency: currency || props.supplier.default_currency || defaultCurrency.value,
-    }).format(Number(amount));
+    return formatMoney(amount, currency || props.supplier.default_currency || defaultCurrency.value);
 };
 </script>
 
 <template>
-    <AdminLayout :title="supplier.name">
+    <AdminLayout :title="supplier.name" :translate-title="false">
         <Head :title="supplier.name" />
 
         <section class="space-y-6">
@@ -63,9 +60,9 @@ const formatMoney = (amount, currency) => {
                         </a>
                     </div>
                 </div>
-                <p v-if="flashSuccess" class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{{ flashSuccess }}</p>
-                <p v-if="flashError" class="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{{ flashError }}</p>
-                <p v-if="flashInfo" class="mt-4 rounded-xl border border-[#2f6db8]/20 bg-[#2f6db8]/5 px-3 py-2 text-sm text-[#255991]">{{ flashInfo }}</p>
+                <p v-if="flashSuccess" class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{{ translateText(flashSuccess) }}</p>
+                <p v-if="flashError" class="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{{ translateText(flashError) }}</p>
+                <p v-if="flashInfo" class="mt-4 rounded-xl border border-[#2f6db8]/20 bg-[#2f6db8]/5 px-3 py-2 text-sm text-[#255991]">{{ translateText(flashInfo) }}</p>
             </div>
 
             <div class="grid gap-4 md:grid-cols-2">
@@ -104,7 +101,7 @@ const formatMoney = (amount, currency) => {
                 </div>
                 <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                     <p class="text-xs text-slate-500">{{ t('Credit limit') }}</p>
-                    <p class="mt-1 text-lg font-semibold">{{ formatMoney(supplier.credit_limit, supplier.default_currency) }}</p>
+                    <p class="mt-1 text-lg font-semibold">{{ formatSupplierMoney(supplier.credit_limit, supplier.default_currency) }}</p>
                 </div>
                 <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                     <p class="text-xs text-slate-500">{{ t('Currency') }}</p>
@@ -119,7 +116,7 @@ const formatMoney = (amount, currency) => {
                         <div>
                             <p class="font-medium">{{ wallet.currency }}</p>
                             <p class="text-xs" :class="wallet.is_negative ? 'text-rose-600' : 'text-slate-500'">
-                                {{ formatMoney(wallet.balance, wallet.currency) }}
+                                {{ formatSupplierMoney(wallet.balance, wallet.currency) }}
                             </p>
                         </div>
                         <Link

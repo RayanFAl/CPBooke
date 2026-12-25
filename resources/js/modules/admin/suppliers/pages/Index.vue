@@ -50,14 +50,14 @@ const openSupplier = (supplier) => {
                         <option value="active">{{ t('Active') }}</option>
                         <option value="inactive">{{ t('Inactive') }}</option>
                     </select>
-                    <button type="submit" class="rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800">
+                    <button type="submit" class="rounded-xl bg-[#2f6db8] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#255991]">
                         {{ t('Search') }}
                     </button>
                 </form>
                 <Link
                     v-if="can_manage"
                     :href="route('admin.suppliers.create')"
-                    class="inline-flex shrink-0 items-center justify-center rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800"
+                    class="inline-flex shrink-0 items-center justify-center rounded-xl bg-[#2f6db8] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#255991]"
                 >
                     {{ t('Add provider') }}
                 </Link>
@@ -66,7 +66,7 @@ const openSupplier = (supplier) => {
             <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
                 <div class="overflow-x-auto">
                     <table class="admin-data-table min-w-full divide-y divide-slate-200 text-sm">
-                        <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        <thead class="bg-slate-50 text-xs font-semibold text-slate-500">
                             <tr>
                                 <th class="px-4 py-3">{{ t('Provider') }}</th>
                                 <th class="px-4 py-3">{{ t('Commission') }}</th>

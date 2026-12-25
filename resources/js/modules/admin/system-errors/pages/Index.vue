@@ -48,6 +48,9 @@ const fillSummary = computed(() => {
     };
 });
 
+const staffLogMessage = (value) => String(value || '')
+    .replace(/(^|[\s"'([])\/(?:[^/\s"'()\]]+\/)+[^/\s"'()\]]+/g, '$1[…]');
+
 const formatBytes = (value) => {
     const n = Number(value || 0);
     if (n < 1024) return `${n} B`;
@@ -59,7 +62,7 @@ const formatBytes = (value) => {
 <template>
     <AdminLayout
         title="System Errors"
-        description="Live server errors without SSH — Laravel log, failed jobs, and calendar fill failures."
+        description="See recent server errors, failed jobs, and calendar fill failures without opening the server."
     >
         <Head :title="t('System Errors')" />
 
@@ -78,20 +81,20 @@ const formatBytes = (value) => {
 
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div class="rounded-2xl border border-slate-200 bg-white px-4 py-3">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('Log errors') }}</p>
+                    <p class="text-xs font-semibold text-slate-500">{{ t('Log errors') }}</p>
                     <p class="mt-1 text-2xl font-semibold text-slate-950">{{ log_entries.length }}</p>
                 </div>
                 <div class="rounded-2xl border border-slate-200 bg-white px-4 py-3">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('Fill errors') }}</p>
+                    <p class="text-xs font-semibold text-slate-500">{{ t('Fill errors') }}</p>
                     <p class="mt-1 text-2xl font-semibold text-slate-950">{{ fill_errors.length }}</p>
                 </div>
                 <div class="rounded-2xl border border-slate-200 bg-white px-4 py-3">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('Failed jobs') }}</p>
+                    <p class="text-xs font-semibold text-slate-500">{{ t('Failed jobs') }}</p>
                     <p class="mt-1 text-2xl font-semibold text-slate-950">{{ failed_jobs.length }}</p>
                 </div>
                 <div class="rounded-2xl border border-slate-200 bg-white px-4 py-3">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('Log file') }}</p>
-                    <p class="mt-1 text-sm font-medium text-slate-900">{{ meta.log_file || '—' }}</p>
+                    <p class="text-xs font-semibold text-slate-500">{{ t('Log file') }}</p>
+                    <p class="mt-1 text-sm font-medium text-slate-900">{{ t('Server error log') }}</p>
                     <p class="mt-0.5 text-xs text-slate-500">
                         {{ meta.log_exists ? formatBytes(meta.log_size_bytes) : t('Missing') }}
                     </p>
@@ -126,7 +129,7 @@ const formatBytes = (value) => {
                 <div class="border-b border-slate-100 px-4 py-3 sm:px-5">
                     <h3 class="text-sm font-semibold text-slate-950">{{ t('Flight calendar fill errors') }}</h3>
                     <p v-if="fillSummary" class="mt-1 text-xs text-slate-500">
-                        {{ fillSummary.route }} · {{ fillSummary.month }} · {{ fillSummary.status }}
+                        {{ fillSummary.route }} · {{ fillSummary.month }} · {{ t(fillSummary.status) }}
                         · {{ fillSummary.done }} {{ t('ok with price') }}
                         · {{ fillSummary.failed }} {{ t('no fare') }}
                     </p>
@@ -168,14 +171,14 @@ const formatBytes = (value) => {
                         <div class="flex flex-wrap items-center gap-2 text-xs">
                             <span class="tabular-nums text-slate-500">{{ entry.timestamp || '—' }}</span>
                             <span
-                                class="rounded-md px-2 py-0.5 text-[11px] font-semibold uppercase"
+                                class="rounded-md px-2 py-0.5 text-[11px] font-semibold"
                                 :class="levelClass(entry.level)"
                             >
-                                {{ entry.level }}
+                                {{ t(entry.level) }}
                             </span>
-                            <span v-if="entry.env" class="text-slate-400">{{ entry.env }}</span>
+                            <span v-if="entry.env" class="text-slate-400">{{ t(entry.env) }}</span>
                         </div>
-                        <pre class="mt-2 whitespace-pre-wrap break-all font-mono text-[12px] leading-5 text-slate-800">{{ entry.message }}</pre>
+                        <pre class="mt-2 whitespace-pre-wrap break-all font-mono text-[12px] leading-5 text-slate-800">{{ staffLogMessage(entry.message) }}</pre>
                     </div>
                 </div>
                 <p v-else class="px-4 py-8 text-center text-sm text-slate-500 sm:px-5">
@@ -198,7 +201,7 @@ const formatBytes = (value) => {
                             <span>{{ job.queue }}</span>
                             <span v-if="job.failed_at">{{ job.failed_at }}</span>
                         </div>
-                        <p class="mt-1 break-all font-mono text-[12px] text-rose-800">{{ job.exception }}</p>
+                        <p class="mt-1 break-all font-mono text-[12px] text-rose-800">{{ staffLogMessage(job.exception) }}</p>
                     </div>
                 </div>
                 <p v-else class="px-4 py-8 text-center text-sm text-slate-500 sm:px-5">

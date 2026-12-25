@@ -6,7 +6,7 @@
     <meta name="robots" content="index,follow">
     <title>{{ $appName }}</title>
     <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=tajawal:400,500,700&display=swap" rel="stylesheet">
+    <link href="https://fonts.bunny.net/css?family=ibm-plex-sans:400,500,600,700|ibm-plex-sans-arabic:400,500,600,700&display=swap" rel="stylesheet">
     <style>
         :root {
             color-scheme: light;
@@ -27,15 +27,21 @@
         body {
             margin: 0;
             min-height: 100vh;
-            font-family: Tajawal, "Segoe UI", Tahoma, sans-serif;
+            font-family: "IBM Plex Sans", "IBM Plex Sans Arabic", "Segoe UI", sans-serif;
             font-size: 14px;
             font-weight: 400;
             background:
                 radial-gradient(ellipse 80% 50% at 50% -20%, color-mix(in srgb, var(--brand) 18%, transparent), transparent),
                 var(--bg);
             color: var(--text);
-            line-height: 1.65;
+            line-height: 1.6;
+            letter-spacing: 0;
             -webkit-font-smoothing: antialiased;
+        }
+        html[lang="ar"] body,
+        html[dir="rtl"] body {
+            font-family: "IBM Plex Sans Arabic", "IBM Plex Sans", "Segoe UI", Tahoma, sans-serif;
+            line-height: 1.75;
         }
         .wrap {
             max-width: 680px;

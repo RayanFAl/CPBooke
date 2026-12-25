@@ -11,7 +11,7 @@ const props = defineProps({
     index_url: { type: String, required: true },
 });
 
-const { t, locale } = useAdminLocale();
+const { t, locale, formatMoney } = useAdminLocale();
 const selectedDate = ref(props.filters.date ?? '');
 
 const buyCards = computed(() => (props.report.buy_rates ?? []).map((rate) => ({
@@ -63,7 +63,7 @@ const applyDate = () => {
                         <a
                             :href="print_url"
                             target="_blank"
-                            class="rounded-2xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+                            class="rounded-2xl bg-[#2f6db8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#255991]"
                         >
                             {{ t('Print / Save PDF') }}
                         </a>
@@ -81,7 +81,7 @@ const applyDate = () => {
                     </label>
                     <button
                         type="submit"
-                        class="rounded-2xl bg-[#255991] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1e4a75]"
+                        class="rounded-2xl bg-[#2f6db8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#255991]"
                     >
                         {{ t('Apply') }}
                     </button>
@@ -94,24 +94,24 @@ const applyDate = () => {
                     :key="card.currency"
                     class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm"
                 >
-                    <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Buy rate') }} · {{ card.currency }}</p>
+                    <p class="text-xs font-semibold text-slate-500">{{ t('Buy rate') }} · {{ card.currency }}</p>
                     <p class="mt-3 text-3xl font-semibold text-slate-950">{{ card.value }}</p>
-                    <p class="mt-1 text-sm text-slate-500">LYD</p>
+                    <p class="mt-1 text-sm text-slate-500">{{ locale === 'ar' ? 'د.ل' : 'LYD' }}</p>
                 </div>
                 <div
                     v-for="card in salesCards"
                     :key="`sales-${card.currency}`"
                     class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm"
                 >
-                    <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Sales') }} · {{ card.currency }}</p>
-                    <p class="mt-3 text-3xl font-semibold text-slate-950">{{ card.total_amount }}</p>
+                    <p class="text-xs font-semibold text-slate-500">{{ t('Sales') }} · {{ card.currency }}</p>
+                    <p class="mt-3 text-3xl font-semibold text-slate-950">{{ formatMoney(card.total_amount, card.currency) }}</p>
                     <p class="mt-1 text-sm text-slate-500">{{ card.orders_count }} {{ t('orders') }}</p>
                 </div>
                 <div
                     v-if="salesCards.length === 0"
                     class="rounded-3xl border border-dashed border-slate-200 bg-slate-50 p-5"
                 >
-                    <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Sales') }}</p>
+                    <p class="text-xs font-semibold text-slate-500">{{ t('Sales') }}</p>
                     <p class="mt-3 text-lg font-semibold text-slate-700">{{ t('No paid orders for this day.') }}</p>
                 </div>
             </div>
@@ -122,8 +122,8 @@ const applyDate = () => {
                     <p class="mt-1 text-sm text-slate-600">{{ report.totals.orders_count }} {{ t('orders') }}</p>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="min-w-full text-left text-sm">
-                        <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                    <table class="min-w-full text-start text-sm">
+                        <thead class="bg-slate-50 text-xs text-slate-500">
                             <tr>
                                 <th class="px-4 py-3">{{ t('ID') }}</th>
                                 <th class="px-4 py-3">{{ t('Reference') }}</th>
@@ -144,7 +144,7 @@ const applyDate = () => {
                                 <td class="px-4 py-3">{{ order.booking_reference || '—' }}</td>
                                 <td class="px-4 py-3">{{ order.customer_name }}</td>
                                 <td class="px-4 py-3">{{ order.service_type }}</td>
-                                <td class="px-4 py-3">{{ order.amount }} {{ order.currency }}</td>
+                                <td class="px-4 py-3">{{ formatMoney(order.amount, order.currency) }}</td>
                                 <td class="px-4 py-3">{{ order.payment_method || '—' }}</td>
                                 <td class="px-4 py-3">{{ formatDateTime(order.updated_at) }}</td>
                             </tr>

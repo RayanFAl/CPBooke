@@ -3,11 +3,13 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="preconnect" href="https://fonts.bunny.net">
+    <link href="https://fonts.bunny.net/css?family=ibm-plex-sans:400,500,600,700|ibm-plex-sans-arabic:400,500,600,700&display=swap" rel="stylesheet">
     <title>Wallet Statement · {{ $wallet['wallet_number'] }}</title>
     <style>
         :root {
             color-scheme: light;
-            font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+            font-family: "IBM Plex Sans", "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
             color: #0f172a;
         }
 
@@ -134,13 +136,13 @@
         <table>
             <thead>
                 <tr>
-                    <th>ID</th>
-                    <th>Date</th>
-                    <th>Type</th>
-                    <th>Amount</th>
-                    <th>Before</th>
-                    <th>After</th>
-                    <th>Admin</th>
+                    <th>الرقم<br>ID</th>
+                    <th>التاريخ<br>Date</th>
+                    <th>النوع<br>Type</th>
+                    <th>المبلغ<br>Amount</th>
+                    <th>قبل<br>Before</th>
+                    <th>بعد<br>After</th>
+                    <th>الموظف<br>Admin</th>
                 </tr>
             </thead>
             <tbody>
@@ -148,7 +150,7 @@
                     <tr>
                         <td>#{{ $transaction['id'] }}</td>
                         <td>{{ $transaction['created_at'] }}</td>
-                        <td>{{ $transaction['type_label'] }}</td>
+                        <td>{{ $transaction['type_label_ar'] }} · {{ $transaction['type_label'] }}</td>
                         <td class="{{ $transaction['is_debit'] ? 'debit' : 'credit' }}">
                             {{ $transaction['is_debit'] ? '-' : '+' }}{{ $transaction['amount'] }} {{ $transaction['currency'] }}
                         </td>
@@ -158,7 +160,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="7">No transactions recorded yet.</td>
+                        <td colspan="7">لا توجد معاملات بعد. · No transactions recorded yet.</td>
                     </tr>
                 @endforelse
             </tbody>

@@ -104,7 +104,7 @@ const destroyAirport = async () => {
                     <div class="flex flex-wrap items-center gap-3">
                         <button
                             type="submit"
-                            class="rounded-xl bg-slate-950 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800"
+                            class="rounded-xl bg-[#2f6db8] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#255991]"
                             :disabled="form.processing"
                         >
                             {{ t('Update') }}

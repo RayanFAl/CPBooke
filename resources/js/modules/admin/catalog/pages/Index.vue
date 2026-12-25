@@ -9,7 +9,13 @@ const props = defineProps({
     types: { type: Array, default: () => [] },
 });
 
-const { t } = useAdminLocale();
+const { t, isArabic } = useAdminLocale();
+
+const displayTitle = (type) => (
+    isArabic.value
+        ? (type.title_ar || type.title_en)
+        : (type.title_en || type.title_ar)
+);
 const { confirm } = useAdminConfirm();
 const page = usePage();
 const flashSuccess = computed(() => page.props.flash?.success ?? null);
@@ -27,19 +33,7 @@ const destroyType = async (type) => {
     router.delete(route('admin.catalog.destroy', type.id));
 };
 
-const prettyAction = (type) => {
-    const label = t(`home.action.${type.action_type}`);
-
-    if (type.action_type === 'none') {
-        return label;
-    }
-
-    if (type.action_value) {
-        return `${label}: ${type.action_value}`;
-    }
-
-    return label;
-};
+const actionLabel = (type) => t(`home.action.${type.action_type}`);
 </script>
 
 <template>
@@ -53,7 +47,7 @@ const prettyAction = (type) => {
             <div class="flex justify-end">
                 <Link
                     :href="route('admin.catalog.create')"
-                    class="inline-flex shrink-0 rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white"
+                    class="inline-flex shrink-0 rounded-xl bg-[#2f6db8] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#255991]"
                 >
                     {{ t('Add type') }}
                 </Link>
@@ -70,7 +64,7 @@ const prettyAction = (type) => {
                 <p class="text-sm text-slate-600">{{ t('No catalog types yet. Add travel insurance, eSIM, or any custom type.') }}</p>
                 <Link
                     :href="route('admin.catalog.create')"
-                    class="mt-4 inline-flex rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white"
+                    class="mt-4 inline-flex rounded-xl bg-[#2f6db8] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#255991]"
                 >
                     {{ t('Add type') }}
                 </Link>
@@ -84,7 +78,7 @@ const prettyAction = (type) => {
                 >
                     <div class="grid grid-cols-2 gap-px bg-slate-100">
                         <div class="bg-white">
-                            <p class="px-3 pt-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">
+                            <p class="px-3 pt-3 text-[11px] font-semibold  text-slate-400">
                                 {{ t('Options image') }}
                             </p>
                             <div class="p-3">
@@ -100,7 +94,7 @@ const prettyAction = (type) => {
                             </div>
                         </div>
                         <div class="bg-white">
-                            <p class="px-3 pt-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">
+                            <p class="px-3 pt-3 text-[11px] font-semibold  text-slate-400">
                                 {{ t('Market image') }}
                             </p>
                             <div class="p-3">
@@ -120,8 +114,8 @@ const prettyAction = (type) => {
                     <div class="space-y-3 border-t border-slate-100 px-5 py-4">
                         <div class="flex flex-wrap items-start justify-between gap-3">
                             <div>
-                                <h3 class="text-lg font-semibold text-slate-950">{{ type.title_en }}</h3>
-                                <p v-if="type.title_ar" class="mt-0.5 text-sm text-slate-500" dir="rtl">{{ type.title_ar }}</p>
+                                <h3 class="text-lg font-semibold text-slate-950">{{ displayTitle(type) }}</h3>
+                                <p v-if="isArabic ? type.title_en : type.title_ar" class="mt-0.5 text-sm text-slate-500" :dir="isArabic ? 'ltr' : 'rtl'">{{ isArabic ? type.title_en : type.title_ar }}</p>
                                 <p class="mt-1 text-xs text-slate-400">{{ type.key }}</p>
                             </div>
                             <span
@@ -132,7 +126,10 @@ const prettyAction = (type) => {
                             </span>
                         </div>
 
-                        <p class="text-xs text-slate-500">{{ prettyAction(type) }}</p>
+                        <p class="text-xs text-slate-500">
+                            <span>{{ actionLabel(type) }}</span>
+                            <bdi v-if="type.action_value" dir="ltr" class="ms-1 whitespace-nowrap">{{ type.action_value }}</bdi>
+                        </p>
 
                         <div class="flex flex-wrap gap-2 text-xs text-slate-500">
                             <span

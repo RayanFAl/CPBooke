@@ -30,7 +30,18 @@ const props = defineProps({
     },
 });
 
-const { t } = useAdminLocale();
+const { t, isArabic } = useAdminLocale();
+
+const airportName = (airport) => (
+    isArabic.value ? (airport.name_ar || airport.name_en) : (airport.name_en || airport.name_ar)
+);
+
+const displaySubtitle = (airport) => {
+    const city = isArabic.value ? (airport.city_ar || airport.city_en) : (airport.city_en || airport.city_ar);
+    const country = isArabic.value ? (airport.country_name_ar || airport.country_name_en) : (airport.country_name_en || airport.country_name_ar);
+
+    return `${city || '-'} · ${country || '-'}`;
+};
 
 const isOpen = ref(props.embedded);
 const featuredItems = ref(props.initialFeatured.map((airport) => ({ ...airport })));
@@ -152,7 +163,6 @@ watch(
 );
 
 const displayCode = (airport) => airport.iata_code || airport.icao_code || '-';
-const displaySubtitle = (airport) => `${airport.city_en || '-'} · ${airport.country_name_en || '-'}`;
 
 const togglePanel = () => {
     isOpen.value = !isOpen.value;
@@ -180,7 +190,7 @@ const togglePanel = () => {
                 >
                     {{ t('Unsaved') }}
                 </span>
-                <span class="rounded-xl bg-slate-950 px-3 py-1.5 text-xs font-semibold text-white">
+                <span class="rounded-xl bg-[#2f6db8] px-3 py-1.5 text-xs font-semibold text-white">
                     {{ featuredCountLabel }}
                 </span>
             </div>
@@ -215,7 +225,7 @@ const togglePanel = () => {
                 >
                     {{ t('Unsaved') }}
                 </span>
-                <span class="rounded-xl bg-slate-950 px-3 py-1.5 text-xs font-semibold text-white">
+                <span class="rounded-xl bg-[#2f6db8] px-3 py-1.5 text-xs font-semibold text-white">
                     {{ featuredCountLabel }}
                 </span>
             </div>
@@ -253,9 +263,9 @@ const togglePanel = () => {
                         class="flex w-full items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5 text-start transition hover:border-[#2f6db8]/20 hover:bg-[#2f6db8]/5"
                         @click="addAirport(airport)"
                     >
-                        <span class="rounded-lg bg-slate-950 px-2 py-1 text-xs font-semibold text-white">{{ displayCode(airport) }}</span>
+                        <span class="rounded-lg bg-[#2f6db8] px-2 py-1 text-xs font-semibold text-white">{{ displayCode(airport) }}</span>
                         <span class="min-w-0 flex-1">
-                            <span class="block truncate text-sm font-medium text-slate-900">{{ airport.name_en }}</span>
+                            <span class="block truncate text-sm font-medium text-slate-900">{{ airportName(airport) }}</span>
                             <span class="block truncate text-xs text-slate-500">{{ displaySubtitle(airport) }}</span>
                         </span>
                         <span class="text-xs font-medium text-[#2f6db8]">{{ t('Add') }}</span>
@@ -269,14 +279,14 @@ const togglePanel = () => {
                     :key="airport.airport_key"
                     class="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5"
                 >
-                    <span class="inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-[#255991] text-xs font-semibold text-white">
+                    <span class="inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-[#2f6db8] text-xs font-semibold text-white">
                         {{ index + 1 }}
                     </span>
                     <span class="rounded-lg bg-white px-2 py-1 text-xs font-semibold text-slate-900 ring-1 ring-slate-200">
                         {{ displayCode(airport) }}
                     </span>
                     <span class="min-w-0 flex-1">
-                        <span class="block truncate text-sm font-medium text-slate-900">{{ airport.name_en }}</span>
+                        <span class="block truncate text-sm font-medium text-slate-900">{{ airportName(airport) }}</span>
                         <span class="block truncate text-xs text-slate-500">{{ displaySubtitle(airport) }}</span>
                     </span>
                     <div class="flex shrink-0 items-center gap-1">
@@ -318,7 +328,7 @@ const togglePanel = () => {
             <div class="mt-4 flex justify-end">
                 <button
                     type="submit"
-                    class="rounded-xl bg-[#255991] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#2f6db8] disabled:opacity-50"
+                    class="rounded-xl bg-[#2f6db8] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#255991] disabled:opacity-50"
                     :disabled="form.processing || !hasUnsavedChanges"
                 >
                     {{ form.processing ? t('Saving...') : t('Save') }}

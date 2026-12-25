@@ -53,7 +53,7 @@ const props = defineProps({
     },
 });
 
-const { locale, t, paginationLabel } = useAdminLocale();
+const { locale, t, paginationLabel, formatMoney } = useAdminLocale();
 const { confirm } = useAdminConfirm();
 const { navigating } = useAdminNavigation();
 const page = usePage();
@@ -112,7 +112,7 @@ const receiptTransaction = computed(() => {
 
 const translatedFlashSuccess = computed(() => {
     if (receiptTransaction.value) {
-        return t('Top-up recorded successfully.');
+        return t('Wallet top-up recorded.');
     }
 
     return flashSuccess.value ? t(flashSuccess.value) : null;
@@ -156,10 +156,6 @@ const currencyLabel = (code) => {
     return labels[code] ?? code;
 };
 
-const formatMoney = (amount, currency) => new Intl.NumberFormat(locale.value, {
-    style: 'currency',
-    currency: currency || props.wallet.currency || 'LYD',
-}).format(Number(amount ?? 0));
 
 const formatDateTime = (value) => {
     if (!value) {
@@ -228,13 +224,38 @@ const creditPreview = computed(() => {
     };
 });
 
-const transactionSummary = (tx) => (
-    tx.summary
-    || tx.reason_label
-    || tx.note
-    || tx.description
-    || '—'
-);
+const reasonLabels = {
+    cash_received: 'Cash received',
+    bank_transfer: 'Bank transfer',
+    compensation: 'Compensation',
+    promotional: 'Promotional credit',
+    correction: 'Balance correction',
+    other: 'Other',
+};
+
+const transactionSummary = (tx) => {
+    const parts = [];
+
+    if (tx.reason && reasonLabels[tx.reason]) {
+        parts.push(t(reasonLabels[tx.reason]));
+    } else if (tx.reason_label) {
+        parts.push(t(tx.reason_label));
+    }
+
+    if (tx.note) {
+        parts.push(tx.note);
+    }
+
+    if (parts.length) {
+        return parts.join(' · ');
+    }
+
+    if (tx.description && !String(tx.description).includes('to Customer Wallet')) {
+        return tx.description;
+    }
+
+    return typeLabel(tx.type);
+};
 
 const changeTab = (tabId) => {
     activeTab.value = tabId;
@@ -321,8 +342,11 @@ const selectDepositCurrency = (currency) => {
 
 const submitCredit = async () => {
     if (!creditAmount.value) {
+        creditForm.setError('amount', t('Enter an amount greater than zero.'));
         return;
     }
+
+    creditForm.clearErrors('amount');
 
     const currency = selectedDepositCurrency.value || props.wallet.currency;
     const accepted = await confirm({
@@ -342,6 +366,7 @@ const submitCredit = async () => {
         ].filter(Boolean).join('\n'),
         confirmLabel: t('Record top-up'),
         cancelLabel: t('Cancel'),
+        variant: 'primary',
     });
 
     if (!accepted) {
@@ -561,43 +586,45 @@ watch(
                         <button
                             v-if="canAddMoney"
                             type="button"
-                            class="group relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 transition hover:bg-emerald-100"
-                            :aria-label="t('Add money')"
+                            class="inline-flex h-10 items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100"
                             @click="openAddMoney"
                         >
-                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12M6 12h12" />
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                             </svg>
-                            <span class="pointer-events-none absolute -bottom-9 start-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-950 px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition group-hover:opacity-100 rtl:translate-x-1/2">
-                                {{ t('Add money') }}
-                            </span>
+                            {{ t('Add money') }}
                         </button>
                         <a
                             v-if="wallet.statement_print_url"
                             :href="wallet.statement_print_url"
                             target="_blank"
                             rel="noopener"
-                            class="group relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50"
-                            :aria-label="t('Print statement')"
+                            class="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
                         >
-                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 9V4h12v5" />
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2" />
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 14h12v8H6v-8z" />
                             </svg>
-                            <span class="pointer-events-none absolute -bottom-9 start-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-950 px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition group-hover:opacity-100 rtl:translate-x-1/2">
-                                {{ t('Print statement') }}
-                            </span>
+                            {{ t('Print statement') }}
                         </a>
                     </div>
                 </div>
 
                 <div
                     v-if="translatedFlashSuccess"
-                    class="border-b border-emerald-100 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 sm:px-5"
+                    class="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-100 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 sm:px-5"
                 >
-                    {{ translatedFlashSuccess }}
+                    <p>{{ translatedFlashSuccess }}</p>
+                    <a
+                        v-if="receiptTransaction?.print_url"
+                        :href="receiptTransaction.print_url"
+                        target="_blank"
+                        rel="noopener"
+                        class="inline-flex h-9 items-center rounded-xl border border-emerald-200 bg-white px-3 text-sm font-semibold text-emerald-800 hover:bg-emerald-100"
+                    >
+                        {{ t('Print receipt') }}
+                    </a>
                 </div>
 
                 <div
@@ -615,7 +642,7 @@ watch(
                             type="button"
                             class="inline-flex shrink-0 items-center rounded-xl px-3.5 py-2 text-sm font-medium transition"
                             :class="activeTab === tab.id
-                                ? 'bg-slate-950 text-white shadow-sm'
+                                ? 'bg-[#2f6db8] text-white shadow-sm'
                                 : 'bg-slate-50 text-slate-600 hover:bg-slate-100'"
                             :aria-current="activeTab === tab.id ? 'page' : undefined"
                             @click="changeTab(tab.id)"
@@ -658,7 +685,7 @@ watch(
                             type="button"
                             class="rounded-xl px-3.5 py-2 text-sm font-medium transition"
                             :class="tab.exists && Number(tab.id) === Number(wallet.id)
-                                ? 'bg-slate-950 text-white'
+                                ? 'bg-[#2f6db8] text-white'
                                 : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'"
                             @click="switchCurrencyTab(tab)"
                         >
@@ -668,7 +695,7 @@ watch(
                             </span>
                             <span
                                 v-if="tab.is_frozen"
-                                class="ms-2 text-[11px] uppercase tracking-wide opacity-80"
+                                class="ms-2 text-[11px] opacity-80"
                             >
                                 {{ t('Frozen') }}
                             </span>
@@ -695,7 +722,7 @@ watch(
                     <template v-else>
                         <div class="hidden overflow-x-auto md:block">
                             <table class="min-w-full divide-y divide-slate-200 text-sm">
-                                <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
+                                <thead class="bg-slate-50 text-start text-xs font-semibold text-slate-500">
                                     <tr>
                                         <th class="px-4 py-3">{{ t('Type') }}</th>
                                         <th class="px-4 py-3">{{ t('Amount') }}</th>
@@ -784,7 +811,7 @@ watch(
                                     :href="link.url"
                                     class="rounded-xl px-3 py-2 text-sm font-medium transition"
                                     :class="link.active
-                                        ? 'bg-slate-950 text-white'
+                                        ? 'bg-[#2f6db8] text-white'
                                         : 'border border-slate-200 text-slate-600 hover:bg-slate-50'"
                                     preserve-scroll
                                     v-html="paginationLabel(link.label)"
@@ -798,64 +825,41 @@ watch(
             <!-- Wallet Actions -->
             <div v-show="activeTab === 'actions'" class="space-y-4">
                 <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                    <p class="mb-4 text-sm leading-6 text-slate-600">
+                        {{ t('Record money already received from the customer. The balance changes only through this recorded transaction.') }}
+                    </p>
                     <div class="flex flex-wrap gap-2">
                         <button
                             type="button"
-                            class="group relative inline-flex h-11 w-11 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
+                            class="inline-flex h-11 items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
                             :disabled="!canAddMoney"
-                            :aria-label="t('Add money')"
                             @click="openAddMoney"
                         >
-                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12M6 12h12" />
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                            </svg>
-                            <span class="pointer-events-none absolute -bottom-9 start-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-950 px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition group-hover:opacity-100 group-disabled:hidden rtl:translate-x-1/2">
-                                {{ t('Add money') }}
-                            </span>
+                            {{ t('Add money') }}
                         </button>
                         <button
                             type="button"
-                            class="group relative inline-flex h-11 w-11 items-center justify-center rounded-xl border border-rose-200 bg-rose-50 text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50"
+                            class="inline-flex h-11 items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 text-sm font-semibold text-rose-800 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50"
                             :disabled="!canDebit"
-                            :aria-label="t('Deduct credit')"
                             @click="openDebit"
                         >
-                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 12h12" />
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                            </svg>
-                            <span class="pointer-events-none absolute -bottom-9 start-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-950 px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition group-hover:opacity-100 group-disabled:hidden rtl:translate-x-1/2">
-                                {{ t('Deduct credit') }}
-                            </span>
+                            {{ t('Deduct credit') }}
                         </button>
                         <button
                             v-if="can_manage && !wallet.is_frozen"
                             type="button"
-                            class="group relative inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 transition hover:bg-slate-100"
-                            :aria-label="t('Freeze wallet')"
+                            class="inline-flex h-11 items-center rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
                             @click="freezeWallet"
                         >
-                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
-                            </svg>
-                            <span class="pointer-events-none absolute -bottom-9 start-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-950 px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition group-hover:opacity-100 rtl:translate-x-1/2">
-                                {{ t('Freeze wallet') }}
-                            </span>
+                            {{ t('Freeze wallet') }}
                         </button>
                         <button
                             v-else-if="can_manage"
                             type="button"
-                            class="group relative inline-flex h-11 w-11 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 text-amber-700 transition hover:bg-amber-100"
-                            :aria-label="t('Unfreeze wallet')"
+                            class="inline-flex h-11 items-center rounded-xl border border-amber-200 bg-amber-50 px-3.5 text-sm font-semibold text-amber-800 transition hover:bg-amber-100"
                             @click="unfreezeWallet"
                         >
-                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5V6.75a4.5 4.5 0 119 0v3.75M3.75 21.75h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H3.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
-                            </svg>
-                            <span class="pointer-events-none absolute -bottom-9 start-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-950 px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition group-hover:opacity-100 rtl:translate-x-1/2">
-                                {{ t('Unfreeze wallet') }}
-                            </span>
+                            {{ t('Unfreeze wallet') }}
                         </button>
                     </div>
                 </div>
@@ -865,10 +869,11 @@ watch(
         <AdminModal
             :show="showAddMoney"
             title="Add money"
+            description="Record money already received from the customer. The balance changes only through this recorded transaction."
             max-width="lg"
             @close="closeAddMoney"
         >
-            <form class="space-y-4" @submit.prevent="submitCredit">
+            <form class="space-y-4" novalidate @submit.prevent="submitCredit">
                 <AdminSelect
                     v-if="currency_tabs.length"
                     :model-value="selectedDepositCurrency"
@@ -880,13 +885,13 @@ watch(
                         :key="`deposit-${tab.currency}`"
                         :value="tab.currency"
                     >
-                        {{ tab.currency }}
+                        {{ currencyLabel(tab.currency) }}
                         {{ tab.exists ? `· ${formatMoney(tab.balance, tab.currency)}` : `· ${t('new')}` }}
                     </option>
                 </AdminSelect>
 
                 <p class="text-xs text-slate-500">
-                    {{ t('Selected') }}: {{ selectedDepositCurrency }}
+                    {{ t('Selected') }}: {{ currencyLabel(selectedDepositCurrency) }}
                     · {{ formatMoney(creditPreview.before, selectedDepositCurrency) }}
                     <span v-if="!depositTargetExists"> · {{ t('Created on deposit') }}</span>
                 </p>
@@ -898,7 +903,6 @@ watch(
                         type="number"
                         min="0.01"
                         step="0.01"
-                        required
                         :error="creditForm.errors.amount || depositForm.errors.amount"
                     />
                     <AdminSelect
@@ -929,15 +933,15 @@ watch(
                     <p class="font-medium text-slate-900">{{ t('Preview') }}</p>
                     <dl class="mt-3 grid gap-2 sm:grid-cols-3">
                         <div>
-                            <dt class="text-xs uppercase tracking-wide text-slate-500">{{ t('Before') }}</dt>
+                            <dt class="text-xs text-slate-500">{{ t('Before') }}</dt>
                             <dd class="mt-1 text-slate-800">{{ formatMoney(creditPreview.before, selectedDepositCurrency) }}</dd>
                         </div>
                         <div>
-                            <dt class="text-xs uppercase tracking-wide text-slate-500">{{ t('Added') }}</dt>
+                            <dt class="text-xs text-slate-500">{{ t('Added') }}</dt>
                             <dd class="mt-1 font-medium text-emerald-700">+{{ formatMoney(creditPreview.added, selectedDepositCurrency) }}</dd>
                         </div>
                         <div>
-                            <dt class="text-xs uppercase tracking-wide text-slate-500">{{ t('After') }}</dt>
+                            <dt class="text-xs text-slate-500">{{ t('After') }}</dt>
                             <dd class="mt-1 font-semibold text-slate-950">{{ formatMoney(creditPreview.after, selectedDepositCurrency) }}</dd>
                         </div>
                     </dl>
@@ -1049,13 +1053,9 @@ watch(
                         <dt class="text-slate-500">{{ t('Note') }}</dt>
                         <dd class="text-slate-900">{{ selectedTransaction.note }}</dd>
                     </div>
-                    <div v-if="selectedTransaction.summary" class="space-y-1">
-                        <dt class="text-slate-500">{{ t('Summary') }}</dt>
-                        <dd class="text-slate-900">{{ selectedTransaction.summary }}</dd>
-                    </div>
-                    <div v-else-if="selectedTransaction.description" class="space-y-1">
+                    <div v-if="selectedTransaction.description && !selectedTransaction.reason_label && !selectedTransaction.note" class="space-y-1">
                         <dt class="text-slate-500">{{ t('Description') }}</dt>
-                        <dd class="text-slate-900">{{ selectedTransaction.description }}</dd>
+                        <dd class="text-slate-900">{{ transactionSummary(selectedTransaction) }}</dd>
                     </div>
                     <div v-if="selectedTransaction.reference_type" class="flex justify-between gap-3">
                         <dt class="text-slate-500">{{ t('Reference') }}</dt>
@@ -1086,17 +1086,9 @@ watch(
                     :href="selectedTransaction.print_url"
                     target="_blank"
                     rel="noopener"
-                    class="group relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50"
-                    :aria-label="t('Print receipt')"
+                    class="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
                 >
-                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 9V4h12v5" />
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2" />
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 14h12v8H6v-8z" />
-                    </svg>
-                    <span class="pointer-events-none absolute -bottom-9 start-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-950 px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition group-hover:opacity-100 rtl:translate-x-1/2">
-                        {{ t('Print receipt') }}
-                    </span>
+                    {{ t('Print receipt') }}
                 </a>
             </div>
         </AdminDrawer>

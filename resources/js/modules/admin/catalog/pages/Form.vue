@@ -202,10 +202,10 @@ const submit = () => {
                         <label
                             v-for="platform in options.platforms"
                             :key="platform"
-                            class="inline-flex items-center gap-2 rounded-lg bg-white px-2.5 py-1 text-sm capitalize text-slate-700 ring-1 ring-slate-200"
+                            class="inline-flex items-center gap-2 rounded-lg bg-white px-2.5 py-1 text-sm text-slate-700 ring-1 ring-slate-200"
                         >
                             <input v-model="form.platforms" type="checkbox" :value="platform" class="rounded border-slate-300">
-                            {{ platform }}
+                            {{ t(platform) }}
                         </label>
                         <span class="text-xs text-slate-500">
                             {{ t('Leave platforms unchecked for all devices.') }}
@@ -219,7 +219,7 @@ const submit = () => {
                     </Link>
                     <button
                         type="submit"
-                        class="rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50"
+                        class="rounded-xl bg-[#2f6db8] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#255991] disabled:opacity-50"
                         :disabled="form.processing"
                     >
                         {{ isEdit ? t('Save type') : t('Create type') }}

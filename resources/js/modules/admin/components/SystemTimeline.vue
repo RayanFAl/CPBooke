@@ -9,7 +9,7 @@ const props = defineProps({
     emptyText: { type: String, default: 'No timeline events yet.' },
 });
 
-const { t } = useAdminLocale();
+const { locale, t, translateText } = useAdminLocale();
 const query = ref('');
 
 const toneClass = (tone) => {
@@ -45,7 +45,10 @@ const formatTime = (value) => {
     }
 
     try {
-        return new Date(value).toLocaleString();
+        return new Intl.DateTimeFormat(locale.value, {
+            dateStyle: 'medium',
+            timeStyle: 'short',
+        }).format(new Date(value));
     } catch {
         return value;
     }
@@ -85,17 +88,17 @@ const formatTime = (value) => {
                 <div class="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5">
                     <div class="flex flex-wrap items-center gap-2">
                         <span class="rounded-lg px-2 py-1 text-xs font-semibold" :class="toneClass(event.tone)">
-                            {{ t(event.label) }}
+                            {{ translateText(event.label) }}
                         </span>
                         <span v-if="event.category" class="rounded-lg bg-white px-2 py-1 text-xs font-medium capitalize text-slate-500">
                             {{ t(event.category) }}
                         </span>
                         <span class="text-xs text-slate-500">{{ formatTime(event.occurred_at) }}</span>
                     </div>
-                    <p class="mt-2 text-sm text-slate-700">{{ event.description || '—' }}</p>
+                    <p class="mt-2 text-sm text-slate-700">{{ translateText(event.description) || '—' }}</p>
                     <p class="mt-1.5 text-xs text-slate-500">
-                        {{ t('Actor') }}: {{ event.actor || t('System') }}
-                        <span v-if="event.source"> · {{ event.source }}</span>
+                        {{ t('Actor') }}: {{ !event.actor || event.actor === 'System' || event.actor === 'Support' ? t(event.actor || 'System') : event.actor }}
+                        <span v-if="event.source"> · {{ t(event.source) }}</span>
                     </p>
                 </div>
             </li>

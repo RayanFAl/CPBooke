@@ -409,7 +409,7 @@ onMounted(() => {
                         <button type="button" class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm" @click="close">
                             {{ t('Cancel') }}
                         </button>
-                        <button type="button" class="rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white" @click="save">
+                        <button type="button" class="rounded-xl bg-[#2f6db8] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#255991]" @click="save">
                             {{ t('Save search') }}
                         </button>
                     </div>

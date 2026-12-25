@@ -45,8 +45,15 @@ const props = defineProps({
     },
 });
 
-const { t } = useAdminLocale();
+const { t, isArabic, translateText } = useAdminLocale();
 const page = usePage();
+const flashSuccess = computed(() => page.props.flash?.success ?? '');
+const flashError = computed(() => page.props.flash?.error ?? '');
+const currencyLabel = computed(() => (
+    props.program.default_currency === 'LYD' && isArabic.value
+        ? 'د.ل'
+        : props.program.default_currency
+));
 const programEnabled = ref(Boolean(props.program.loyalty_enabled));
 const settingsState = ref(props.settings ?? null);
 const isTogglingProgram = ref(false);
@@ -375,7 +382,7 @@ const requirementLabel = (monthlySpend) => {
         return t('On registration / login');
     }
 
-    return `${monthlySpend} ${props.program.default_currency}`;
+    return `${monthlySpend} ${currencyLabel.value}`;
 };
 
 const durationLabel = (entry) => {
@@ -400,7 +407,7 @@ const formatDiscount = (benefit) => {
 };
 
 const programStatusLabel = computed(() => (programEnabled.value ? t('Enabled') : t('Disabled')));
-const inputClass = 'block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-slate-400 disabled:bg-slate-50';
+const inputClass = 'block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#2f6db8] disabled:bg-slate-50';
 </script>
 
 <template>
@@ -411,6 +418,13 @@ const inputClass = 'block w-full rounded-lg border border-slate-200 bg-white px-
         description="Open a level to edit its details and company discounts."
     >
         <section class="space-y-4">
+            <p v-if="flashSuccess" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                {{ translateText(flashSuccess) }}
+            </p>
+            <p v-if="flashError" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+                {{ translateText(flashError) }}
+            </p>
+
             <div class="rounded-2xl border border-slate-200 bg-white px-5 py-5 shadow-sm">
                 <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
@@ -439,7 +453,7 @@ const inputClass = 'block w-full rounded-lg border border-slate-200 bg-white px-
                                     :class="programEnabled ? 'start-5' : 'start-0.5'"
                                 />
                             </span>
-                            <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                            <span class="text-xs font-semibold text-slate-500">
                                 {{ isTogglingProgram ? t('Saving...') : programStatusLabel }}
                             </span>
                         </button>
@@ -488,7 +502,7 @@ const inputClass = 'block w-full rounded-lg border border-slate-200 bg-white px-
                         <button
                             v-if="canManageTiers"
                             type="button"
-                            class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-950 text-lg font-semibold leading-none text-white transition hover:bg-slate-800"
+                            class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#2f6db8] text-lg font-semibold leading-none text-white transition hover:bg-[#255991]"
                             :aria-label="t('Add level')"
                             :title="t('Add level')"
                             @click="openAddLevel"
@@ -521,7 +535,8 @@ const inputClass = 'block w-full rounded-lg border border-slate-200 bg-white px-
                                     </span>
                                 </div>
                                 <p class="mt-1 text-xs text-slate-500">
-                                    {{ t('Discount') }} {{ formatDiscount(entry.benefit) }}
+                                    {{ t('Discount') }}
+                                    <bdi dir="ltr">{{ formatDiscount(entry.benefit) }}</bdi>
                                     · {{ requirementLabel(entry.monthly_spend) }}
                                     · {{ durationLabel(entry) }}
                                     · {{ entry.users_count }} {{ t('customers') }}
@@ -544,7 +559,7 @@ const inputClass = 'block w-full rounded-lg border border-slate-200 bg-white px-
                                 </button>
                                 <button
                                     type="button"
-                                    class="rounded-lg bg-slate-950 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800"
+                                    class="rounded-lg bg-[#2f6db8] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#255991]"
                                     @click="openEdit(entry.tier.id)"
                                 >
                                     {{ t('Edit') }}
@@ -568,7 +583,7 @@ const inputClass = 'block w-full rounded-lg border border-slate-200 bg-white px-
                         <div class="grid gap-3 sm:grid-cols-2">
                             <label class="block text-sm">
                                 <span class="mb-1 block text-slate-600">{{ t('Name') }}</span>
-                                <input v-model="newTierForm.name" type="text" :class="inputClass" :placeholder="`Level ${nextSuggestedLevel}`">
+                                <input v-model="newTierForm.name" type="text" :class="inputClass" :placeholder="t('Level :level', { level: nextSuggestedLevel })">
                             </label>
                             <label class="block text-sm">
                                 <span class="mb-1 block text-slate-600">{{ t('Discount') }} %</span>
@@ -615,7 +630,7 @@ const inputClass = 'block w-full rounded-lg border border-slate-200 bg-white px-
                             </button>
                             <button
                                 type="submit"
-                                class="rounded-lg bg-slate-950 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-60"
+                                class="rounded-lg bg-[#2f6db8] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#255991] disabled:opacity-60"
                                 :disabled="newTierForm.processing"
                             >
                                 {{ newTierForm.processing ? t('Saving...') : t('Add') }}
@@ -633,7 +648,7 @@ const inputClass = 'block w-full rounded-lg border border-slate-200 bg-white px-
                         class="text-sm font-medium text-slate-600 transition hover:text-slate-950"
                         @click="backToList"
                     >
-                        ← {{ t('Back to levels') }}
+                        {{ isArabic ? '→' : '←' }} {{ t('Back to levels') }}
                     </button>
                     <p class="text-sm font-semibold text-slate-950">{{ editingEntry.tier.name }}</p>
                 </div>
@@ -647,7 +662,7 @@ const inputClass = 'block w-full rounded-lg border border-slate-200 bg-white px-
                         <button
                             v-if="canEditProgram"
                             type="button"
-                            class="rounded-lg bg-slate-950 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-60"
+                            class="rounded-lg bg-[#2f6db8] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#255991] disabled:opacity-60"
                             :disabled="isSavingBasics"
                             @click="saveLevelBasics(editingEntry)"
                         >

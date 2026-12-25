@@ -3,7 +3,8 @@ import AdminLayout from '../../layouts/AdminLayout.vue';
 import AdminButton from '../../components/AdminButton.vue';
 import AdminInput from '../../components/AdminInput.vue';
 import { useAdminLocale } from '../../composables/useAdminLocale';
-import { router, useForm, usePage } from '@inertiajs/vue3';
+import { useAdminConfirm } from '../../composables/useAdminConfirm';
+import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 const props = defineProps({
@@ -20,7 +21,8 @@ const props = defineProps({
     upload_limits: { type: Object, required: true },
 });
 
-const { t, forwardArrow } = useAdminLocale();
+const { t, locale, forwardArrow, translateText } = useAdminLocale();
+const { confirm } = useAdminConfirm();
 const page = usePage();
 const apkInput = ref(null);
 const uploadProgress = ref(null);
@@ -90,6 +92,22 @@ const formatBytes = (bytes) => {
     return `${value.toFixed(unitIndex === 0 ? 0 : 1)} ${units[unitIndex]}`;
 };
 
+const formatPublishedAt = (value) => {
+    if (!value) {
+        return '—';
+    }
+
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) {
+        return value;
+    }
+
+    return new Intl.DateTimeFormat(locale.value === 'ar' ? 'ar-LY' : 'en-GB', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+    }).format(date);
+};
+
 const onApkSelected = (event) => {
     uploadForm.apk = event.target.files?.[0] ?? null;
     uploadProgress.value = null;
@@ -146,13 +164,21 @@ const useApkInSettings = (file) => {
 
 const deletingFilename = ref(null);
 
-const deleteApk = (file) => {
+const deleteApk = async (file) => {
     const isActive = props.manifest?.apk === file.filename;
     const message = isActive
         ? t('Delete this APK? It is the active release. The next highest version will become active if available.')
         : t('Delete this APK permanently?');
 
-    if (!window.confirm(message)) {
+    const accepted = await confirm({
+        title: t('Delete APK'),
+        message,
+        confirmLabel: t('Delete'),
+        cancelLabel: t('Cancel'),
+        variant: 'danger',
+    });
+
+    if (!accepted) {
         return;
     }
 
@@ -189,11 +215,12 @@ const submitReleaseSettings = () => {
 <template>
     <AdminLayout
         title="Mobile App"
-        description="Upload APK builds for Android sideloading. The latest version_code is served automatically to the mobile app update API and the public download page."
+        description="Upload the Android app file, then choose which version customers should download."
     >
+        <Head :title="t('Mobile App')" />
         <section class="space-y-6">
             <p v-if="flashSuccess" class="rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                {{ flashSuccess }}
+                {{ translateText(flashSuccess) }}
             </p>
 
             <div class="grid gap-6 xl:grid-cols-2">
@@ -215,13 +242,13 @@ const submitReleaseSettings = () => {
                                 v-if="release.min_version_code"
                                 class="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900"
                             >
-                                {{ t('Minimum supported version code') }}: {{ release.min_version_code }}
+                                {{ t('Minimum supported version') }}: {{ release.min_version_code }}
                             </span>
                         </div>
 
                         <p><span class="font-medium text-slate-900">{{ t('APK file') }}:</span> {{ release.apk_filename }}</p>
                         <p><span class="font-medium text-slate-900">{{ t('File size') }}:</span> {{ formatBytes(release.file_size) }}</p>
-                        <p v-if="release.published_at"><span class="font-medium text-slate-900">{{ t('Published') }}:</span> {{ release.published_at }}</p>
+                        <p v-if="release.published_at"><span class="font-medium text-slate-900">{{ t('Published') }}:</span> {{ formatPublishedAt(release.published_at) }}</p>
                         <p v-if="release.sha256" class="break-all text-xs text-slate-500"><span class="font-medium text-slate-700">SHA-256:</span> {{ release.sha256 }}</p>
 
                         <div class="space-y-2 pt-2">
@@ -243,15 +270,14 @@ const submitReleaseSettings = () => {
                 <section class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
                     <h3 class="text-lg font-semibold text-slate-950">{{ t('Upload new APK') }}</h3>
                     <p class="mt-2 text-sm text-slate-600">
-                        {{ t('Use semantic version and version_code. The file will be saved as') }}
+                        {{ t('Use the version name and version code. The file will be saved as') }}
                         <code class="rounded bg-slate-100 px-1.5 py-0.5 text-xs">{{ expectedUploadFilename }}</code>
                     </p>
                     <p class="mt-2 text-xs text-slate-500">
                         {{ t('Maximum upload size') }}: {{ formatBytes(effectiveMaxBytes) }}
-                        <span v-if="upload_limits.php_upload_max_label"> · PHP {{ upload_limits.php_upload_max_label }}</span>
                     </p>
                     <p v-if="phpUploadTooLow" class="mt-3 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                        {{ t('PHP upload limit is below 128 MB, so larger APKs may fail. Raise upload_max_filesize and post_max_size in php.ini (or config/php/local-dev.ini for local), restart PHP / php artisan serve, then refresh. Files within the limit above can still be uploaded.') }}
+                        {{ t('The server upload limit is too low for large APK files. Ask a technician to raise the upload size, then refresh this page. Files within the limit above can still be uploaded.') }}
                     </p>
 
                     <form class="mt-5 space-y-4" @submit.prevent="submitUpload">
@@ -275,9 +301,19 @@ const submitReleaseSettings = () => {
                                 ref="apkInput"
                                 type="file"
                                 accept=".apk,.zip,application/vnd.android.package-archive,application/zip"
-                                class="block w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm"
+                                class="sr-only"
                                 @change="onApkSelected"
                             />
+                            <div class="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3">
+                                <button
+                                    type="button"
+                                    class="rounded-xl bg-[#2f6db8] px-3 py-1.5 text-sm font-medium text-white hover:bg-[#255991]"
+                                    @click="apkInput?.click()"
+                                >
+                                    {{ t('Choose file') }}
+                                </button>
+                                <span class="text-sm text-slate-600">{{ uploadForm.apk?.name || t('No file chosen') }}</span>
+                            </div>
                             <p class="mt-1 text-xs text-slate-500">
                                 {{ t('You can upload an .apk directly, or a .zip that contains one APK. The server extracts it automatically.') }}
                             </p>
@@ -335,7 +371,7 @@ const submitReleaseSettings = () => {
             <section class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
                 <h3 class="text-lg font-semibold text-slate-950">{{ t('Release settings') }}</h3>
                 <p class="mt-2 text-sm text-slate-600">
-                    {{ t('Edit release.json metadata used by the update dialog and public download page.') }}
+                    {{ t('These settings control the update dialog and the public download page.') }}
                 </p>
                 <p class="mt-2 text-sm text-slate-600">
                     {{ t('You can update Arabic/English release notes anytime after upload, then save.') }}
@@ -368,7 +404,7 @@ const submitReleaseSettings = () => {
                     </div>
                     <AdminInput
                         v-model="releaseForm.min_version_code"
-                        :label="t('Minimum supported version code')"
+                        :label="t('Minimum supported version')"
                         type="number"
                         min="1"
                         :error="releaseForm.errors.min_version_code"
@@ -428,18 +464,18 @@ const submitReleaseSettings = () => {
             <section class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
                 <h3 class="text-lg font-semibold text-slate-950">{{ t('Stored APK files') }}</h3>
                 <p class="mt-2 text-sm text-slate-600">
-                    {{ t('All APK files found in storage/app/releases. The highest version_code is served automatically.') }}
+                    {{ t('Stored app files. The highest version code is offered to customers automatically.') }}
                 </p>
 
                 <div v-if="apk_files.length" class="mt-4 overflow-x-auto">
                     <table class="admin-data-table min-w-full text-sm">
-                        <thead class="border-b border-slate-200 text-slate-500">
+                        <thead class="border-b border-slate-200 bg-slate-50 text-start text-xs font-semibold text-slate-500">
                             <tr>
-                                <th class="px-3 py-2 font-medium">{{ t('Filename') }}</th>
-                                <th class="px-3 py-2 font-medium">{{ t('Version') }}</th>
-                                <th class="px-3 py-2 font-medium">{{ t('Version code') }}</th>
-                                <th class="px-3 py-2 font-medium">{{ t('File size') }}</th>
-                                <th class="px-3 py-2 font-medium" />
+                                <th class="px-3 py-3">{{ t('Filename') }}</th>
+                                <th class="px-3 py-3">{{ t('Version') }}</th>
+                                <th class="px-3 py-3">{{ t('Version code') }}</th>
+                                <th class="px-3 py-3">{{ t('File size') }}</th>
+                                <th class="px-3 py-3" />
                             </tr>
                         </thead>
                         <tbody>
@@ -449,46 +485,21 @@ const submitReleaseSettings = () => {
                                 <td class="px-3 py-3">{{ file.version_code ?? '—' }}</td>
                                 <td class="px-3 py-3">{{ formatBytes(file.size) }}</td>
                                 <td class="px-3 py-3 text-end">
-                                    <div class="flex items-center justify-end gap-1.5">
+                                    <div class="flex flex-wrap items-center justify-end gap-2">
                                         <button
                                             type="button"
-                                            class="inline-flex h-9 w-9 items-center justify-center rounded-xl text-[#2f6db8] transition hover:bg-[#2f6db8]/10"
-                                            :title="t('Use in release settings')"
-                                            :aria-label="t('Use in release settings')"
+                                            class="rounded-xl px-3 py-1.5 text-sm font-medium text-[#2f6db8] hover:bg-[#2f6db8]/10"
                                             @click="useApkInSettings(file)"
                                         >
-                                            <svg viewBox="0 0 20 20" fill="currentColor" class="h-5 w-5" aria-hidden="true">
-                                                <path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clip-rule="evenodd" />
-                                            </svg>
+                                            {{ t('Use') }}
                                         </button>
                                         <button
                                             type="button"
-                                            class="inline-flex h-9 w-9 items-center justify-center rounded-xl text-rose-600 transition hover:bg-rose-50 disabled:opacity-50"
-                                            :title="t('Delete')"
-                                            :aria-label="t('Delete')"
+                                            class="rounded-xl px-3 py-1.5 text-sm font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50"
                                             :disabled="deletingFilename === file.filename"
                                             @click="deleteApk(file)"
                                         >
-                                            <svg
-                                                v-if="deletingFilename === file.filename"
-                                                class="h-5 w-5 animate-spin"
-                                                viewBox="0 0 24 24"
-                                                fill="none"
-                                                aria-hidden="true"
-                                            >
-                                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-                                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
-                                            </svg>
-                                            <svg
-                                                v-else
-                                                viewBox="0 0 20 20"
-                                                fill="currentColor"
-                                                class="h-5 w-5"
-                                                aria-hidden="true"
-                                            >
-                                                <path fill-rule="evenodd" d="M8.75 1A2.75 2.75 0 006 3.75V4h-.75A2.25 2.25 0 003 6.25v.5c0 .414.336.75.75.75h12.5a.75.75 0 00.75-.75v-.5A2.25 2.25 0 0014.75 4H14v-.25A2.75 2.75 0 0011.25 1h-2.5zM6.5 4v-.25c0-.69.56-1.25 1.25-1.25h2.5c.69 0 1.25.56 1.25 1.25V4h-5z" clip-rule="evenodd" />
-                                                <path d="M5.5 7.5A.75.75 0 016.25 6.75h7.5a.75.75 0 01.75.75v7A2.75 2.75 0 0111.75 17.25h-3.5A2.75 2.75 0 015.5 14.5v-7z" />
-                                            </svg>
+                                            {{ deletingFilename === file.filename ? t('Deleting…') : t('Delete') }}
                                         </button>
                                     </div>
                                 </td>

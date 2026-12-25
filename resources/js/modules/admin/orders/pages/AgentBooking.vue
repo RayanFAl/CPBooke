@@ -534,7 +534,7 @@ const changeService = (name) => {
             <div v-else-if="step === 2" class="admin-panel space-y-5 p-5 sm:p-6">
                 <div class="flex items-start justify-between gap-3 rounded-xl bg-slate-50 px-4 py-3">
                     <div>
-                        <p class="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">{{ t('Customer') }}</p>
+                        <p class="text-xs font-semibold  text-slate-500">{{ t('Customer') }}</p>
                         <p class="mt-1 font-semibold text-slate-950">{{ selectedCustomer?.name }}</p>
                         <p class="text-sm text-slate-500">{{ selectedCustomer?.email }}</p>
                     </div>
@@ -563,7 +563,6 @@ const changeService = (name) => {
                         <AgencyProviderCredentialsForm
                             v-model="hotelLookupConfigured"
                             :status-url="route('admin.orders.book.hotel-lookup.status')"
-                            :save-url="route('admin.orders.book.hotel-lookup.credentials')"
                         />
 
                         <div>

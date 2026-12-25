@@ -10,7 +10,11 @@ const props = defineProps({
     exclude: { type: String, default: '' },
 });
 
-const { t } = useAdminLocale();
+const { t, isArabic } = useAdminLocale();
+
+const airportCity = (airport) => (
+    isArabic.value ? (airport.city_ar || airport.city || airport.name_ar || airport.name) : (airport.city || airport.name)
+);
 const open = ref(false);
 const query = ref('');
 const root = ref(null);
@@ -21,7 +25,7 @@ const selected = computed(() =>
 
 const selectedSubtitle = computed(() => {
     if (!selected.value) return '';
-    return selected.value.city || selected.value.name || '';
+    return airportCity(selected.value);
 });
 
 const filtered = computed(() => {
@@ -34,8 +38,11 @@ const filtered = computed(() => {
             return (
                 a.code.toLowerCase().includes(q)
                 || (a.name || '').toLowerCase().includes(q)
+                || (a.name_ar || '').toLowerCase().includes(q)
                 || (a.city || '').toLowerCase().includes(q)
+                || (a.city_ar || '').toLowerCase().includes(q)
                 || (a.country || '').toLowerCase().includes(q)
+                || (a.country_ar || '').toLowerCase().includes(q)
                 || (a.label || '').toLowerCase().includes(q)
             );
         })
@@ -109,7 +116,7 @@ onUnmounted(() => document.removeEventListener('click', onDocClick));
                     >
                         <span class="w-10 shrink-0 font-semibold text-slate-900">{{ airport.code }}</span>
                         <span class="min-w-0 truncate text-sm text-slate-600">
-                            {{ airport.city || airport.name }}
+                            {{ airportCity(airport) }}
                             <span v-if="airport.featured" class="text-[#2f6db8]"> · {{ t('featured') }}</span>
                         </span>
                     </button>

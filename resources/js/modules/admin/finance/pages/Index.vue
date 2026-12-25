@@ -3,6 +3,7 @@ import AdminLayout from '../../layouts/AdminLayout.vue';
 import FinanceCard from '../components/FinanceCard.vue';
 import FilterBar from '../components/FilterBar.vue';
 import { useAdminLocale } from '../../composables/useAdminLocale';
+import { usePlatformCurrency } from '../../composables/usePlatformCurrency';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Link, useForm } from '@inertiajs/vue3';
 
@@ -29,7 +30,10 @@ const props = defineProps({
     },
 });
 
-const { t } = useAdminLocale();
+const { t, formatMoney } = useAdminLocale();
+const { defaultCurrency } = usePlatformCurrency();
+
+const money = (amount, currency = null) => formatMoney(amount, currency || defaultCurrency.value);
 
 const filtersForm = useForm({
     date_from: props.filters.date_from ?? '',
@@ -183,7 +187,7 @@ onBeforeUnmount(() => {
                         <Link :href="exports.csv" class="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
                             {{ t('Export CSV') }}
                         </Link>
-                        <button type="button" class="rounded-xl bg-slate-950 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-slate-800" @click="runReconciliation">
+                        <button type="button" class="rounded-xl bg-[#2f6db8] px-3.5 py-2 text-sm font-medium text-white transition hover:bg-[#255991]" @click="runReconciliation">
                             {{ t('Run reconciliation') }}
                         </button>
                     </div>
@@ -205,7 +209,7 @@ onBeforeUnmount(() => {
                                     <span class="block font-medium text-slate-700">{{ t('Service type') }}</span>
                                     <select v-model="filtersForm.service_type" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5">
                                         <option value="">{{ t('All services') }}</option>
-                                        <option v-for="option in filter_options.service_types" :key="option.name" :value="option.name">{{ option.label }}</option>
+                                        <option v-for="option in filter_options.service_types" :key="option.name" :value="option.name">{{ t(option.label) }}</option>
                                     </select>
                                 </label>
                                 <label class="text-sm text-slate-600">
@@ -221,7 +225,7 @@ onBeforeUnmount(() => {
 
                         <template #actions>
                             <div class="mt-3 flex flex-wrap gap-2">
-                                <button type="button" class="inline-flex items-center justify-center rounded-xl bg-slate-950 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-slate-800" @click="applyFilters">
+                                <button type="button" class="inline-flex items-center justify-center rounded-xl bg-[#2f6db8] px-3.5 py-2 text-sm font-medium text-white transition hover:bg-[#255991]" @click="applyFilters">
                                     {{ t('Apply filters') }}
                                 </button>
                             </div>
@@ -236,7 +240,7 @@ onBeforeUnmount(() => {
                             :key="tab.id"
                             type="button"
                             class="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-medium transition"
-                            :class="activeTab === tab.id ? 'bg-slate-950 text-white shadow-sm' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'"
+                            :class="activeTab === tab.id ? 'bg-[#2f6db8] text-white shadow-sm' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'"
                             @click="changeTab(tab.id)"
                         >
                             <span>{{ tab.label }}</span>
@@ -255,7 +259,7 @@ onBeforeUnmount(() => {
             <div v-if="activeTab === 'overview'" class="space-y-4">
                 <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     <FinanceCard v-for="card in kpiCards" :key="card.key" :title="card.label">
-                        <p class="mt-1 text-3xl font-semibold" :class="card.tone">{{ card.value }}</p>
+                        <p class="mt-1 text-3xl font-semibold" :class="card.tone">{{ money(card.value) }}</p>
                     </FinanceCard>
                 </div>
 
@@ -273,7 +277,7 @@ onBeforeUnmount(() => {
                         </div>
                         <div class="mt-4 grid gap-3 sm:grid-cols-2">
                             <article v-for="card in reconciliationCards" :key="card.key" class="rounded-xl bg-slate-50 p-4">
-                                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ card.label }}</p>
+                                <p class="text-xs font-semibold text-slate-500">{{ card.label }}</p>
                                 <p class="mt-2 text-2xl font-semibold" :class="card.tone">{{ card.value }}</p>
                             </article>
                         </div>
@@ -292,19 +296,19 @@ onBeforeUnmount(() => {
                         </div>
                         <div v-if="latestEvent" class="mt-4 grid gap-4 sm:grid-cols-2">
                             <div>
-                                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ t('Type') }}</p>
+                                <p class="text-xs font-semibold text-slate-500">{{ t('Type') }}</p>
                                 <p class="mt-2 text-sm font-medium text-slate-950">{{ formatValueLabel(latestEvent.type) }}</p>
                             </div>
                             <div>
-                                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ t('Source') }}</p>
+                                <p class="text-xs font-semibold text-slate-500">{{ t('Source') }}</p>
                                 <p class="mt-2 text-sm font-medium text-slate-950">{{ formatValueLabel(latestEvent.source) }}</p>
                             </div>
                             <div>
-                                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ t('Amount') }}</p>
-                                <p class="mt-2 text-sm font-medium text-slate-950">{{ latestEvent.amount }} {{ latestEvent.currency }}</p>
+                                <p class="text-xs font-semibold text-slate-500">{{ t('Amount') }}</p>
+                                <p class="mt-2 text-sm font-medium text-slate-950">{{ money(latestEvent.amount, latestEvent.currency) }}</p>
                             </div>
                             <div>
-                                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ t('Occurred At') }}</p>
+                                <p class="text-xs font-semibold text-slate-500">{{ t('Occurred At') }}</p>
                                 <p class="mt-2 text-sm font-medium text-slate-950">{{ latestEvent.created_at }}</p>
                             </div>
                         </div>
@@ -324,32 +328,32 @@ onBeforeUnmount(() => {
 
                         <div class="grid gap-4 sm:grid-cols-2">
                             <div>
-                                <p class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">{{ t('Revenue Last 7 Days') }}</p>
-                                <p class="mt-2 text-xl font-semibold text-emerald-700">{{ dashboard.analytics.insights.revenue_last_7_days }}</p>
+                                <p class="text-xs font-semibold text-slate-500">{{ t('Revenue Last 7 Days') }}</p>
+                                <p class="mt-2 text-xl font-semibold text-emerald-700">{{ money(dashboard.analytics.insights.revenue_last_7_days) }}</p>
                             </div>
                             <div>
-                                <p class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">{{ t('Refunds Last 7 Days') }}</p>
-                                <p class="mt-2 text-xl font-semibold text-rose-700">{{ dashboard.analytics.insights.refunds_last_7_days }}</p>
+                                <p class="text-xs font-semibold text-slate-500">{{ t('Refunds Last 7 Days') }}</p>
+                                <p class="mt-2 text-xl font-semibold text-rose-700">{{ money(dashboard.analytics.insights.refunds_last_7_days) }}</p>
                             </div>
                         </div>
                     </div>
 
                     <div class="mt-5 overflow-x-auto">
                         <table class="min-w-full divide-y divide-slate-200 text-sm text-slate-700">
-                            <thead class="bg-slate-50 text-xs uppercase tracking-[0.18em] text-slate-500">
+                            <thead class="bg-slate-50 text-xs  text-slate-500">
                                 <tr>
-                                    <th class="px-4 py-3 text-left font-semibold">{{ t('Date') }}</th>
-                                    <th class="px-4 py-3 text-left font-semibold">{{ t('Payments') }}</th>
-                                    <th class="px-4 py-3 text-left font-semibold">{{ t('Refunds') }}</th>
-                                    <th class="px-4 py-3 text-left font-semibold">{{ t('Net') }}</th>
+                                    <th class="px-4 py-3 text-start font-semibold">{{ t('Date') }}</th>
+                                    <th class="px-4 py-3 text-start font-semibold">{{ t('Payments') }}</th>
+                                    <th class="px-4 py-3 text-start font-semibold">{{ t('Refunds') }}</th>
+                                    <th class="px-4 py-3 text-start font-semibold">{{ t('Net') }}</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100 bg-white">
                                 <tr v-for="day in analyticsRows" :key="day.date">
                                     <td class="whitespace-nowrap px-4 py-3 font-medium text-slate-950">{{ day.date }}</td>
-                                    <td class="whitespace-nowrap px-4 py-3">{{ day.payments }}</td>
-                                    <td class="whitespace-nowrap px-4 py-3">{{ day.refunds }}</td>
-                                    <td class="whitespace-nowrap px-4 py-3">{{ day.net }}</td>
+                                    <td class="whitespace-nowrap px-4 py-3">{{ money(day.payments) }}</td>
+                                    <td class="whitespace-nowrap px-4 py-3">{{ money(day.refunds) }}</td>
+                                    <td class="whitespace-nowrap px-4 py-3">{{ money(day.net) }}</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -358,40 +362,40 @@ onBeforeUnmount(() => {
 
                 <section class="grid gap-4 xl:grid-cols-3">
                     <article class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <h3 class="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Type Breakdown') }}</h3>
+                        <h3 class="text-sm font-semibold text-slate-500">{{ t('Type Breakdown') }}</h3>
                         <div class="mt-4 space-y-3">
                             <div v-for="segment in dashboard.analytics.segmentation.by_type" :key="segment.key" class="rounded-2xl bg-slate-50 px-4 py-3">
                                 <div class="flex items-center justify-between gap-4">
                                     <p class="text-sm font-medium text-slate-950">{{ formatValueLabel(segment.key) }}</p>
-                                    <p class="text-sm text-slate-600">{{ segment.total }}</p>
+                                    <p class="text-sm text-slate-600">{{ money(segment.total) }}</p>
                                 </div>
-                                <p class="mt-1 text-xs uppercase tracking-[0.16em] text-slate-500">{{ t('Count transactions', { count: segment.count }) }}</p>
+                                <p class="mt-1 text-xs text-slate-500">{{ t('Count transactions', { count: segment.count }) }}</p>
                             </div>
                         </div>
                     </article>
 
                     <article class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <h3 class="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Source Breakdown') }}</h3>
+                        <h3 class="text-sm font-semibold text-slate-500">{{ t('Source Breakdown') }}</h3>
                         <div class="mt-4 space-y-3">
                             <div v-for="segment in dashboard.analytics.segmentation.by_source" :key="segment.key" class="rounded-2xl bg-slate-50 px-4 py-3">
                                 <div class="flex items-center justify-between gap-4">
                                     <p class="text-sm font-medium text-slate-950">{{ formatValueLabel(segment.key) }}</p>
-                                    <p class="text-sm text-slate-600">{{ segment.total }}</p>
+                                    <p class="text-sm text-slate-600">{{ money(segment.total) }}</p>
                                 </div>
-                                <p class="mt-1 text-xs uppercase tracking-[0.16em] text-slate-500">{{ t('Count transactions', { count: segment.count }) }}</p>
+                                <p class="mt-1 text-xs text-slate-500">{{ t('Count transactions', { count: segment.count }) }}</p>
                             </div>
                         </div>
                     </article>
 
                     <article class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <h3 class="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Currency Breakdown') }}</h3>
+                        <h3 class="text-sm font-semibold text-slate-500">{{ t('Currency Breakdown') }}</h3>
                         <div class="mt-4 space-y-3">
                             <div v-for="segment in dashboard.analytics.segmentation.by_currency" :key="segment.key" class="rounded-2xl bg-slate-50 px-4 py-3">
                                 <div class="flex items-center justify-between gap-4">
                                     <p class="text-sm font-medium text-slate-950">{{ formatValueLabel(segment.key) }}</p>
-                                    <p class="text-sm text-slate-600">{{ segment.total }}</p>
+                                    <p class="text-sm text-slate-600">{{ money(segment.total, segment.key) }}</p>
                                 </div>
-                                <p class="mt-1 text-xs uppercase tracking-[0.16em] text-slate-500">{{ t('Count transactions', { count: segment.count }) }}</p>
+                                <p class="mt-1 text-xs text-slate-500">{{ t('Count transactions', { count: segment.count }) }}</p>
                             </div>
                         </div>
                     </article>
@@ -399,66 +403,66 @@ onBeforeUnmount(() => {
 
                 <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
                     <div class="flex flex-col gap-2">
-                        <p class="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">{{ t('Insights') }}</p>
+                        <p class="text-xs font-semibold text-slate-500">{{ t('Insights') }}</p>
                         <h2 class="text-lg font-semibold text-slate-950">{{ t('Performance insights') }}</h2>
                     </div>
 
                     <div class="mt-5 grid gap-4 lg:grid-cols-3">
                         <article class="rounded-2xl bg-slate-50 p-4">
-                            <p class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">{{ t('Refund Rate') }}</p>
+                            <p class="text-xs font-semibold text-slate-500">{{ t('Refund Rate') }}</p>
                             <p class="mt-2 text-2xl font-semibold text-rose-700">{{ dashboard.analytics.bi.refund_rate.percentage }}%</p>
-                            <p class="mt-1 text-xs uppercase tracking-[0.16em] text-slate-500">{{ t('Refunded from payments summary', { refunds: dashboard.analytics.bi.refund_rate.refunds_total, payments: dashboard.analytics.bi.refund_rate.payments_total }) }}</p>
+                            <p class="mt-1 text-xs text-slate-500">{{ t('Refunded from payments summary', { refunds: money(dashboard.analytics.bi.refund_rate.refunds_total), payments: money(dashboard.analytics.bi.refund_rate.payments_total) }) }}</p>
                         </article>
 
                         <article class="rounded-2xl bg-slate-50 p-4">
-                            <p class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">{{ t('Average Order Value') }}</p>
-                            <p class="mt-2 text-2xl font-semibold text-slate-950">{{ dashboard.analytics.bi.average_order_value.amount }}</p>
-                            <p class="mt-1 text-xs uppercase tracking-[0.16em] text-slate-500">{{ t('Revenue orders summary', { count: dashboard.analytics.bi.average_order_value.orders_count }) }}</p>
+                            <p class="text-xs font-semibold text-slate-500">{{ t('Average Order Value') }}</p>
+                            <p class="mt-2 text-2xl font-semibold text-slate-950">{{ money(dashboard.analytics.bi.average_order_value.amount) }}</p>
+                            <p class="mt-1 text-xs text-slate-500">{{ t('Revenue orders summary', { count: dashboard.analytics.bi.average_order_value.orders_count }) }}</p>
                         </article>
 
                         <article class="rounded-2xl bg-slate-50 p-4">
-                            <p class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">{{ t('Monthly Growth') }}</p>
+                            <p class="text-xs font-semibold text-slate-500">{{ t('Monthly Growth') }}</p>
                             <p class="mt-2 text-2xl font-semibold text-emerald-700">{{ dashboard.analytics.bi.monthly_growth.change_percentage }}%</p>
-                            <p class="mt-1 text-xs uppercase tracking-[0.16em] text-slate-500">{{ t('Current period vs previous period', { current: dashboard.analytics.bi.monthly_growth.current_period, previous: dashboard.analytics.bi.monthly_growth.previous_period }) }}</p>
+                            <p class="mt-1 text-xs text-slate-500">{{ t('Current period vs previous period', { current: money(dashboard.analytics.bi.monthly_growth.current_period), previous: money(dashboard.analytics.bi.monthly_growth.previous_period) }) }}</p>
                         </article>
                     </div>
 
                     <div class="mt-5 grid gap-4 xl:grid-cols-3">
                         <article class="rounded-2xl border border-slate-200 p-4">
-                            <h3 class="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Revenue Per Service') }}</h3>
+                            <h3 class="text-sm font-semibold text-slate-500">{{ t('Revenue Per Service') }}</h3>
                             <div class="mt-4 space-y-3">
                                 <div v-for="segment in dashboard.analytics.bi.revenue_per_service" :key="segment.key" class="rounded-2xl bg-slate-50 px-4 py-3">
                                     <div class="flex items-center justify-between gap-4">
                                         <p class="text-sm font-medium text-slate-950">{{ formatValueLabel(segment.key) }}</p>
-                                        <p class="text-sm text-slate-600">{{ segment.total }}</p>
+                                        <p class="text-sm text-slate-600">{{ money(segment.total) }}</p>
                                     </div>
-                                    <p class="mt-1 text-xs uppercase tracking-[0.16em] text-slate-500">{{ t('Count payment events', { count: segment.count }) }}</p>
+                                    <p class="mt-1 text-xs text-slate-500">{{ t('Count payment events', { count: segment.count }) }}</p>
                                 </div>
                             </div>
                         </article>
 
                         <article class="rounded-2xl border border-slate-200 p-4">
-                            <h3 class="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Revenue Per Country') }}</h3>
+                            <h3 class="text-sm font-semibold text-slate-500">{{ t('Revenue Per Country') }}</h3>
                             <div class="mt-4 space-y-3">
                                 <div v-for="segment in dashboard.analytics.bi.revenue_per_country" :key="segment.key" class="rounded-2xl bg-slate-50 px-4 py-3">
                                     <div class="flex items-center justify-between gap-4">
                                         <p class="text-sm font-medium text-slate-950">{{ formatValueLabel(segment.key) }}</p>
-                                        <p class="text-sm text-slate-600">{{ segment.total }}</p>
+                                        <p class="text-sm text-slate-600">{{ money(segment.total) }}</p>
                                     </div>
-                                    <p class="mt-1 text-xs uppercase tracking-[0.16em] text-slate-500">{{ t('Count payment events', { count: segment.count }) }}</p>
+                                    <p class="mt-1 text-xs text-slate-500">{{ t('Count payment events', { count: segment.count }) }}</p>
                                 </div>
                             </div>
                         </article>
 
                         <article class="rounded-2xl border border-slate-200 p-4">
-                            <h3 class="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Transaction Mix') }}</h3>
+                            <h3 class="text-sm font-semibold text-slate-500">{{ t('Transaction Mix') }}</h3>
                             <div class="mt-4 space-y-3">
                                 <div v-for="segment in dashboard.analytics.bi.transaction_mix" :key="segment.key" class="rounded-2xl bg-slate-50 px-4 py-3">
                                     <div class="flex items-center justify-between gap-4">
                                         <p class="text-sm font-medium text-slate-950">{{ formatValueLabel(segment.key) }}</p>
                                         <p class="text-sm text-slate-600">{{ segment.share }}%</p>
                                     </div>
-                                    <p class="mt-1 text-xs uppercase tracking-[0.16em] text-slate-500">{{ t('Transaction mix summary', { count: segment.count, total: segment.total }) }}</p>
+                                    <p class="mt-1 text-xs text-slate-500">{{ t('Transaction mix summary', { count: segment.count, total: money(segment.total) }) }}</p>
                                 </div>
                             </div>
                         </article>
@@ -467,24 +471,24 @@ onBeforeUnmount(() => {
 
                 <section class="grid gap-4 xl:grid-cols-2">
                     <article class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <h3 class="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Profit Per Country') }}</h3>
+                        <h3 class="text-sm font-semibold text-slate-500">{{ t('Profit Per Country') }}</h3>
                         <div class="mt-4 space-y-3">
                             <div v-for="segment in dashboard.intelligence.profit_per_country" :key="segment.key" class="rounded-2xl bg-slate-50 px-4 py-3">
                                 <div class="flex items-center justify-between gap-4">
                                     <p class="text-sm font-medium text-slate-950">{{ formatValueLabel(segment.key) }}</p>
-                                    <p class="text-sm text-slate-600">{{ segment.total }}</p>
+                                    <p class="text-sm text-slate-600">{{ money(segment.total) }}</p>
                                 </div>
                             </div>
                         </div>
                     </article>
 
                     <article class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <h3 class="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Commission By Provider') }}</h3>
+                        <h3 class="text-sm font-semibold text-slate-500">{{ t('Commission By Provider') }}</h3>
                         <div class="mt-4 space-y-3">
                             <div v-for="segment in dashboard.intelligence.commission_breakdown_per_provider" :key="segment.key" class="rounded-2xl bg-slate-50 px-4 py-3">
                                 <div class="flex items-center justify-between gap-4">
                                     <p class="text-sm font-medium text-slate-950">{{ formatValueLabel(segment.key) }}</p>
-                                    <p class="text-sm text-slate-600">{{ segment.total }}</p>
+                                    <p class="text-sm text-slate-600">{{ money(segment.total) }}</p>
                                 </div>
                             </div>
                         </div>
@@ -492,14 +496,14 @@ onBeforeUnmount(() => {
                 </section>
 
                 <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <h3 class="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Refund Impact') }}</h3>
+                    <h3 class="text-sm font-semibold text-slate-500">{{ t('Refund Impact') }}</h3>
                     <div class="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                         <article class="rounded-2xl bg-slate-50 p-4">
-                            <p class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">{{ t('Refunds total') }}</p>
-                            <p class="mt-2 text-xl font-semibold text-rose-700">{{ dashboard.intelligence.refund_impact.refunds_total }}</p>
+                            <p class="text-xs font-semibold text-slate-500">{{ t('Refunds total') }}</p>
+                            <p class="mt-2 text-xl font-semibold text-rose-700">{{ money(dashboard.intelligence.refund_impact.refunds_total) }}</p>
                         </article>
                         <article class="rounded-2xl bg-slate-50 p-4">
-                            <p class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">{{ t('Impacted orders') }}</p>
+                            <p class="text-xs font-semibold text-slate-500">{{ t('Impacted orders') }}</p>
                             <p class="mt-2 text-xl font-semibold text-slate-950">{{ dashboard.intelligence.refund_impact.impacted_orders_count }}</p>
                         </article>
                     </div>
@@ -507,25 +511,25 @@ onBeforeUnmount(() => {
                         <div v-for="segment in dashboard.intelligence.refund_impact.by_service" :key="segment.key" class="rounded-2xl bg-slate-50 px-4 py-3">
                             <div class="flex items-center justify-between gap-4">
                                 <p class="text-sm font-medium text-slate-950">{{ formatValueLabel(segment.key) }}</p>
-                                <p class="text-sm text-slate-600">{{ segment.total }}</p>
+                                <p class="text-sm text-slate-600">{{ money(segment.total) }}</p>
                             </div>
                         </div>
                     </div>
                 </section>
 
                 <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <h3 class="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Customer Lifetime Value') }}</h3>
+                    <h3 class="text-sm font-semibold text-slate-500">{{ t('Customer Lifetime Value') }}</h3>
                     <div v-if="dashboard.intelligence.customer_lifetime_value.length === 0" class="mt-4 rounded-2xl bg-slate-50 p-4 text-sm text-slate-500">
                         {{ t('No customer lifetime value rows are available for the current filter range.') }}
                     </div>
                     <div v-else class="mt-4 overflow-x-auto">
                         <table class="min-w-full divide-y divide-slate-200 text-sm text-slate-700">
-                            <thead class="bg-slate-50 text-xs uppercase tracking-[0.18em] text-slate-500">
+                            <thead class="bg-slate-50 text-xs  text-slate-500">
                                 <tr>
-                                    <th class="px-4 py-3 text-left font-semibold">{{ t('Customer') }}</th>
-                                    <th class="px-4 py-3 text-left font-semibold">{{ t('Country') }}</th>
-                                    <th class="px-4 py-3 text-left font-semibold">{{ t('Orders') }}</th>
-                                    <th class="px-4 py-3 text-left font-semibold">{{ t('Net value') }}</th>
+                                    <th class="px-4 py-3 text-start font-semibold">{{ t('Customer') }}</th>
+                                    <th class="px-4 py-3 text-start font-semibold">{{ t('Country') }}</th>
+                                    <th class="px-4 py-3 text-start font-semibold">{{ t('Orders') }}</th>
+                                    <th class="px-4 py-3 text-start font-semibold">{{ t('Net value') }}</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100 bg-white">
@@ -533,7 +537,7 @@ onBeforeUnmount(() => {
                                     <td class="px-4 py-3 font-medium text-slate-950">{{ row.customer_name || t('Unknown customer') }}</td>
                                     <td class="px-4 py-3">{{ formatValueLabel(row.country) }}</td>
                                     <td class="px-4 py-3">{{ row.orders_count }}</td>
-                                    <td class="px-4 py-3">{{ row.net_value }}</td>
+                                    <td class="px-4 py-3">{{ money(row.net_value) }}</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -549,15 +553,15 @@ onBeforeUnmount(() => {
                     </div>
                     <div class="mt-4 overflow-x-auto">
                         <table class="min-w-full divide-y divide-slate-200 text-sm text-slate-700">
-                            <thead class="bg-slate-50 text-xs uppercase tracking-[0.14em] text-slate-500">
+                            <thead class="bg-slate-50 text-xs  text-slate-500">
                                 <tr>
-                                    <th class="px-4 py-3 text-left font-semibold">{{ t('Order') }}</th>
-                                    <th class="px-4 py-3 text-left font-semibold">{{ t('Provider') }}</th>
-                                    <th class="px-4 py-3 text-left font-semibold">{{ t('Service') }}</th>
-                                    <th class="px-4 py-3 text-left font-semibold">{{ t('Payments') }}</th>
-                                    <th class="px-4 py-3 text-left font-semibold">{{ t('Refunds') }}</th>
-                                    <th class="px-4 py-3 text-left font-semibold">{{ t('Net Cash') }}</th>
-                                    <th class="px-4 py-3 text-left font-semibold">{{ t('Gross Profit') }}</th>
+                                    <th class="px-4 py-3 text-start font-semibold">{{ t('Order') }}</th>
+                                    <th class="px-4 py-3 text-start font-semibold">{{ t('Provider') }}</th>
+                                    <th class="px-4 py-3 text-start font-semibold">{{ t('Service') }}</th>
+                                    <th class="px-4 py-3 text-start font-semibold">{{ t('Payments') }}</th>
+                                    <th class="px-4 py-3 text-start font-semibold">{{ t('Refunds') }}</th>
+                                    <th class="px-4 py-3 text-start font-semibold">{{ t('Net Cash') }}</th>
+                                    <th class="px-4 py-3 text-start font-semibold">{{ t('Gross Profit') }}</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100 bg-white">
@@ -565,10 +569,10 @@ onBeforeUnmount(() => {
                                     <td class="px-4 py-3 font-medium text-slate-950">{{ row.booking_reference || row.order_id }}</td>
                                     <td class="px-4 py-3">{{ row.provider_name || t('Unknown') }}</td>
                                     <td class="px-4 py-3">{{ formatValueLabel(row.service_type) }}</td>
-                                    <td class="px-4 py-3">{{ row.payments_total }}</td>
-                                    <td class="px-4 py-3">{{ row.refunds_total }}</td>
-                                    <td class="px-4 py-3">{{ row.net_cash }}</td>
-                                    <td class="px-4 py-3">{{ row.gross_profit }}</td>
+                                    <td class="px-4 py-3">{{ money(row.payments_total) }}</td>
+                                    <td class="px-4 py-3">{{ money(row.refunds_total) }}</td>
+                                    <td class="px-4 py-3">{{ money(row.net_cash) }}</td>
+                                    <td class="px-4 py-3">{{ money(row.gross_profit) }}</td>
                                 </tr>
                                 <tr v-if="dashboard.drilldown.orders.length === 0">
                                     <td colspan="7" class="px-4 py-6 text-center text-slate-500">{{ t('No order-level finance rows were found.') }}</td>
@@ -581,7 +585,7 @@ onBeforeUnmount(() => {
 
             <div v-else-if="activeTab === 'operations'" class="space-y-4">
                 <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <h3 class="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Financial anomalies') }}</h3>
+                    <h3 class="text-sm font-semibold text-slate-500">{{ t('Financial anomalies') }}</h3>
                     <div v-if="dashboard.reconciliation.items.length === 0" class="mt-4 rounded-2xl bg-slate-50 p-4 text-sm text-slate-500">
                         {{ t('No anomalies detected in the current filter range.') }}
                     </div>
@@ -590,9 +594,9 @@ onBeforeUnmount(() => {
                             <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                                 <div>
                                     <p class="text-sm font-semibold text-slate-950">{{ formatValueLabel(item.code) }}</p>
-                                    <p class="mt-1 text-sm text-slate-600">{{ item.message }}</p>
+                                    <p class="mt-1 text-sm text-slate-600">{{ t(item.message) }}</p>
                                 </div>
-                                <span class="rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em]" :class="item.severity === 'critical' ? 'bg-rose-50 text-rose-700' : item.severity === 'high' ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600'">
+                                <span class="rounded-full px-3 py-1 text-xs font-semibold" :class="item.severity === 'critical' ? 'bg-rose-50 text-rose-700' : item.severity === 'high' ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600'">
                                     {{ formatValueLabel(item.severity) }}
                                 </span>
                             </div>
@@ -602,19 +606,19 @@ onBeforeUnmount(() => {
 
                 <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
                     <div class="border-b border-slate-200 px-5 py-4">
-                        <h2 class="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Ledger Preview') }}</h2>
+                        <h2 class="text-sm font-semibold text-slate-500">{{ t('Ledger Preview') }}</h2>
                     </div>
 
                     <div class="overflow-x-auto border-b border-slate-200">
                         <table class="min-w-full divide-y divide-slate-200 text-sm text-slate-700">
-                            <thead class="bg-slate-50 text-xs uppercase tracking-[0.18em] text-slate-500">
+                            <thead class="bg-slate-50 text-xs  text-slate-500">
                                 <tr>
-                                    <th class="px-4 py-3 text-left font-semibold">{{ t('Transaction') }}</th>
-                                    <th class="px-4 py-3 text-left font-semibold">{{ t('Debit') }}</th>
-                                    <th class="px-4 py-3 text-left font-semibold">{{ t('Credit') }}</th>
-                                    <th class="px-4 py-3 text-left font-semibold">{{ t('Amount') }}</th>
-                                    <th class="px-4 py-3 text-left font-semibold">{{ t('Currency') }}</th>
-                                    <th class="px-4 py-3 text-left font-semibold">{{ t('Reference') }}</th>
+                                    <th class="px-4 py-3 text-start font-semibold">{{ t('Transaction') }}</th>
+                                    <th class="px-4 py-3 text-start font-semibold">{{ t('Debit') }}</th>
+                                    <th class="px-4 py-3 text-start font-semibold">{{ t('Credit') }}</th>
+                                    <th class="px-4 py-3 text-start font-semibold">{{ t('Amount') }}</th>
+                                    <th class="px-4 py-3 text-start font-semibold">{{ t('Currency') }}</th>
+                                    <th class="px-4 py-3 text-start font-semibold">{{ t('Reference') }}</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100 bg-white">
@@ -622,7 +626,7 @@ onBeforeUnmount(() => {
                                     <td class="whitespace-nowrap px-4 py-3 font-medium text-slate-950">#{{ entry.transaction_id }} / {{ formatValueLabel(entry.type) }}</td>
                                     <td class="whitespace-nowrap px-4 py-3">{{ entry.debit_account }}</td>
                                     <td class="whitespace-nowrap px-4 py-3">{{ entry.credit_account }}</td>
-                                    <td class="whitespace-nowrap px-4 py-3">{{ entry.amount }}</td>
+                                    <td class="whitespace-nowrap px-4 py-3">{{ money(entry.amount, entry.currency) }}</td>
                                     <td class="whitespace-nowrap px-4 py-3">{{ entry.currency }}</td>
                                     <td class="whitespace-nowrap px-4 py-3">{{ formatValueLabel(entry.reference_type) }} #{{ entry.reference_id }}</td>
                                 </tr>
@@ -636,27 +640,27 @@ onBeforeUnmount(() => {
                     </div>
 
                     <div class="border-b border-slate-200 px-5 py-4">
-                        <h2 class="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Latest Transactions') }}</h2>
+                        <h2 class="text-sm font-semibold text-slate-500">{{ t('Latest Transactions') }}</h2>
                     </div>
 
                     <div class="overflow-x-auto">
                         <table class="min-w-full divide-y divide-slate-200 text-sm text-slate-700">
-                            <thead class="bg-slate-50 text-xs uppercase tracking-[0.18em] text-slate-500">
+                            <thead class="bg-slate-50 text-xs  text-slate-500">
                                 <tr>
-                                    <th class="px-4 py-3 text-left font-semibold">{{ t('ID') }}</th>
-                                    <th class="px-4 py-3 text-left font-semibold">{{ t('Type') }}</th>
-                                    <th class="px-4 py-3 text-left font-semibold">{{ t('Amount') }}</th>
-                                    <th class="px-4 py-3 text-left font-semibold">{{ t('Currency') }}</th>
-                                    <th class="px-4 py-3 text-left font-semibold">{{ t('Source') }}</th>
-                                    <th class="px-4 py-3 text-left font-semibold">{{ t('Order ID') }}</th>
-                                    <th class="px-4 py-3 text-left font-semibold">{{ t('Created At') }}</th>
+                                    <th class="px-4 py-3 text-start font-semibold">{{ t('ID') }}</th>
+                                    <th class="px-4 py-3 text-start font-semibold">{{ t('Type') }}</th>
+                                    <th class="px-4 py-3 text-start font-semibold">{{ t('Amount') }}</th>
+                                    <th class="px-4 py-3 text-start font-semibold">{{ t('Currency') }}</th>
+                                    <th class="px-4 py-3 text-start font-semibold">{{ t('Source') }}</th>
+                                    <th class="px-4 py-3 text-start font-semibold">{{ t('Order ID') }}</th>
+                                    <th class="px-4 py-3 text-start font-semibold">{{ t('Created At') }}</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100 bg-white">
                                 <tr v-for="transaction in dashboard.activity.latest_transactions" :key="transaction.id" class="align-top">
                                     <td class="whitespace-nowrap px-4 py-3 font-medium text-slate-950">{{ transaction.id }}</td>
                                     <td class="whitespace-nowrap px-4 py-3">{{ formatValueLabel(transaction.type) }}</td>
-                                    <td class="whitespace-nowrap px-4 py-3">{{ transaction.amount }}</td>
+                                    <td class="whitespace-nowrap px-4 py-3">{{ money(transaction.amount, transaction.currency) }}</td>
                                     <td class="whitespace-nowrap px-4 py-3">{{ transaction.currency }}</td>
                                     <td class="whitespace-nowrap px-4 py-3">{{ formatValueLabel(transaction.source) }}</td>
                                     <td class="whitespace-nowrap px-4 py-3">{{ transaction.order_id ?? t('—') }}</td>

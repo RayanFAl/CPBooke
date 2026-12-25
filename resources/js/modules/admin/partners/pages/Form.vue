@@ -32,7 +32,7 @@ const submit = () => {
 <template>
     <AdminLayout
         :title="isEdit ? 'Edit partner' : 'Add partner'"
-        description="Partners receive order and refund webhooks and can call the Partner API with API keys."
+        description="A partner can receive order updates and call the partner API with a key."
     >
         <Head :title="isEdit ? t('Edit partner') : t('Add partner')" />
 
@@ -46,7 +46,7 @@ const submit = () => {
 
                 <div>
                     <label class="mb-1.5 block text-sm font-medium">{{ t('Slug') }}</label>
-                    <input v-model="form.slug" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" :placeholder="t('Optional — auto from name')">
+                    <input v-model="form.slug" type="text" dir="ltr" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" :placeholder="t('Optional — auto from name')">
                     <p v-if="form.errors.slug" class="mt-1 text-sm text-rose-600">{{ form.errors.slug }}</p>
                 </div>
 
@@ -60,7 +60,7 @@ const submit = () => {
                     </div>
                     <div>
                         <label class="mb-1.5 block text-sm font-medium">{{ t('Contact email') }}</label>
-                        <input v-model="form.contact_email" type="email" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+                        <input v-model="form.contact_email" type="email" dir="ltr" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
                         <p v-if="form.errors.contact_email" class="mt-1 text-sm text-rose-600">{{ form.errors.contact_email }}</p>
                     </div>
                 </div>
@@ -71,7 +71,7 @@ const submit = () => {
                 </div>
 
                 <div class="flex justify-end">
-                    <button type="submit" class="rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800" :disabled="form.processing">
+                    <button type="submit" class="rounded-xl bg-[#2f6db8] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#255991]" :disabled="form.processing">
                         {{ isEdit ? t('Save') : t('Create partner') }}
                     </button>
                 </div>

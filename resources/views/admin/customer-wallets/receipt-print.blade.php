@@ -3,11 +3,13 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="preconnect" href="https://fonts.bunny.net">
+    <link href="https://fonts.bunny.net/css?family=ibm-plex-sans:400,500,600,700|ibm-plex-sans-arabic:400,500,600,700&display=swap" rel="stylesheet">
     <title>Wallet Receipt · #{{ $transaction['id'] }}</title>
     <style>
         :root {
             color-scheme: light;
-            font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+            font-family: "IBM Plex Sans", "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
             color: #0f172a;
         }
 
@@ -219,7 +221,7 @@
         @if ($transaction['reason_label'])
             <div class="row">
                 <span>Reason <span class="ar">السبب</span></span>
-                <b>{{ $transaction['reason_label'] }}</b>
+                <b>{{ $transaction['reason_label_ar'] ?? $transaction['reason_label'] }} · {{ $transaction['reason_label'] }}</b>
             </div>
         @endif
         @if ($transaction['note'])

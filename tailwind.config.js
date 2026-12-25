@@ -21,18 +21,18 @@ export default {
     theme: {
         extend: {
             fontFamily: {
-                sans: ['Figtree', ...defaultTheme.fontFamily.sans],
-                ar: ['IBM Plex Sans Arabic', 'Segoe UI', 'Tahoma', ...defaultTheme.fontFamily.sans],
+                sans: ['IBM Plex Sans', 'IBM Plex Sans Arabic', ...defaultTheme.fontFamily.sans],
+                ar: ['IBM Plex Sans Arabic', 'IBM Plex Sans', 'Segoe UI', 'Tahoma', ...defaultTheme.fontFamily.sans],
             },
             colors: {
                 brand: {
-                    DEFAULT: '#0891b2',
-                    50: '#ecfeff',
-                    100: '#cffafe',
-                    400: '#22d3ee',
-                    600: '#0891b2',
-                    700: '#0e7490',
-                    800: '#155e75',
+                    DEFAULT: '#2f6db8',
+                    50: '#eef4fb',
+                    100: '#d9e6f5',
+                    400: '#5b93d1',
+                    600: '#2f6db8',
+                    700: '#255991',
+                    800: '#1d4673',
                 },
                 surface: {
                     page: '#f1f5f9',

@@ -8,8 +8,8 @@
     @endphp
 
     @if(!empty($headline))
-        <h1 dir="{{ $dirValue }}" style="margin:0 0 16px;direction:{{ $dirValue }};text-align:{{ $alignStart }};font-size:22px;font-weight:700;line-height:1.45;color:{{ $colors['textPrimary'] }};unicode-bidi:plaintext;">
-            {{ $headline }}
+        <h1 dir="{{ $dirValue }}" style="margin:0 0 16px;direction:{{ $dirValue }};text-align:{{ $alignStart }};font-size:22px;font-weight:700;line-height:1.45;color:{{ $colors['textPrimary'] }};unicode-bidi:embed;">
+            {!! $headlineHtml ?? e($headline) !!}
         </h1>
     @endif
 

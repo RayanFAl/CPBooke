@@ -3,9 +3,11 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="preconnect" href="https://fonts.bunny.net">
+    <link href="https://fonts.bunny.net/css?family=ibm-plex-sans:400,500,600,700|ibm-plex-sans-arabic:400,500,600,700&display=swap" rel="stylesheet">
     <title>Provider Profile · {{ $supplier['name'] }}</title>
     <style>
-        :root { color-scheme: light; font-family: "Segoe UI", Tahoma, Arial, sans-serif; color: #0f172a; }
+        :root { color-scheme: light; font-family: "IBM Plex Sans", "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif; color: #0f172a; line-height: 1.55; }
         body { margin: 0; padding: 32px; background: #e2e8f0; }
         .sheet { max-width: 820px; margin: 0 auto; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 28px; }
         .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }

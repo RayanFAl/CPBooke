@@ -269,6 +269,7 @@ class CustomerAccountDeletionService
         $userId = $user->id;
         $email = (string) $user->email;
         $displayName = (string) ($user->full_name ?: $user->name ?: 'Customer');
+        $mailLocale = is_string($user->preferred_locale ?? null) ? $user->preferred_locale : null;
 
         DB::transaction(function () use ($user, $userId, $mode): void {
             $this->revokeAccess($user);
@@ -303,7 +304,7 @@ class CustomerAccountDeletionService
             );
         });
 
-        $this->notifyCompleted($email, $displayName, $mode);
+        $this->notifyCompleted($email, $displayName, $mode, $mailLocale);
 
         $tombstone = User::withTrashed()->findOrFail($userId);
 
@@ -463,7 +464,7 @@ class CustomerAccountDeletionService
         }
     }
 
-    private function notifyCompleted(string $email, string $displayName, string $mode): void
+    private function notifyCompleted(string $email, string $displayName, string $mode, ?string $mailLocale = null): void
     {
         if ($email === '' || str_ends_with($email, '@account.invalid')) {
             return;
@@ -471,7 +472,7 @@ class CustomerAccountDeletionService
 
         try {
             Notification::route('mail', $email)
-                ->notify(new AccountDeletionCompletedNotification($displayName, $mode));
+                ->notify(new AccountDeletionCompletedNotification($displayName, $mode, $mailLocale));
         } catch (Throwable $exception) {
             Log::warning('Account deletion completed notification failed', [
                 'email' => $email,

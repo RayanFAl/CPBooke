@@ -4,6 +4,7 @@ import AdminButton from '../../components/AdminButton.vue';
 import AdminInput from '../../components/AdminInput.vue';
 import AdminLayout from '../../layouts/AdminLayout.vue';
 import AdminModal from '../../components/AdminModal.vue';
+import AdminSelect from '../../components/AdminSelect.vue';
 import AdminTextarea from '../../components/AdminTextarea.vue';
 import RoleBadge from '../components/RoleBadge.vue';
 import SystemTimeline from '../../components/SystemTimeline.vue';
@@ -13,6 +14,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useAdminLocale } from '../../composables/useAdminLocale';
 import { usePlatformCurrency } from '../../composables/usePlatformCurrency';
 import { useAdminConfirm } from '../../composables/useAdminConfirm';
+import { permissionLabel } from '../permissionLabels';
 
 const props = defineProps({
     user: {
@@ -150,9 +152,48 @@ const showDepositModal = ref(false);
 const depositCurrency = ref(String(defaultCurrency.value || 'LYD').toUpperCase());
 const depositForm = useForm({
     amount: '',
+    reason: '',
     note: '',
     currency: String(defaultCurrency.value || 'LYD').toUpperCase(),
 });
+
+const depositReasons = [
+    { value: 'cash_received', label: 'Cash received' },
+    { value: 'bank_transfer', label: 'Bank transfer' },
+    { value: 'compensation', label: 'Compensation' },
+    { value: 'promotional', label: 'Promotional credit' },
+    { value: 'correction', label: 'Balance correction' },
+    { value: 'other', label: 'Other' },
+];
+
+const walletReasonLabels = {
+    cash_received: 'Cash received',
+    bank_transfer: 'Bank transfer',
+    compensation: 'Compensation',
+    promotional: 'Promotional credit',
+    correction: 'Balance correction',
+    other: 'Other',
+};
+
+const walletTransactionLabel = (transaction) => {
+    const parts = [];
+
+    if (transaction.reason && walletReasonLabels[transaction.reason]) {
+        parts.push(t(walletReasonLabels[transaction.reason]));
+    }
+
+    if (transaction.note) {
+        parts.push(transaction.note);
+    } else if (transaction.description && !String(transaction.description).includes('to Customer Wallet')) {
+        parts.push(transaction.description);
+    }
+
+    if (parts.length) {
+        return parts.join(' · ');
+    }
+
+    return formatValueLabel(transaction.type);
+};
 
 const supportedDepositCurrencies = computed(() => {
     const fromCrm = crm.value.supported_currencies ?? [];
@@ -183,10 +224,25 @@ watch(
     { immediate: true },
 );
 
-const formatWalletMoney = (amount, currency = 'LYD') => new Intl.NumberFormat(locale.value, {
-    style: 'currency',
-    currency,
-}).format(Number(amount ?? 0));
+const formatWalletMoney = (amount, currency = 'LYD') => {
+    const code = currency || 'LYD';
+    const formatted = new Intl.NumberFormat(locale.value === 'ar' ? 'ar' : 'en', {
+        minimumFractionDigits: code === 'LYD' ? 3 : 2,
+        maximumFractionDigits: code === 'LYD' ? 3 : 2,
+    }).format(Number(amount ?? 0));
+
+    if (code === 'LYD') {
+        return isolateMoney(locale.value === 'ar' ? `${formatted} د.ل` : `LYD ${formatted}`);
+    }
+
+    if (code === 'USD') {
+        return isolateMoney(locale.value === 'ar' ? `${formatted} $` : `$${formatted}`);
+    }
+
+    return isolateMoney(`${formatted} ${code}`);
+};
+
+const isolateMoney = (value) => `\u2066${value}\u2069`;
 
 const primaryWalletBalanceLabel = computed(() => {
     if (!selectedWallet.value) {
@@ -347,18 +403,17 @@ const syncTabFromHash = () => {
     activeTab.value = normalizeTab(window.location.hash.replace('#', ''));
 };
 
-const walletBalanceLabel = computed(() => {
+const walletBalanceLabel = computed(() => primaryWalletBalanceLabel.value);
+
+const orderPaymentsLabel = computed(() => {
     const balance = props.user.financial_summary?.wallet_balance;
     const currency = props.user.financial_summary?.currency || defaultCurrency.value;
 
     if (balance === null || balance === undefined) {
-        return t('Not available');
+        return formatWalletMoney(0, currency);
     }
 
-    return new Intl.NumberFormat(locale.value, {
-        style: 'currency',
-        currency,
-    }).format(Number(balance));
+    return formatWalletMoney(balance, currency);
 });
 
 const startAddMoney = (walletId = null, currency = null) => {
@@ -389,6 +444,7 @@ const startAddMoney = (walletId = null, currency = null) => {
     depositCurrency.value = chosenCurrency;
     depositForm.currency = chosenCurrency;
     depositForm.amount = '';
+    depositForm.reason = '';
     depositForm.note = '';
     showDepositModal.value = true;
 };
@@ -401,10 +457,32 @@ const submitFirstDeposit = async () => {
     const amount = Number(depositForm.amount);
 
     if (!Number.isFinite(amount) || amount <= 0) {
+        depositForm.setError('amount', t('Enter an amount greater than zero.'));
         return;
     }
 
+    depositForm.clearErrors('amount');
     depositForm.currency = depositCurrency.value;
+
+    const accepted = await confirm({
+        title: 'Confirm wallet top-up',
+        message: [
+            t(':admin will add :amount to this customer wallet as a recorded transaction.', {
+                admin: page.props.auth?.user?.full_name || page.props.auth?.user?.name || t('Admin'),
+                amount: formatWalletMoney(amount, depositCurrency.value),
+            }),
+            `${t('Wallet')}: ${depositCurrency.value}`,
+            t('This will create the wallet for this currency on first deposit.'),
+        ].join('\n'),
+        confirmLabel: t('Record top-up'),
+        cancelLabel: t('Cancel'),
+        variant: 'primary',
+    });
+
+    if (!accepted) {
+        return;
+    }
+
     depositForm.post(route('admin.users.customer-wallet.deposit', props.user.id), {
         preserveScroll: true,
         onSuccess: () => {
@@ -497,10 +575,10 @@ const conversationStateLabel = (value) => {
 };
 
 const bubbleTone = (senderType) => (senderType === 'user'
-    ? 'bg-slate-950 text-white'
+    ? 'bg-[#2f6db8] text-white'
     : 'border border-slate-200 bg-slate-50 text-slate-900');
 
-const metaTone = (senderType) => (senderType === 'user' ? 'text-slate-300' : 'text-slate-500');
+const metaTone = (senderType) => (senderType === 'user' ? 'text-blue-100' : 'text-slate-500');
 
 const toggleStatus = async () => {
     const actionLabel = props.user.is_active ? t('deactivate') : t('activate');
@@ -581,9 +659,9 @@ onBeforeUnmount(() => {
                     <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                         <div class="flex flex-wrap items-center gap-2">
                             <UserStatusBadge :active="user.is_active" />
-                            <AccountTypeBadge :account-type="user.account_type" />
+                            <AccountTypeBadge v-if="isCustomerProfile" :account-type="user.account_type" />
                             <RoleBadge v-if="!isCustomerProfile" :role="user.role" />
-                            <span class="text-sm text-slate-500">{{ user.email }}</span>
+                            <span class="text-sm text-slate-500" dir="ltr">{{ user.email }}</span>
                         </div>
 
                         <div class="flex flex-wrap items-center gap-2">
@@ -596,14 +674,14 @@ onBeforeUnmount(() => {
                             <Link
                                 v-if="canUpdateUsers && !isCustomerProfile"
                                 :href="route('admin.users.edit', user.id)"
-                                class="rounded-xl bg-slate-950 px-3.5 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800"
+                                class="rounded-xl bg-[#2f6db8] px-3.5 py-2.5 text-sm font-medium text-white transition hover:bg-[#255991]"
                             >
                                 {{ t('Edit user') }}
                             </Link>
                             <Link
                                 v-if="canUpdateUsers && isCustomerProfile"
                                 :href="route('admin.customers.edit', user.id)"
-                                class="rounded-xl bg-slate-950 px-3.5 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800"
+                                class="rounded-xl bg-[#2f6db8] px-3.5 py-2.5 text-sm font-medium text-white transition hover:bg-[#255991]"
                             >
                                 {{ t('Edit identity') }}
                             </Link>
@@ -653,7 +731,7 @@ onBeforeUnmount(() => {
                                 : 'border-slate-200 bg-slate-50 hover:bg-white'"
                             @click="changeTab(metric.id)"
                         >
-                            <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">{{ metric.label }}</p>
+                            <p class="text-[11px] font-semibold  text-slate-500">{{ metric.label }}</p>
                             <p class="mt-1 text-xl font-semibold tabular-nums text-slate-950">{{ metric.value }}</p>
                         </button>
                     </div>
@@ -666,7 +744,7 @@ onBeforeUnmount(() => {
                             :key="tab.id"
                             type="button"
                             class="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-medium transition"
-                            :class="activeTab === tab.id ? 'bg-slate-950 text-white shadow-sm' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'"
+                            :class="activeTab === tab.id ? 'bg-[#2f6db8] text-white shadow-sm' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'"
                             @click="changeTab(tab.id)"
                         >
                             <span>{{ tab.label }}</span>
@@ -683,7 +761,7 @@ onBeforeUnmount(() => {
                             <button
                                 type="button"
                                 class="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-medium transition"
-                                :class="isMoreTabActive || showMoreTabs ? 'bg-slate-950 text-white shadow-sm' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'"
+                                :class="isMoreTabActive || showMoreTabs ? 'bg-[#2f6db8] text-white shadow-sm' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'"
                                 @click="showMoreTabs = !showMoreTabs; showAccountMenu = false"
                             >
                                 {{ t('More') }}
@@ -729,11 +807,11 @@ onBeforeUnmount(() => {
                         </div>
                         <div>
                             <dt class="text-xs font-medium text-slate-500">{{ t('Email') }}</dt>
-                            <dd class="mt-1 break-all text-sm text-slate-900">{{ user.email }}</dd>
+                            <dd class="mt-1 break-all text-sm text-slate-900" dir="ltr">{{ user.email }}</dd>
                         </div>
                         <div>
                             <dt class="text-xs font-medium text-slate-500">{{ t('Phone') }}</dt>
-                            <dd class="mt-1 text-sm text-slate-900">{{ user.phone || '—' }}</dd>
+                            <dd class="mt-1 text-sm text-slate-900" dir="ltr">{{ user.phone || '—' }}</dd>
                         </div>
                         <div v-if="!isCustomerProfile">
                             <dt class="text-xs font-medium text-slate-500">{{ t('Role') }}</dt>
@@ -788,30 +866,17 @@ onBeforeUnmount(() => {
                                 <button
                                     v-if="canDepositToWallet"
                                     type="button"
-                                    class="group relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 transition hover:bg-emerald-100"
-                                    :aria-label="t('Deposit')"
+                                    class="inline-flex h-9 items-center rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100"
                                     @click="startAddMoney(selectedWallet?.id)"
                                 >
-                                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12M6 12h12" />
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                    </svg>
-                                    <span class="pointer-events-none absolute -bottom-9 start-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-950 px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition group-hover:opacity-100 rtl:translate-x-1/2">
-                                        {{ t('Deposit') }}{{ selectedWallet ? ` (${selectedWallet.currency})` : '' }}
-                                    </span>
+                                    {{ t('Add money') }}{{ selectedWallet ? ` · ${selectedWallet.currency}` : '' }}
                                 </button>
                                 <Link
                                     v-if="canViewCustomerWallets && selectedWallet"
                                     :href="route('admin.customer-wallets.show', selectedWallet.id)"
-                                    class="group relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50"
-                                    :aria-label="t('View ledger')"
+                                    class="inline-flex h-9 items-center rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
                                 >
-                                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10" />
-                                    </svg>
-                                    <span class="pointer-events-none absolute -bottom-9 start-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-950 px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition group-hover:opacity-100 rtl:translate-x-1/2">
-                                        {{ t('View ledger') }}
-                                    </span>
+                                    {{ t('View ledger') }}
                                 </Link>
                             </div>
                         </div>
@@ -823,7 +888,7 @@ onBeforeUnmount(() => {
                                 type="button"
                                 class="rounded-lg px-2.5 py-1 text-xs font-semibold transition"
                                 :class="selectedWallet?.id === wallet.id
-                                    ? 'bg-slate-950 text-white'
+                                    ? 'bg-[#2f6db8] text-white'
                                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200'"
                                 @click="selectedWalletCurrency = wallet.currency"
                             >
@@ -910,7 +975,7 @@ onBeforeUnmount(() => {
 
                 <div class="hidden overflow-x-auto md:block">
                     <table class="admin-data-table min-w-full divide-y divide-slate-200 text-sm">
-                        <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        <thead class="bg-slate-50 text-xs font-semibold  text-slate-500">
                             <tr>
                                 <th class="px-4 py-3">{{ t('Reference') }}</th>
                                 <th class="px-4 py-3">{{ t('Service') }}</th>
@@ -983,30 +1048,17 @@ onBeforeUnmount(() => {
                                 <button
                                     v-if="canManageCustomerWallets"
                                     type="button"
-                                    class="group relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 transition hover:bg-emerald-100"
-                                    :aria-label="t('Deposit')"
+                                    class="inline-flex h-10 items-center rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100"
                                     @click="startAddMoney(wallet.id)"
                                 >
-                                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12M6 12h12" />
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                    </svg>
-                                    <span class="pointer-events-none absolute -bottom-9 start-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-950 px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition group-hover:opacity-100 rtl:translate-x-1/2">
-                                        {{ t('Deposit') }}
-                                    </span>
+                                    {{ t('Add money') }}
                                 </button>
                                 <Link
                                     v-if="canViewCustomerWallets"
                                     :href="route('admin.customer-wallets.show', wallet.id)"
-                                    class="group relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50"
-                                    :aria-label="t('View ledger')"
+                                    class="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
                                 >
-                                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10" />
-                                    </svg>
-                                    <span class="pointer-events-none absolute -bottom-9 start-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-950 px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition group-hover:opacity-100 rtl:translate-x-1/2">
-                                        {{ t('View ledger') }}
-                                    </span>
+                                    {{ t('View ledger') }}
                                 </Link>
                             </div>
                         </div>
@@ -1016,9 +1068,9 @@ onBeforeUnmount(() => {
                                 :key="transaction.id"
                                 class="flex flex-wrap items-center justify-between gap-3 text-sm"
                             >
-                                <p class="min-w-0 truncate text-slate-700">{{ transaction.summary || formatValueLabel(transaction.type) }}</p>
+                                <p class="min-w-0 truncate text-slate-700">{{ walletTransactionLabel(transaction) }}</p>
                                 <div class="flex shrink-0 items-center gap-3">
-                                    <span class="tabular-nums font-medium text-slate-950">{{ transaction.signed_amount }} {{ transaction.currency }}</span>
+                                    <span class="tabular-nums font-medium text-slate-950">{{ formatWalletMoney(transaction.signed_amount, transaction.currency) }}</span>
                                     <span class="text-xs text-slate-400">{{ formatDateTime(transaction.created_at) }}</span>
                                 </div>
                             </div>
@@ -1038,7 +1090,7 @@ onBeforeUnmount(() => {
                             type="button"
                             class="rounded-lg px-2.5 py-1 text-xs font-semibold transition"
                             :class="depositCurrency === code
-                                ? 'bg-slate-950 text-white'
+                                ? 'bg-[#2f6db8] text-white'
                                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'"
                             @click="depositCurrency = code"
                         >
@@ -1058,7 +1110,7 @@ onBeforeUnmount(() => {
                     <div class="flex flex-wrap items-end justify-between gap-3">
                         <div>
                             <h3 class="text-base font-semibold text-slate-950">{{ t('Financial transactions') }}</h3>
-                            <p class="mt-1 text-sm text-slate-500">{{ t('Order payments total') }}: <span class="font-semibold text-slate-900">{{ walletBalanceLabel }}</span></p>
+                            <p class="mt-1 text-sm text-slate-500">{{ t('Order payments total') }}: <span class="font-semibold text-slate-900">{{ orderPaymentsLabel }}</span></p>
                         </div>
                     </div>
                     <div class="mt-4 space-y-2">
@@ -1085,7 +1137,7 @@ onBeforeUnmount(() => {
                         :key="filter.id"
                         type="button"
                         class="rounded-full px-4 py-2 text-sm font-medium transition"
-                        :class="activityFilter === filter.id ? 'bg-slate-950 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'"
+                        :class="activityFilter === filter.id ? 'bg-[#2f6db8] text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'"
                         @click="activityFilter = filter.id"
                     >
                         {{ filter.label }}
@@ -1112,7 +1164,7 @@ onBeforeUnmount(() => {
                             <div class="flex flex-wrap items-start justify-between gap-4">
                                 <div>
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-700">
+                                        <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold  text-slate-700">
                                             {{ formatValueLabel(search.product_type || 'flight') }}
                                         </span>
                                         <p class="font-medium text-slate-900">{{ search.summary || search.route }}</p>
@@ -1124,11 +1176,11 @@ onBeforeUnmount(() => {
                                         <span v-if="search.search_count > 1"> · ×{{ search.search_count }}</span>
                                     </p>
                                 </div>
-                                <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-slate-700">
+                                <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold  text-slate-700">
                                     {{ formatValueLabel(search.status) }}
                                 </span>
                             </div>
-                            <p class="mt-3 text-xs uppercase tracking-[0.16em] text-slate-500">{{ formatDateTime(search.last_searched_at) }}</p>
+                            <p class="mt-3 text-xs  text-slate-500">{{ formatDateTime(search.last_searched_at) }}</p>
                         </div>
                         <p v-if="crm.searches.length === 0" class="text-sm text-slate-500">{{ t('No searches recorded for this customer yet.') }}</p>
                     </div>
@@ -1148,11 +1200,11 @@ onBeforeUnmount(() => {
                                         <p class="font-medium text-slate-900">{{ alert.route }}</p>
                                         <p class="mt-2 text-sm text-slate-600">{{ t('Target') }}: {{ alert.target_price }} {{ alert.currency }}</p>
                                     </div>
-                                    <span class="rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em]" :class="alert.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'">
+                                    <span class="rounded-full px-3 py-1 text-xs font-semibold " :class="alert.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'">
                                         {{ alert.is_active ? t('Active') : t('Inactive') }}
                                     </span>
                                 </div>
-                                <p class="mt-3 text-xs uppercase tracking-[0.16em] text-slate-500">
+                                <p class="mt-3 text-xs  text-slate-500">
                                     {{ alert.last_triggered_at ? t('Last hit :date', { date: formatDateTime(alert.last_triggered_at) }) : t('Not triggered yet') }}
                                 </p>
                             </div>
@@ -1170,7 +1222,7 @@ onBeforeUnmount(() => {
                             >
                                 <p class="font-medium text-slate-900">{{ formatValueLabel(log.intent || log.mode || 'AI') }}</p>
                                 <p class="mt-2 text-sm text-slate-600">{{ log.message || t('No prompt stored.') }}</p>
-                                <p class="mt-3 text-xs uppercase tracking-[0.16em] text-slate-500">{{ formatDateTime(log.created_at) }}</p>
+                                <p class="mt-3 text-xs  text-slate-500">{{ formatDateTime(log.created_at) }}</p>
                             </div>
                             <p v-if="crm.ai_searches.length === 0" class="text-sm text-slate-500">{{ t('No AI travel searches recorded yet.') }}</p>
                         </div>
@@ -1193,11 +1245,11 @@ onBeforeUnmount(() => {
                                     <p class="font-medium text-slate-900">{{ notification.title || formatValueLabel(notification.template_code) }}</p>
                                     <p class="mt-2 text-sm text-slate-600">{{ notification.message }}</p>
                                 </div>
-                                <span class="rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em]" :class="notification.is_unread ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'">
+                                <span class="rounded-full px-3 py-1 text-xs font-semibold " :class="notification.is_unread ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'">
                                     {{ notification.is_unread ? t('Unread') : t('Read') }}
                                 </span>
                             </div>
-                            <p class="mt-3 text-xs uppercase tracking-[0.16em] text-slate-500">
+                            <p class="mt-3 text-xs  text-slate-500">
                                 {{ formatValueLabel(notification.category) }} · {{ formatDateTime(notification.created_at) }}
                             </p>
                         </div>
@@ -1219,11 +1271,11 @@ onBeforeUnmount(() => {
                                     <p class="font-medium text-slate-900">{{ formatValueLabel(log.template_code) }}</p>
                                     <p class="mt-2 text-sm text-slate-600">{{ formatValueLabel(log.channel) }} · {{ log.subject || t('No subject') }}</p>
                                 </div>
-                                <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-slate-700">
+                                <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold  text-slate-700">
                                     {{ formatValueLabel(log.status) }}
                                 </span>
                             </div>
-                            <p class="mt-3 text-xs uppercase tracking-[0.16em] text-slate-500">{{ formatDateTime(log.sent_at || log.created_at) }}</p>
+                            <p class="mt-3 text-xs  text-slate-500">{{ formatDateTime(log.sent_at || log.created_at) }}</p>
                         </div>
                         <p v-if="crm.notification_logs.length === 0" class="text-sm text-slate-500">{{ t('No delivery attempts recorded yet.') }}</p>
                     </div>
@@ -1235,11 +1287,11 @@ onBeforeUnmount(() => {
                     <h3 class="text-lg font-semibold text-slate-950">{{ t('Sign-ins') }}</h3>
                     <div class="mt-5 grid gap-4 sm:grid-cols-2">
                         <div class="rounded-2xl bg-slate-50 p-4">
-                            <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Login count') }}</p>
+                            <p class="text-xs font-semibold  text-slate-500">{{ t('Login count') }}</p>
                             <p class="mt-2 text-2xl font-semibold text-slate-950">{{ crm.stats.login_count }}</p>
                         </div>
                         <div class="rounded-2xl bg-slate-50 p-4">
-                            <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Last login') }}</p>
+                            <p class="text-xs font-semibold  text-slate-500">{{ t('Last login') }}</p>
                             <p class="mt-2 text-sm font-medium text-slate-950">{{ formatDateTime(user.last_login_at) }}</p>
                         </div>
                     </div>
@@ -1254,7 +1306,7 @@ onBeforeUnmount(() => {
                                     <p class="font-medium text-slate-900">{{ session.device_name || t('Unknown device') }}</p>
                                     <p class="mt-2 text-sm text-slate-600">{{ session.revoked_at ? t('Revoked') : t('Active or expired') }}</p>
                                 </div>
-                                <p class="text-xs uppercase tracking-[0.16em] text-slate-500">{{ formatDateTime(session.created_at) }}</p>
+                                <p class="text-xs  text-slate-500">{{ formatDateTime(session.created_at) }}</p>
                             </div>
                         </div>
                         <p v-if="crm.session_history.length === 0" class="text-sm text-slate-500">{{ t('No session history recorded yet.') }}</p>
@@ -1300,14 +1352,14 @@ onBeforeUnmount(() => {
                                             · {{ t('Version code') }} {{ device.app_version_code ?? t('Unknown') }}
                                         </p>
                                     </div>
-                                    <span class="rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em]" :class="device.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'">
+                                    <span class="rounded-full px-3 py-1 text-xs font-semibold " :class="device.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'">
                                         {{ device.is_active ? t('Active') : t('Inactive') }}
                                     </span>
                                 </div>
                                 <p class="mt-3 text-sm" :class="updatePushStatusClass(device.update_push_status)">
                                     {{ updatePushStatusLabel(device.update_push_status) }}
                                 </p>
-                                <p class="mt-2 text-xs uppercase tracking-[0.16em] text-slate-500">{{ t('Last seen') }}: {{ formatDateTime(device.last_seen_at) }}</p>
+                                <p class="mt-2 text-xs  text-slate-500">{{ t('Last seen') }}: {{ formatDateTime(device.last_seen_at) }}</p>
                             </div>
                             <p v-if="crm.devices.length === 0" class="text-sm text-slate-500">{{ t('No push devices registered.') }}</p>
                         </div>
@@ -1324,7 +1376,7 @@ onBeforeUnmount(() => {
                             v-for="passenger in crm.saved_passengers"
                             :key="passenger.id"
                             type="button"
-                            class="w-full rounded-2xl border border-slate-200 p-4 text-left transition hover:border-slate-300 hover:bg-slate-50"
+                            class="w-full rounded-2xl border border-slate-200 p-4 text-start transition hover:border-slate-300 hover:bg-slate-50"
                             @click="togglePassenger(passenger.id)"
                         >
                             <div class="flex flex-wrap items-start justify-between gap-4">
@@ -1337,7 +1389,7 @@ onBeforeUnmount(() => {
                                     </p>
                                 </div>
                                 <div class="flex items-center gap-2">
-                                    <span v-if="passenger.is_default" class="rounded-full bg-[#2f6db8]/5 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-[#2f6db8]">{{ t('Default') }}</span>
+                                    <span v-if="passenger.is_default" class="rounded-full bg-[#2f6db8]/5 px-3 py-1 text-xs font-semibold  text-[#2f6db8]">{{ t('Default') }}</span>
                                     <span class="text-xs font-medium text-slate-500">
                                         {{ expandedPassengerId === passenger.id ? t('Hide') : t('View details') }}
                                     </span>
@@ -1350,73 +1402,73 @@ onBeforeUnmount(() => {
                                 @click.stop
                             >
                                 <div>
-                                    <p class="text-xs uppercase tracking-[0.16em] text-slate-400">{{ t('First name') }}</p>
+                                    <p class="text-xs  text-slate-400">{{ t('First name') }}</p>
                                     <p class="mt-1">{{ passenger.first_name || '—' }}</p>
                                 </div>
                                 <div>
-                                    <p class="text-xs uppercase tracking-[0.16em] text-slate-400">{{ t('Last name') }}</p>
+                                    <p class="text-xs  text-slate-400">{{ t('Last name') }}</p>
                                     <p class="mt-1">{{ passenger.last_name || '—' }}</p>
                                 </div>
                                 <div>
-                                    <p class="text-xs uppercase tracking-[0.16em] text-slate-400">{{ t('Gender') }}</p>
+                                    <p class="text-xs  text-slate-400">{{ t('Gender') }}</p>
                                     <p class="mt-1">{{ formatPassengerGender(passenger.gender) }}</p>
                                 </div>
                                 <div>
-                                    <p class="text-xs uppercase tracking-[0.16em] text-slate-400">{{ t('Date of birth') }}</p>
+                                    <p class="text-xs  text-slate-400">{{ t('Date of birth') }}</p>
                                     <p class="mt-1">{{ passenger.date_of_birth || '—' }}</p>
                                 </div>
                                 <div>
-                                    <p class="text-xs uppercase tracking-[0.16em] text-slate-400">{{ t('Nationality') }}</p>
+                                    <p class="text-xs  text-slate-400">{{ t('Nationality') }}</p>
                                     <p class="mt-1">{{ passenger.nationality || '—' }}</p>
                                 </div>
                                 <div>
-                                    <p class="text-xs uppercase tracking-[0.16em] text-slate-400">{{ t('Country of residence') }}</p>
+                                    <p class="text-xs  text-slate-400">{{ t('Country of residence') }}</p>
                                     <p class="mt-1">{{ passenger.country_of_residence || '—' }}</p>
                                 </div>
                                 <div>
-                                    <p class="text-xs uppercase tracking-[0.16em] text-slate-400">{{ t('Document type') }}</p>
+                                    <p class="text-xs  text-slate-400">{{ t('Document type') }}</p>
                                     <p class="mt-1">{{ passenger.document_type ? formatValueLabel(passenger.document_type) : '—' }}</p>
                                 </div>
                                 <div>
-                                    <p class="text-xs uppercase tracking-[0.16em] text-slate-400">{{ t('Passport number') }}</p>
+                                    <p class="text-xs  text-slate-400">{{ t('Passport number') }}</p>
                                     <p class="mt-1 font-mono tracking-wide">{{ passenger.passport_number_masked || '—' }}</p>
                                 </div>
                                 <div>
-                                    <p class="text-xs uppercase tracking-[0.16em] text-slate-400">{{ t('Issue country') }}</p>
+                                    <p class="text-xs  text-slate-400">{{ t('Issue country') }}</p>
                                     <p class="mt-1">{{ passenger.passport_issue_country || '—' }}</p>
                                 </div>
                                 <div>
-                                    <p class="text-xs uppercase tracking-[0.16em] text-slate-400">{{ t('Issue date') }}</p>
+                                    <p class="text-xs  text-slate-400">{{ t('Issue date') }}</p>
                                     <p class="mt-1">{{ passenger.passport_issue_date || '—' }}</p>
                                 </div>
                                 <div>
-                                    <p class="text-xs uppercase tracking-[0.16em] text-slate-400">{{ t('Expiry date') }}</p>
+                                    <p class="text-xs  text-slate-400">{{ t('Expiry date') }}</p>
                                     <p class="mt-1">{{ passenger.passport_expiry || '—' }}</p>
                                 </div>
                                 <div>
-                                    <p class="text-xs uppercase tracking-[0.16em] text-slate-400">{{ t('Email') }}</p>
+                                    <p class="text-xs  text-slate-400">{{ t('Email') }}</p>
                                     <p class="mt-1">{{ passenger.email_masked || '—' }}</p>
                                 </div>
                                 <div>
-                                    <p class="text-xs uppercase tracking-[0.16em] text-slate-400">{{ t('Phone') }}</p>
+                                    <p class="text-xs  text-slate-400">{{ t('Phone') }}</p>
                                     <p class="mt-1" dir="ltr">{{ passenger.phone_masked || '—' }}</p>
                                 </div>
                                 <div v-if="passenger.phone_2_masked">
-                                    <p class="text-xs uppercase tracking-[0.16em] text-slate-400">{{ t('Phone') }} 2</p>
+                                    <p class="text-xs  text-slate-400">{{ t('Phone') }} 2</p>
                                     <p class="mt-1" dir="ltr">{{ passenger.phone_2_masked }}</p>
                                 </div>
                                 <div v-if="passenger.phone_3_masked">
-                                    <p class="text-xs uppercase tracking-[0.16em] text-slate-400">{{ t('Phone') }} 3</p>
+                                    <p class="text-xs  text-slate-400">{{ t('Phone') }} 3</p>
                                     <p class="mt-1" dir="ltr">{{ passenger.phone_3_masked }}</p>
                                 </div>
                                 <div>
-                                    <p class="text-xs uppercase tracking-[0.16em] text-slate-400">{{ t('Created') }}</p>
+                                    <p class="text-xs  text-slate-400">{{ t('Created') }}</p>
                                     <p class="mt-1">{{ formatDateTime(passenger.created_at) }}</p>
                                 </div>
                                 <div v-if="passenger.has_passport_image && passenger.passport_image_download_url" class="sm:col-span-2">
                                     <a
                                         :href="passenger.passport_image_download_url"
-                                        class="inline-flex rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-white"
+                                        class="inline-flex rounded-xl bg-[#2f6db8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#255991]"
                                         @click.stop
                                     >
                                         {{ t('View passport image') }}
@@ -1483,31 +1535,31 @@ onBeforeUnmount(() => {
                             <h3 class="text-lg font-semibold text-slate-950">{{ t('Loyalty snapshot') }}</h3>
                             <div class="mt-5 grid gap-4 sm:grid-cols-2">
                                 <div class="rounded-2xl bg-slate-50 p-4">
-                                    <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Current tier') }}</p>
+                                    <p class="text-xs font-semibold  text-slate-500">{{ t('Current tier') }}</p>
                                     <p class="mt-2 text-sm font-medium text-slate-950">{{ loyalty.current_tier?.name || t('Not assigned') }}</p>
                                     <p class="mt-2 text-sm text-slate-600">{{ loyalty.current_tier ? `${t('Level')} ${loyalty.current_level}` : t('The loyalty engine has not assigned a tier yet.') }}</p>
                                 </div>
                                 <div class="rounded-2xl bg-slate-50 p-4">
-                                    <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Next tier') }}</p>
+                                    <p class="text-xs font-semibold  text-slate-500">{{ t('Next tier') }}</p>
                                     <p class="mt-2 text-sm font-medium text-slate-950">{{ loyalty.next_tier?.name || t('No higher tier') }}</p>
                                     <p class="mt-2 text-sm text-slate-600">{{ t('Progress: :percentage%', { percentage: loyalty.progress_to_next_level.percentage }) }}</p>
                                 </div>
                             </div>
                             <dl class="mt-5 grid gap-4 sm:grid-cols-2">
                                 <div>
-                                    <dt class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Completed orders') }}</dt>
+                                    <dt class="text-xs font-semibold  text-slate-500">{{ t('Completed orders') }}</dt>
                                     <dd class="mt-2 text-sm text-slate-900">{{ loyalty.progress_to_next_level.current_metrics.completed_orders_count }}</dd>
                                 </div>
                                 <div>
-                                    <dt class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Lifetime orders') }}</dt>
+                                    <dt class="text-xs font-semibold  text-slate-500">{{ t('Lifetime orders') }}</dt>
                                     <dd class="mt-2 text-sm text-slate-900">{{ loyalty.progress_to_next_level.current_metrics.lifetime_orders_count }}</dd>
                                 </div>
                                 <div>
-                                    <dt class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Lifetime spend') }}</dt>
+                                    <dt class="text-xs font-semibold  text-slate-500">{{ t('Lifetime spend') }}</dt>
                                     <dd class="mt-2 text-sm text-slate-900">{{ loyalty.progress_to_next_level.current_metrics.lifetime_spend }}</dd>
                                 </div>
                                 <div>
-                                    <dt class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Last calculated') }}</dt>
+                                    <dt class="text-xs font-semibold  text-slate-500">{{ t('Last calculated') }}</dt>
                                     <dd class="mt-2 text-sm text-slate-900">{{ formatDateTime(loyalty.last_calculated_at) }}</dd>
                                 </div>
                             </dl>
@@ -1529,7 +1581,7 @@ onBeforeUnmount(() => {
                                             <p class="text-sm font-medium text-slate-950">{{ benefit.name }}</p>
                                             <p class="mt-2 text-sm text-slate-600">{{ benefit.description || t('No description configured.') }}</p>
                                         </div>
-                                        <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-slate-700">
+                                        <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold  text-slate-700">
                                             {{ formatValueLabel(benefit.benefit_type) }}
                                         </span>
                                     </div>
@@ -1554,7 +1606,7 @@ onBeforeUnmount(() => {
                                         <p class="text-sm font-medium text-slate-950">{{ formatValueLabel(entry.action) }}</p>
                                         <p class="mt-2 text-sm text-slate-600">{{ entry.from_tier?.name || t('No tier') }} / {{ entry.to_tier?.name || t('No tier') }}</p>
                                     </div>
-                                    <p class="text-xs uppercase tracking-[0.16em] text-slate-500">{{ formatDateTime(entry.changed_at) }}</p>
+                                    <p class="text-xs  text-slate-500">{{ formatDateTime(entry.changed_at) }}</p>
                                 </div>
                                 <p v-if="entry.notes" class="mt-3 text-sm text-slate-600">{{ entry.notes }}</p>
                             </div>
@@ -1584,7 +1636,7 @@ onBeforeUnmount(() => {
                     <div class="rounded-2xl bg-slate-50 p-4">
                         <div class="flex flex-wrap items-start justify-between gap-4">
                             <div>
-                                <p class="text-xs font-semibold uppercase tracking-[0.2em] text-[#2f6db8]">{{ activeSupportTicket.ticket_number }}</p>
+                                <p class="text-xs font-semibold  text-[#2f6db8]">{{ activeSupportTicket.ticket_number }}</p>
                                 <p class="mt-2 text-base font-semibold text-slate-950">{{ activeSupportTicket.subject }}</p>
                                 <p class="mt-2 text-sm text-slate-600">
                                     {{ t('Updated :date', { date: formatDateTime(activeSupportTicket.updated_at) }) }}
@@ -1592,13 +1644,13 @@ onBeforeUnmount(() => {
                             </div>
 
                             <div class="flex flex-wrap gap-2">
-                                <span class="rounded-full bg-[#2f6db8]/5 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-[#2f6db8]">
+                                <span class="rounded-full bg-[#2f6db8]/5 px-3 py-1 text-xs font-semibold  text-[#2f6db8]">
                                     {{ formatValueLabel(activeSupportTicket.status) }}
                                 </span>
-                                <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-slate-700">
+                                <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold  text-slate-700">
                                     {{ formatValueLabel(activeSupportTicket.priority) }}
                                 </span>
-                                <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-slate-700">
+                                <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold  text-slate-700">
                                     {{ conversationStateLabel(activeSupportTicket.conversation_state) }}
                                 </span>
                             </div>
@@ -1606,11 +1658,11 @@ onBeforeUnmount(() => {
 
                         <div class="mt-4 grid gap-4 sm:grid-cols-2">
                             <div>
-                                <p class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{{ t('Assigned agent') }}</p>
+                                <p class="text-xs font-semibold  text-slate-500">{{ t('Assigned agent') }}</p>
                                 <p class="mt-2 text-sm text-slate-900">{{ activeSupportTicket.assignee?.name || t('Unassigned') }}</p>
                             </div>
                             <div>
-                                <p class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{{ t('Linked order') }}</p>
+                                <p class="text-xs font-semibold  text-slate-500">{{ t('Linked order') }}</p>
                                 <p class="mt-2 text-sm text-slate-900">{{ activeSupportTicket.order?.reference || t('No linked order') }}</p>
                             </div>
                         </div>
@@ -1661,7 +1713,7 @@ onBeforeUnmount(() => {
                                 <p class="font-medium text-slate-900">{{ ticket.ticket_number }} · {{ ticket.subject }}</p>
                                 <p class="mt-2 text-sm text-slate-600">{{ formatValueLabel(ticket.category) }} / {{ formatValueLabel(ticket.priority) }}</p>
                             </div>
-                            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-slate-700">
+                            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold  text-slate-700">
                                 {{ formatValueLabel(ticket.status) }}
                             </span>
                         </div>
@@ -1676,9 +1728,9 @@ onBeforeUnmount(() => {
                         <span
                             v-for="permission in user.permissions"
                             :key="permission"
-                            class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-slate-700"
+                            class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold  text-slate-700"
                         >
-                            {{ permission }}
+                            {{ t(permissionLabel(permission)) }}
                         </span>
                     </div>
                     <p v-if="user.permissions.length === 0" class="mt-4 text-sm text-slate-500">{{ t('No resolved permissions were returned for this user.') }}</p>
@@ -1688,11 +1740,11 @@ onBeforeUnmount(() => {
                     <h3 class="text-lg font-semibold text-slate-950">{{ t('Access summary') }}</h3>
                     <div class="mt-5 grid gap-4 sm:grid-cols-2">
                         <div class="rounded-2xl bg-slate-50 p-4">
-                            <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Account type') }}</p>
+                            <p class="text-xs font-semibold  text-slate-500">{{ t('Account type') }}</p>
                             <p class="mt-2 text-sm text-slate-900">{{ user.account_type === 'admin' ? t('Admin workspace account') : t('Customer workspace account') }}</p>
                         </div>
                         <div class="rounded-2xl bg-slate-50 p-4">
-                            <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Role assignment') }}</p>
+                            <p class="text-xs font-semibold  text-slate-500">{{ t('Role assignment') }}</p>
                             <p class="mt-2 text-sm text-slate-900">{{ user.role?.label ? t(user.role.label) : t('No role assigned') }}</p>
                         </div>
                     </div>
@@ -1703,11 +1755,11 @@ onBeforeUnmount(() => {
         <AdminModal
             :show="showDepositModal"
             :title="t('Deposit')"
-            :description="t('Choose a currency, then deposit to create only that wallet.')"
+            :description="t('Record money already received from the customer. The balance changes only through this recorded transaction.')"
             max-width="lg"
             @close="closeDepositModal"
         >
-            <form class="space-y-4" @submit.prevent="submitFirstDeposit">
+            <form class="space-y-4" novalidate @submit.prevent="submitFirstDeposit">
                 <div>
                     <p class="mb-2 text-sm font-medium text-slate-800">{{ t('Currency') }}</p>
                     <div class="flex flex-wrap gap-2">
@@ -1717,7 +1769,7 @@ onBeforeUnmount(() => {
                             type="button"
                             class="rounded-2xl px-4 py-2 text-sm font-medium transition"
                             :class="depositCurrency === code
-                                ? 'bg-slate-950 text-white'
+                                ? 'bg-[#2f6db8] text-white'
                                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'"
                             @click="depositCurrency = code; depositForm.currency = code"
                         >
@@ -1733,9 +1785,23 @@ onBeforeUnmount(() => {
                     type="number"
                     min="0.01"
                     step="0.01"
-                    required
                     :error="depositForm.errors.amount"
                 />
+
+                <AdminSelect
+                    v-model="depositForm.reason"
+                    :label="t('Reason')"
+                    :error="depositForm.errors.reason"
+                >
+                    <option value="">{{ t('Optional') }}</option>
+                    <option
+                        v-for="reason in depositReasons"
+                        :key="reason.value"
+                        :value="reason.value"
+                    >
+                        {{ t(reason.label) }}
+                    </option>
+                </AdminSelect>
 
                 <AdminTextarea
                     v-model="depositForm.note"

@@ -218,10 +218,10 @@ class DashboardController
                     'value' => $totalRevenue,
                     'format' => 'currency',
                     'helper' => ! $hasOrderTotalAmountColumn
-                        ? 'Revenue is unavailable because total amount is not present in this schema.'
+                        ? 'Revenue is unavailable right now.'
                         : ($hasOrderPaymentStatusColumn
-                        ? 'Paid and refunded order volume combined.'
-                        : 'Total booked volume from orders because payment status is not available in this schema.'),
+                        ? 'Paid and refunded orders.'
+                        : 'Booked order volume.'),
                     'accent' => 'emerald',
                 ],
                 [
@@ -229,7 +229,10 @@ class DashboardController
                     'label' => 'Total orders',
                     'value' => $totalOrders,
                     'format' => 'number',
-                    'helper' => $processingOrders.' still in active operational flow.',
+                    'helper' => $processingOrders === 1
+                        ? '1 order still in progress.'
+                        : ':count orders still in progress.',
+                    'helper_params' => ['count' => $processingOrders],
                     'accent' => 'sky',
                 ],
                 [
@@ -237,7 +240,10 @@ class DashboardController
                     'label' => 'Customers',
                     'value' => $customers,
                     'format' => 'number',
-                    'helper' => $newCustomersThisWeek.' new customers in the last 7 days.',
+                    'helper' => $newCustomersThisWeek === 1
+                        ? '1 new customer in the last 7 days.'
+                        : ':count new customers in the last 7 days.',
+                    'helper_params' => ['count' => $newCustomersThisWeek],
                     'accent' => 'amber',
                 ],
                 [
@@ -245,7 +251,10 @@ class DashboardController
                     'label' => 'Open tickets',
                     'value' => $openTickets,
                     'format' => 'number',
-                    'helper' => $urgentTickets.' require high-priority follow-up.',
+                    'helper' => $urgentTickets === 1
+                        ? '1 ticket needs urgent follow-up.'
+                        : ':count tickets need urgent follow-up.',
+                    'helper_params' => ['count' => $urgentTickets],
                     'accent' => 'rose',
                 ],
             ],

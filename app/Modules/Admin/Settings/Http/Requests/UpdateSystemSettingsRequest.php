@@ -106,6 +106,7 @@ class UpdateSystemSettingsRequest extends FormRequest
                 'channels',
                 'features',
                 'integrations',
+                'credentials',
             ])],
         ];
     }

@@ -8,7 +8,6 @@ use App\Modules\Admin\FlightCalendar\Jobs\FillFlightCalendarDayJob;
 use App\Modules\Admin\FlightCalendar\Support\FlightCalendarFillProgress;
 use App\Modules\Admin\FlightCalendar\Support\FlightCalendarQueueWorker;
 use App\Modules\Admin\Home\Services\AdminHotelLookupService;
-use App\Modules\Admin\Settings\Services\SystemSettingsAdminService;
 use App\Modules\Api\Flights\Jobs\WarmFlightCalendarHintsJob;
 use App\Modules\Api\Flights\Services\AgencyFlightGateway;
 use App\Modules\Api\Flights\Services\FlightCacheSettings;
@@ -31,7 +30,6 @@ class FlightCalendarController extends Controller
 {
     public function __construct(
         private readonly SystemSettingsService $systemSettingsService,
-        private readonly SystemSettingsAdminService $systemSettingsAdminService,
         private readonly AgencyFlightGateway $agencyFlightGateway,
         private readonly AdminHotelLookupService $hotelLookupService,
     ) {
@@ -52,56 +50,12 @@ class FlightCalendarController extends Controller
         ]);
     }
 
-    public function storeProviderCredentials(Request $request): JsonResponse
+    public function storeProviderCredentials(): JsonResponse
     {
-        $validated = $request->validate([
-            'hotel_provider_base_url' => ['required', 'string', 'max:500'],
-            'hotel_provider_token' => ['nullable', 'string', 'max:2000'],
-            'provider_api_ssl_verify' => ['sometimes', 'boolean'],
-            'provider_api_timeout' => ['sometimes', 'integer', 'min:5', 'max:180'],
-            'clear_hotel_provider_token' => ['sometimes', 'boolean'],
-        ]);
-
-        $token = trim((string) ($validated['hotel_provider_token'] ?? ''));
-        $clearToken = (bool) ($validated['clear_hotel_provider_token'] ?? false);
-        $tokenAlreadySet = $this->systemSettingsService->hotelProviderToken() !== null;
-
-        if (! $clearToken && $token === '' && ! $tokenAlreadySet) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Agency token is required.',
-            ], 422);
-        }
-
-        $payload = [
-            'hotel_provider_base_url' => rtrim((string) $validated['hotel_provider_base_url'], '/'),
-            'provider_api_ssl_verify' => array_key_exists('provider_api_ssl_verify', $validated)
-                ? (bool) $validated['provider_api_ssl_verify']
-                : $this->systemSettingsService->providerApiSslVerify(),
-            'provider_api_timeout' => array_key_exists('provider_api_timeout', $validated)
-                ? (int) $validated['provider_api_timeout']
-                : $this->systemSettingsService->providerApiTimeout(),
-        ];
-
-        if ($clearToken) {
-            $payload['clear_hotel_provider_token'] = true;
-        } elseif ($token !== '') {
-            $payload['hotel_provider_token'] = $token;
-        }
-
-        $this->systemSettingsAdminService->update($request->user(), $payload);
-
         return response()->json([
-            'success' => true,
-            'message' => 'Flight Agency credentials saved.',
-            'data' => [
-                'configured' => $this->agencyFlightGateway->resolveApiConfig() !== null,
-                'base_url' => $this->systemSettingsService->hotelProviderBaseUrl(),
-                'token_set' => $this->systemSettingsService->hotelProviderToken() !== null,
-                'ssl_verify' => $this->systemSettingsService->providerApiSslVerify(),
-                'timeout' => $this->systemSettingsService->providerApiTimeout(),
-            ],
-        ]);
+            'success' => false,
+            'message' => 'Save the agency link and token in Settings.',
+        ], 403);
     }
 
     /**
@@ -470,8 +424,11 @@ class FlightCalendarController extends Controller
             ->get([
                 'iata_code',
                 'name_en',
+                'name_ar',
                 'city_en',
+                'city_ar',
                 'country_name_en',
+                'country_name_ar',
             ]);
 
         $featuredSet = array_flip($featuredCodes);
@@ -487,8 +444,11 @@ class FlightCalendarController extends Controller
             $byCode[$code] = [
                 'code' => $code,
                 'name' => $name,
+                'name_ar' => (string) ($row->name_ar ?? ''),
                 'city' => $city,
+                'city_ar' => (string) ($row->city_ar ?? ''),
                 'country' => $country,
+                'country_ar' => (string) ($row->country_name_ar ?? ''),
                 'label' => trim($code.' — '.$name.($city !== '' ? ' · '.$city : '')),
                 'featured' => isset($featuredSet[$code]),
             ];

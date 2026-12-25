@@ -4,6 +4,7 @@ namespace App\Modules\Api\Auth\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Api\Auth\Http\Requests\ChangePasswordRequest;
+use App\Modules\Api\Auth\Http\Requests\ForgotPasswordRequest;
 use App\Modules\Api\Auth\Http\Requests\ConfirmTwoFactorRequest;
 use App\Modules\Api\Auth\Http\Requests\DisableTwoFactorRequest;
 use App\Modules\Api\Auth\Http\Requests\GoogleAuthRequest;

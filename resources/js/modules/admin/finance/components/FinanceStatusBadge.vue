@@ -23,7 +23,7 @@ const label = {
 </script>
 
 <template>
-    <span class="inline-flex rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em]" :class="palette[status] ?? 'bg-slate-100 text-slate-700'">
+    <span class="inline-flex rounded-full px-3 py-1 text-xs font-semibold" :class="palette[status] ?? 'bg-slate-100 text-slate-700'">
         {{ t(label[status] ?? status) }}
     </span>
 </template>

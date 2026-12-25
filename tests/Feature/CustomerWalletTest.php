@@ -237,7 +237,7 @@ class CustomerWalletTest extends TestCase
             'receipt' => $transaction->id,
         ]))->assertSessionHas(
             'success',
-            'Ahmed added 500.00 LYD to Customer Wallet. Before: 200.00 LYD. Added: +500.00 LYD. After: 700.00 LYD.',
+            'Wallet top-up recorded.',
         );
     }
 

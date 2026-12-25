@@ -6,7 +6,7 @@
     <meta name="robots" content="index,follow">
     <title>Booke</title>
     <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=tajawal:400,500,700&display=swap" rel="stylesheet">
+    <link href="https://fonts.bunny.net/css?family=ibm-plex-sans:400,500,600,700|ibm-plex-sans-arabic:400,500,600,700&display=swap" rel="stylesheet">
     <style>
         :root {
             color-scheme: light;
@@ -20,13 +20,19 @@
         * { box-sizing: border-box; }
         body {
             margin: 0;
-            font-family: Tajawal, "Segoe UI", Tahoma, sans-serif;
-            font-size: 13.5px;
+            font-family: "IBM Plex Sans", "IBM Plex Sans Arabic", "Segoe UI", sans-serif;
+            font-size: 14px;
             font-weight: 400;
             background: var(--bg);
             color: var(--text);
-            line-height: 1.65;
+            line-height: 1.6;
+            letter-spacing: 0;
             -webkit-font-smoothing: antialiased;
+        }
+        html[lang="ar"] body,
+        html[dir="rtl"] body {
+            font-family: "IBM Plex Sans Arabic", "IBM Plex Sans", "Segoe UI", Tahoma, sans-serif;
+            line-height: 1.75;
         }
         .wrap {
             max-width: 680px;

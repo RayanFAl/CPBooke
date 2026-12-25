@@ -149,7 +149,7 @@ const submit = async () => {
 
             <div class="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
                 <p class="font-medium text-slate-900">{{ t('Version') }} {{ form.settings_version }}</p>
-                <p class="mt-1 text-xs uppercase tracking-[0.16em] text-slate-500">{{ t('Updated at') }} · {{ updatedAtLabel }}</p>
+                <p class="mt-1 text-xs text-slate-500">{{ t('Updated at') }} · {{ updatedAtLabel }}</p>
             </div>
         </div>
 
@@ -172,7 +172,8 @@ const submit = async () => {
                             type="text"
                             maxlength="3"
                             :disabled="!canManage || isSubmitting"
-                            class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 uppercase disabled:bg-slate-100"
+                            class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 disabled:bg-slate-100"
+                            dir="ltr"
                         />
                     </label>
 
@@ -207,27 +208,27 @@ const submit = async () => {
 
                 <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                     <label class="flex items-center gap-3 rounded-lg border border-slate-200 px-4 py-3 text-sm text-slate-700">
-                        <input v-model="form.loyalty_enabled" data-testid="loyalty-enabled" type="checkbox" :disabled="!canManage || isSubmitting" class="rounded border-slate-300 text-slate-950 focus:ring-slate-400" />
+                        <input v-model="form.loyalty_enabled" data-testid="loyalty-enabled" type="checkbox" :disabled="!canManage || isSubmitting" class="rounded border-slate-300 text-[#2f6db8] focus:ring-[#2f6db8]" />
                         <span>{{ t('Loyalty enabled') }}</span>
                     </label>
 
                     <label class="flex items-center gap-3 rounded-lg border border-slate-200 px-4 py-3 text-sm text-slate-700">
-                        <input v-model="form.auto_upgrade_enabled" data-testid="auto-upgrade-enabled" type="checkbox" :disabled="!canManage || isSubmitting" class="rounded border-slate-300 text-slate-950 focus:ring-slate-400" />
+                        <input v-model="form.auto_upgrade_enabled" data-testid="auto-upgrade-enabled" type="checkbox" :disabled="!canManage || isSubmitting" class="rounded border-slate-300 text-[#2f6db8] focus:ring-[#2f6db8]" />
                         <span>{{ t('Auto upgrade enabled') }}</span>
                     </label>
 
                     <label class="flex items-center gap-3 rounded-lg border border-slate-200 px-4 py-3 text-sm text-slate-700">
-                        <input v-model="form.auto_downgrade_enabled" data-testid="auto-downgrade-enabled" type="checkbox" :disabled="!canManage || isSubmitting" class="rounded border-slate-300 text-slate-950 focus:ring-slate-400" />
+                        <input v-model="form.auto_downgrade_enabled" data-testid="auto-downgrade-enabled" type="checkbox" :disabled="!canManage || isSubmitting" class="rounded border-slate-300 text-[#2f6db8] focus:ring-[#2f6db8]" />
                         <span>{{ t('Auto downgrade enabled') }}</span>
                     </label>
 
                     <label class="flex items-center gap-3 rounded-lg border border-slate-200 px-4 py-3 text-sm text-slate-700">
-                        <input v-model="form.visible_in_mobile_app" data-testid="visible-in-mobile-app" type="checkbox" :disabled="!canManage || isSubmitting" class="rounded border-slate-300 text-slate-950 focus:ring-slate-400" />
+                        <input v-model="form.visible_in_mobile_app" data-testid="visible-in-mobile-app" type="checkbox" :disabled="!canManage || isSubmitting" class="rounded border-slate-300 text-[#2f6db8] focus:ring-[#2f6db8]" />
                         <span>{{ t('Visible in mobile app') }}</span>
                     </label>
 
                     <label class="flex items-center gap-3 rounded-lg border border-slate-200 px-4 py-3 text-sm text-slate-700 md:col-span-2 xl:col-span-1">
-                        <input v-model="form.allow_discount_stacking" data-testid="allow-discount-stacking" type="checkbox" :disabled="!canManage || isSubmitting" class="rounded border-slate-300 text-slate-950 focus:ring-slate-400" />
+                        <input v-model="form.allow_discount_stacking" data-testid="allow-discount-stacking" type="checkbox" :disabled="!canManage || isSubmitting" class="rounded border-slate-300 text-[#2f6db8] focus:ring-[#2f6db8]" />
                         <span>{{ t('Allow discount stacking') }}</span>
                     </label>
                 </div>
@@ -246,7 +247,7 @@ const submit = async () => {
                         data-testid="save-settings"
                         type="submit"
                         :disabled="isSubmitting"
-                        class="inline-flex items-center justify-center rounded-lg bg-slate-950 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-400"
+                        class="inline-flex items-center justify-center rounded-lg bg-[#2f6db8] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#255991] disabled:cursor-not-allowed disabled:bg-slate-400"
                     >
                         {{ isSubmitting ? t('Saving...') : t('Save settings') }}
                     </button>

@@ -60,11 +60,11 @@ const submit = () => {
 </script>
 
 <template>
-    <Head :title="t('Create Admin User')" />
+    <Head :title="t('Add team member')" />
 
     <AdminLayout
-        title="Create Admin User"
-        description="Create an administrative account and bind it to an RBAC role from the start."
+        title="Add team member"
+        description="Create a staff account, choose a role, and set what they can open."
     >
         <section class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
             <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -77,13 +77,13 @@ const submit = () => {
 
                     <div>
                         <InputLabel for="email" :value="t('Email')" />
-                        <TextInput id="email" v-model="form.email" type="email" class="mt-2 block w-full" required />
+                        <TextInput id="email" v-model="form.email" type="email" class="mt-2 block w-full" dir="ltr" required />
                         <InputError class="mt-2" :message="form.errors.email" />
                     </div>
 
                     <div>
                         <InputLabel for="phone" :value="t('Phone')" />
-                        <TextInput id="phone" v-model="form.phone" type="text" class="mt-2 block w-full" />
+                        <TextInput id="phone" v-model="form.phone" type="text" class="mt-2 block w-full" dir="ltr" />
                         <InputError class="mt-2" :message="form.errors.phone" />
                     </div>
 
@@ -131,7 +131,7 @@ const submit = () => {
 
                     <div class="flex flex-wrap items-center gap-3">
                         <PrimaryButton :disabled="form.processing" :class="{ 'opacity-25': form.processing }">
-                            {{ t('Create admin user') }}
+                            {{ t('Create team member') }}
                         </PrimaryButton>
                         <Link
                             :href="route('admin.team.index')"
@@ -147,10 +147,10 @@ const submit = () => {
                 <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
                     <h3 class="text-lg font-semibold text-slate-950">{{ t('Role rules') }}</h3>
                     <ul class="mt-4 space-y-3 text-sm leading-6 text-slate-600">
-                        <li>{{ t('Super admin remains restricted to super admin operators only.') }}</li>
-                        <li>{{ t('Admin receives operational access but not settings ownership.') }}</li>
-                        <li>{{ t('Team member is intended for narrower back-office access.') }}</li>
-                        <li>{{ t('Use the permission checklist to fine-tune access beyond the selected role template.') }}</li>
+                        <li>{{ t('Only a super admin can create another super admin.') }}</li>
+                        <li>{{ t('An admin can run daily work, but cannot own platform settings.') }}</li>
+                        <li>{{ t('A team member gets a smaller set of screens for their job.') }}</li>
+                        <li>{{ t('After choosing a role, tick or untick permissions to match the person.') }}</li>
                     </ul>
                 </div>
             </aside>

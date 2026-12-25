@@ -26,6 +26,7 @@ class TemplateNotificationMail extends Mailable
             ->view('emails.notification', array_merge(BookeMailTheme::viewData($this->mailLocale), [
                 'subject' => $subject,
                 'headline' => $subject,
+                'headlineHtml' => BookeMailTheme::formatInlineHtml($subject, $this->mailLocale),
                 'bodyHtml' => BookeMailTheme::formatBodyHtml($this->bodyText, $this->mailLocale),
             ]));
 

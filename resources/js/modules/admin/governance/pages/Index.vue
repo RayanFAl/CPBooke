@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue';
-import { useForm } from '@inertiajs/vue3';
+import { Head, useForm } from '@inertiajs/vue3';
 import AdminLayout from '../../layouts/AdminLayout.vue';
 import { useAdminLocale } from '../../composables/useAdminLocale';
 
@@ -127,7 +127,9 @@ const summaryEntries = computed(() => {
     return Object.entries(currentTab.value.summary ?? {}).map(([key, value]) => ({
         key,
         label: t(labels[key] ?? pretty(key)),
-        value: key === 'success_rate' && value !== null && value !== undefined ? `${value}%` : pretty(value),
+        value: key === 'success_rate' && value !== null && value !== undefined
+            ? `${value}%`
+            : (key === 'revenue_drift' ? String(value ?? '0.00') : pretty(value)),
     }));
 });
 
@@ -151,7 +153,7 @@ const pretty = (value) => {
     }
 
     const rawValue = String(value).trim();
-    const normalizedValue = normalizeLabel(rawValue);
+    const normalizedValue = normalizeLabel(rawValue.replaceAll('.', ' '));
     const titleizedValue = normalizedValue.replace(/\b\w/g, (letter) => letter.toUpperCase());
 
     for (const candidate of [rawValue, normalizedValue, titleizedValue]) {
@@ -197,7 +199,7 @@ const formatDateTime = (value) => {
         return t('Not available');
     }
 
-    return new Intl.DateTimeFormat(locale.value, {
+    return new Intl.DateTimeFormat(locale.value === 'ar' ? 'ar-LY' : 'en-GB', {
         dateStyle: 'medium',
         timeStyle: 'short',
     }).format(new Date(value));
@@ -221,7 +223,7 @@ const eventReference = (event) => {
 
 const eventDetails = (event) => {
     if (activeTab.value === 'rbac') {
-        return [pretty(event.action), event.permission].filter(Boolean).join(' / ') || t('Not available');
+        return [pretty(event.action), event.permission ? t(event.permission) : null].filter(Boolean).join(' / ') || t('Not available');
     }
 
     if (activeTab.value === 'finance') {
@@ -229,7 +231,7 @@ const eventDetails = (event) => {
     }
 
     if (activeTab.value === 'notifications') {
-        return [pretty(event.channel), event.failure_reason || event.template_code].filter(Boolean).join(' / ') || t('Not available');
+        return [pretty(event.channel), pretty(event.failure_reason || event.template_code)].filter(Boolean).join(' / ') || t('Not available');
     }
 
     return [pretty(event.action), event.from_tier, event.to_tier].filter(Boolean).join(' / ') || t('Not available');
@@ -254,9 +256,10 @@ const statusClass = (status) => {
 
 <template>
     <AdminLayout title="Governance" description="Review access, finance integrity, delivery health, and loyalty changes in one place.">
+        <Head :title="t('Governance')" />
         <section class="space-y-6">
             <article class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <h3 class="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('How to use this page') }}</h3>
+                <h3 class="text-sm font-semibold  text-slate-500">{{ t('How to use this page') }}</h3>
                 <div class="mt-4 space-y-3 text-sm text-slate-600">
                     <p>{{ t('Choose a date range and module to narrow the signal.') }}</p>
                     <p>{{ t('Read the summary first to understand the health of the selected area.') }}</p>
@@ -266,7 +269,7 @@ const statusClass = (status) => {
 
             <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div class="mb-4">
-                    <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Filters') }}</p>
+                    <p class="text-xs font-semibold  text-slate-500">{{ t('Filters') }}</p>
                     <p class="mt-2 text-sm text-slate-600">{{ t('Narrow the time window and switch the operational area you want to review.') }}</p>
                 </div>
 
@@ -289,7 +292,7 @@ const statusClass = (status) => {
                     </div>
 
                     <div class="flex flex-wrap gap-3">
-                        <button type="button" class="inline-flex items-center justify-center rounded-2xl bg-slate-950 px-4 py-3 text-sm font-medium text-white transition hover:bg-slate-800" @click="applyFilters">
+                        <button type="button" class="inline-flex items-center justify-center rounded-2xl bg-[#2f6db8] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#255991]" @click="applyFilters">
                             {{ t('Apply filters') }}
                         </button>
                     </div>
@@ -300,10 +303,10 @@ const statusClass = (status) => {
                 <article v-for="card in cards" :key="card.key" class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
                     <div class="flex items-start justify-between gap-3">
                         <div>
-                            <p class="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">{{ t(card.label) }}</p>
+                            <p class="text-xs font-semibold text-slate-500">{{ t(card.label) }}</p>
                             <p class="mt-3 text-3xl font-semibold text-slate-950">{{ card.value }}</p>
                         </div>
-                        <span class="rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em]" :class="statusClass(card.status)">
+                        <span class="rounded-full px-3 py-1 text-xs font-semibold" :class="statusClass(card.status)">
                             {{ pretty(card.status) }}
                         </span>
                     </div>
@@ -314,17 +317,17 @@ const statusClass = (status) => {
 
             <section class="mt-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div class="flex flex-wrap gap-3 border-b border-slate-200 pb-4">
-                    <button v-for="tab in tabs" :key="tab.name" type="button" class="rounded-2xl px-4 py-2 text-sm font-medium transition" :class="activeTab === tab.name ? 'bg-slate-950 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'" @click="switchTab(tab.name)">
+                    <button v-for="tab in tabs" :key="tab.name" type="button" class="rounded-2xl px-4 py-2 text-sm font-medium transition" :class="activeTab === tab.name ? 'bg-[#2f6db8] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'" @click="switchTab(tab.name)">
                         {{ t(tab.label) }}
                     </button>
                 </div>
 
                 <div class="mt-5 grid gap-4 xl:grid-cols-[1.1fr,0.9fr]">
                     <article class="rounded-3xl bg-slate-50 p-5">
-                        <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Selected area') }}</p>
+                        <p class="text-xs font-semibold  text-slate-500">{{ t('Selected area') }}</p>
                         <div class="mt-2 flex items-center justify-between gap-3">
                             <h2 class="text-lg font-semibold text-slate-950">{{ t(currentArea.title) }}</h2>
-                            <span v-if="currentTab.meta?.created_at" class="text-xs uppercase tracking-[0.16em] text-slate-500">
+                            <span v-if="currentTab.meta?.created_at" class="text-xs font-semibold text-slate-500">
                                 {{ t('Last reconcile') }}: {{ formatDateTime(currentTab.meta.created_at) }}
                             </span>
                         </div>
@@ -332,21 +335,21 @@ const statusClass = (status) => {
 
                         <div class="mt-4 grid gap-3 md:grid-cols-3">
                             <div v-for="item in summaryEntries" :key="item.key" class="rounded-2xl bg-white px-4 py-4">
-                                <p class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">{{ item.label }}</p>
-                                <p class="mt-2 text-xl font-semibold text-slate-950">{{ item.value }}</p>
+                                <p class="text-xs font-semibold text-slate-500">{{ item.label }}</p>
+                                <p class="mt-2 text-xl font-semibold text-slate-950" dir="ltr">{{ item.value }}</p>
                             </div>
                         </div>
 
                         <div v-if="currentTab.channels?.length" class="mt-4 rounded-2xl bg-white p-4">
-                            <h3 class="text-sm font-semibold uppercase tracking-[0.16em] text-slate-500">{{ t('Channel Breakdown') }}</h3>
+                            <h3 class="text-sm font-semibold text-slate-500">{{ t('Channel Breakdown') }}</h3>
                             <p class="mt-2 text-sm text-slate-600">{{ t('Configured channels should stay green. Fallback means the channel is not fully configured.') }}</p>
                             <div class="mt-3 space-y-3">
                                 <div v-for="channel in currentTab.channels" :key="channel.channel" class="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-4 py-3">
                                     <div>
                                         <p class="text-sm font-medium text-slate-950">{{ pretty(channel.channel) }}</p>
-                                        <p class="mt-1 text-xs uppercase tracking-[0.16em] text-slate-500">{{ channel.count }} {{ t('events') }}</p>
+                                        <p class="mt-1 text-xs text-slate-500">{{ channel.count }} {{ t('events') }}</p>
                                     </div>
-                                    <span class="rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em]" :class="statusClass(channel.status)">
+                                    <span class="rounded-full px-3 py-1 text-xs font-semibold" :class="statusClass(channel.status)">
                                         {{ pretty(channel.status) }}
                                     </span>
                                 </div>
@@ -355,7 +358,7 @@ const statusClass = (status) => {
                     </article>
 
                     <article class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ t('Latest records') }}</p>
+                        <p class="text-xs font-semibold  text-slate-500">{{ t('Latest records') }}</p>
                         <h2 class="mt-2 text-lg font-semibold text-slate-950">{{ t(currentArea.eventsTitle) }}</h2>
                         <p class="mt-2 text-sm leading-6 text-slate-600">{{ t(currentArea.eventsDescription) }}</p>
                         <div v-if="currentTab.events.length === 0" class="mt-4 rounded-2xl bg-slate-50 p-4 text-sm text-slate-500">
@@ -363,12 +366,12 @@ const statusClass = (status) => {
                         </div>
                         <div v-else class="mt-4 overflow-x-auto">
                             <table class="min-w-full divide-y divide-slate-200 text-sm text-slate-700">
-                                <thead class="bg-slate-50 text-xs uppercase tracking-[0.18em] text-slate-500">
+                                <thead class="bg-slate-50 text-start text-xs font-semibold text-slate-500">
                                     <tr>
-                                        <th class="px-4 py-3 text-left font-semibold">{{ t('Reference') }}</th>
-                                        <th class="px-4 py-3 text-left font-semibold">{{ t('State') }}</th>
-                                        <th class="px-4 py-3 text-left font-semibold">{{ t('Details') }}</th>
-                                        <th class="px-4 py-3 text-left font-semibold">{{ t('Time') }}</th>
+                                        <th class="px-4 py-3">{{ t('Reference') }}</th>
+                                        <th class="px-4 py-3">{{ t('State') }}</th>
+                                        <th class="px-4 py-3">{{ t('Details') }}</th>
+                                        <th class="px-4 py-3">{{ t('Time') }}</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-100 bg-white">
@@ -377,7 +380,7 @@ const statusClass = (status) => {
                                             {{ eventReference(event) }}
                                         </td>
                                         <td class="px-4 py-3">
-                                            <span class="rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em]" :class="statusClass(event.status || event.severity || event.action)">
+                                            <span class="rounded-full px-3 py-1 text-xs font-semibold" :class="statusClass(event.status || event.severity || event.action)">
                                                 {{ pretty(event.status || event.severity || event.action) }}
                                             </span>
                                         </td>

@@ -11,7 +11,7 @@ const props = defineProps({
     modes: { type: Array, default: () => [] },
 });
 
-const { t, paginationLabel } = useAdminLocale();
+const { t, locale, paginationLabel } = useAdminLocale();
 
 const form = reactive({
     search: props.filters.search || '',
@@ -35,12 +35,16 @@ const applyFilters = () => {
 
 const formatTime = (value) => {
     if (!value) return '—';
-    try {
-        return new Date(value).toLocaleString();
-    } catch {
-        return value;
-    }
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value;
+
+    return new Intl.DateTimeFormat(locale.value === 'ar' ? 'ar-LY' : 'en-GB', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+    }).format(date);
 };
+
+const labelOrDash = (value) => (value ? t(value) : '—');
 
 const badgeClass = (source) => {
     if (source === 'gemini' || source === 'gemini_or_local') {
@@ -67,7 +71,7 @@ const slotsText = (summary) => {
 <template>
     <AdminLayout
         title="AI request logs"
-        description="Voice assistant and Gemini travel-assistant requests (message truncated, no API keys)."
+        description="Review assistant requests. Messages are shortened and API keys are never shown."
     >
         <Head :title="t('AI request logs')" />
 
@@ -90,11 +94,11 @@ const slotsText = (summary) => {
                 >
                 <select v-model="form.mode" class="rounded-xl border border-slate-200 px-3 py-2 text-sm">
                     <option value="">{{ t('All modes') }}</option>
-                    <option v-for="mode in modes" :key="mode" :value="mode">{{ mode }}</option>
+                    <option v-for="mode in modes" :key="mode" :value="mode">{{ t(mode) }}</option>
                 </select>
                 <select v-model="form.source" class="rounded-xl border border-slate-200 px-3 py-2 text-sm">
                     <option value="">{{ t('All sources') }}</option>
-                    <option v-for="source in sources" :key="source" :value="source">{{ source }}</option>
+                    <option v-for="source in sources" :key="source" :value="source">{{ t(source) }}</option>
                 </select>
                 <input
                     v-model="form.intent"
@@ -102,7 +106,7 @@ const slotsText = (summary) => {
                     class="rounded-xl border border-slate-200 px-3 py-2 text-sm"
                     :placeholder="t('Intent')"
                 >
-                <button type="submit" class="rounded-xl bg-slate-950 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800">
+                <button type="submit" class="rounded-xl bg-[#2f6db8] px-4 py-2 text-sm font-medium text-white hover:bg-[#255991]">
                     {{ t('Filter') }}
                 </button>
             </form>
@@ -110,7 +114,7 @@ const slotsText = (summary) => {
             <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
                 <div class="overflow-x-auto">
                     <table class="admin-data-table min-w-full divide-y divide-slate-200 text-sm">
-                    <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                    <thead class="bg-slate-50 text-start text-xs font-semibold text-slate-500">
                         <tr>
                             <th class="px-4 py-3">{{ t('When') }}</th>
                             <th class="px-4 py-3">{{ t('Message') }}</th>
@@ -129,34 +133,34 @@ const slotsText = (summary) => {
                             <td class="px-4 py-3 max-w-xs">
                                 <p class="font-medium text-slate-900">{{ log.message || '—' }}</p>
                                 <p class="mt-1 text-xs text-slate-500">
-                                    {{ log.mode }}
-                                    <span v-if="log.fallback"> · fallback</span>
+                                    {{ labelOrDash(log.mode) }}
+                                    <span v-if="log.fallback"> · {{ t('Fallback') }}</span>
                                     <span v-if="log.fallback_reason"> · {{ log.fallback_reason }}</span>
                                 </p>
                             </td>
                             <td class="px-4 py-3">
                                 <p>{{ log.intent || '—' }}</p>
                                 <p class="text-xs text-slate-500">{{ log.product || '—' }}</p>
-                                <p v-if="log.confidence != null" class="text-xs text-slate-500">conf {{ log.confidence }}</p>
+                                <p v-if="log.confidence != null" class="text-xs text-slate-500">{{ t('Confidence :value', { value: log.confidence }) }}</p>
                             </td>
                             <td class="px-4 py-3">
                                 <span class="rounded-full px-2 py-1 text-xs font-medium" :class="badgeClass(log.source)">
-                                    {{ log.source || '—' }}
+                                    {{ labelOrDash(log.source) }}
                                 </span>
                                 <p class="mt-1 text-xs text-slate-500">{{ log.model || '—' }}</p>
                             </td>
                             <td class="px-4 py-3 text-xs text-slate-600 max-w-sm">
                                 {{ slotsText(log.slots_summary) }}
                                 <p v-if="log.missing_slots?.length" class="mt-1 text-amber-700">
-                                    missing: {{ log.missing_slots.join(', ') }}
+                                    {{ t('Missing: :slots', { slots: log.missing_slots.join(', ') }) }}
                                 </p>
                                 <p v-if="log.recommendations_count != null" class="mt-1">
-                                    recs: {{ log.recommendations_count }}
+                                    {{ t('Recommendations: :count', { count: log.recommendations_count }) }}
                                 </p>
                             </td>
                             <td class="px-4 py-3 whitespace-nowrap">
                                 <span :class="log.success ? 'text-emerald-700' : 'text-rose-700'">
-                                    {{ log.success ? 'OK' : 'Fail' }}
+                                    {{ log.success ? t('OK') : t('Fail') }}
                                 </span>
                                 <p class="text-xs text-slate-500">{{ log.latency_ms }} ms</p>
                             </td>
@@ -177,7 +181,7 @@ const slotsText = (summary) => {
                     :key="link.label"
                     :href="link.url || '#'"
                     class="rounded-lg px-3 py-1 text-sm"
-                    :class="link.active ? 'bg-slate-950 text-white' : 'bg-slate-100 text-slate-700'"
+                    :class="link.active ? 'bg-[#2f6db8] text-white' : 'border border-slate-200 text-slate-600 hover:bg-slate-50'"
                     v-html="paginationLabel(link.label)"
                 />
             </div>

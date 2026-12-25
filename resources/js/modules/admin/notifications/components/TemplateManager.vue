@@ -18,9 +18,16 @@ const selectedTemplateId = ref(null);
 const editLocale = ref(isArabic.value ? 'ar' : 'en');
 const drafts = reactive({});
 
-const pretty = (value) => {
-    if (!value) return t('Not available');
-    return String(value).replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+const channelLabel = (channel) => {
+    const map = {
+        in_app: t('App'),
+        email: t('Email'),
+        push: t('Phone'),
+        sms: t('SMS'),
+        whatsapp: t('WhatsApp'),
+    };
+
+    return map[channel] ?? channel;
 };
 
 const variableToken = (name) => `{${name}}`;
@@ -208,7 +215,7 @@ watch(search, ensureSelection);
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <p class="text-lg font-semibold text-slate-950">{{ staffLabel(selectedTemplate) }}</p>
-                            <p class="mt-1 font-mono text-xs text-slate-400">{{ selectedTemplate.code }}</p>
+                            <p class="mt-1 font-mono text-xs text-slate-400" dir="ltr">{{ selectedTemplate.code }}</p>
                         </div>
                         <label class="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1.5 text-sm text-slate-700">
                             <input v-model="selectedDraft.is_active" type="checkbox" class="rounded border-slate-300 text-[#2f6db8] focus:ring-[#2f6db8]">
@@ -258,7 +265,7 @@ watch(search, ensureSelection);
                     </template>
 
                     <div v-if="(selectedTemplate.variables ?? []).length">
-                        <p class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">{{ t('Insert') }}</p>
+                        <p class="text-xs font-semibold text-slate-400">{{ t('Insert') }}</p>
                         <div class="mt-2 flex flex-wrap gap-1.5">
                             <button
                                 v-for="variable in selectedTemplate.variables"
@@ -285,7 +292,7 @@ watch(search, ensureSelection);
                                     : 'bg-slate-100 text-slate-600'"
                                 @click="toggleChannel(channel)"
                             >
-                                {{ pretty(channel) }}
+                                {{ channelLabel(channel) }}
                             </button>
                         </div>
                     </div>

@@ -185,10 +185,6 @@ const loadStatus = async () => {
     }
 };
 
-const onCredentialsSaved = (data = {}) => {
-    configured.value = Boolean(data.configured);
-};
-
 let cityTimer = null;
 const searchCities = () => {
     clearTimeout(cityTimer);
@@ -396,8 +392,6 @@ onMounted(loadStatus);
             <AgencyProviderCredentialsForm
                 v-model="configured"
                 :status-url="route('admin.home.hotel-lookup.status')"
-                :save-url="route('admin.home.hotel-lookup.credentials')"
-                @saved="onCredentialsSaved"
             />
         </div>
 
@@ -496,7 +490,7 @@ onMounted(loadStatus);
                                 v-for="city in filteredSuggestedCities"
                                 :key="`s-${city.city_id}`"
                                 type="button"
-                                class="flex w-full items-center justify-between gap-3 border-b border-slate-100 px-4 py-2.5 text-left last:border-b-0 hover:bg-slate-50"
+                                class="flex w-full items-center justify-between gap-3 border-b border-slate-100 px-4 py-2.5 text-start last:border-b-0 hover:bg-slate-50"
                                 :disabled="configured === false"
                                 @click="pickCity(city)"
                             >
@@ -507,7 +501,7 @@ onMounted(loadStatus);
                                 v-for="city in agencyCities"
                                 :key="`a-${city.city_id}`"
                                 type="button"
-                                class="flex w-full items-center justify-between gap-3 border-b border-slate-100 px-4 py-2.5 text-left last:border-b-0 hover:bg-slate-50"
+                                class="flex w-full items-center justify-between gap-3 border-b border-slate-100 px-4 py-2.5 text-start last:border-b-0 hover:bg-slate-50"
                                 @click="pickCity(city)"
                             >
                                 <span class="text-sm font-medium text-slate-900">{{ cityDisplay(city) }}</span>
@@ -567,7 +561,7 @@ onMounted(loadStatus);
                         v-for="hotel in filteredHotels"
                         :key="hotel.hotel_id"
                         type="button"
-                        class="flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3.5 text-left last:border-b-0 hover:bg-slate-50"
+                        class="flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3.5 text-start last:border-b-0 hover:bg-slate-50"
                         :class="selected.hotel_id === String(hotel.hotel_id) ? 'bg-emerald-50' : ''"
                         @click="pickHotel(hotel)"
                     >
@@ -620,7 +614,7 @@ onMounted(loadStatus);
                         v-for="offer in offers"
                         :key="offer.offer_id"
                         type="button"
-                        class="flex w-full items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 text-left last:border-b-0 hover:bg-slate-50"
+                        class="flex w-full items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 text-start last:border-b-0 hover:bg-slate-50"
                         :class="selected.offer_id === String(offer.offer_id) ? 'bg-emerald-50' : ''"
                         @click="pickOffer(offer)"
                     >

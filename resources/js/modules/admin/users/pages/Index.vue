@@ -27,7 +27,7 @@ const props = defineProps({
 });
 
 const page = usePage();
-const { locale, t, paginationLabel } = useAdminLocale();
+const { locale, t, paginationLabel, isArabic } = useAdminLocale();
 const isTeamDirectory = computed(() => props.audience === 'team');
 const indexRouteName = computed(() => (isTeamDirectory.value ? 'admin.team.index' : 'admin.customers.index'));
 const showRouteName = computed(() => (isTeamDirectory.value ? 'admin.team.show' : 'admin.customers.show'));
@@ -105,7 +105,7 @@ const activeFilterChips = computed(() => {
     }
 
     if (filterForm.created_from || filterForm.created_to) {
-        chips.push(`${t('Created')}: ${filterForm.created_from || t('Any')} → ${filterForm.created_to || t('Any')}`);
+        chips.push(`${t('Created')}: ${filterForm.created_from || t('Any')} ${isArabic.value ? '←' : '→'} ${filterForm.created_to || t('Any')}`);
     }
 
     return chips;
@@ -227,7 +227,7 @@ const users = computed(() => props.users);
         :title="isTeamDirectory ? 'Team' : 'Customers'"
         :description="isTeamDirectory
             ? 'Browse staff accounts and manage roles.'
-            : 'Browse customers and open a profile.'"
+            : 'Open a customer to see the profile.'"
     >
         <section class="space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
@@ -262,7 +262,7 @@ const users = computed(() => props.users);
                             <span class="mb-1.5 block text-xs font-medium text-slate-500">{{ t('Status') }}</span>
                             <select
                                 v-model="filterForm.status"
-                                class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-[#2f6db8] focus:ring-2 focus:ring-[#2f6db8]/15"
+                                class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 pe-10 text-sm text-slate-900 outline-none transition focus:border-[#2f6db8] focus:ring-2 focus:ring-[#2f6db8]/15"
                             >
                                 <option value="">{{ t('All') }}</option>
                                 <option value="active">{{ t('Active') }}</option>
@@ -274,7 +274,7 @@ const users = computed(() => props.users);
                             <span class="mb-1.5 block text-xs font-medium text-slate-500">{{ t('Role') }}</span>
                             <select
                                 v-model="filterForm.role"
-                                class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-[#2f6db8] focus:ring-2 focus:ring-[#2f6db8]/15"
+                                class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 pe-10 text-sm text-slate-900 outline-none transition focus:border-[#2f6db8] focus:ring-2 focus:ring-[#2f6db8]/15"
                             >
                                 <option value="">{{ t('All') }}</option>
                                 <option v-for="role in roles" :key="role.name" :value="role.name">
@@ -305,7 +305,7 @@ const users = computed(() => props.users);
                         <div class="flex items-end gap-2">
                             <button
                                 type="submit"
-                                class="inline-flex h-[42px] flex-1 items-center justify-center rounded-xl bg-slate-950 px-4 text-sm font-medium text-white transition hover:bg-slate-800"
+                                class="inline-flex h-[42px] flex-1 items-center justify-center rounded-xl bg-[#2f6db8] px-4 text-sm font-medium text-white transition hover:bg-[#255991]"
                             >
                                 {{ t('Apply') }}
                             </button>
@@ -335,7 +335,7 @@ const users = computed(() => props.users);
             <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <div class="hidden overflow-x-auto md:block">
                     <table class="admin-data-table min-w-full divide-y divide-slate-200 text-sm">
-                        <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        <thead class="bg-slate-50 text-xs font-semibold  text-slate-500">
                             <tr>
                                 <th class="px-4 py-3">{{ isTeamDirectory ? t('Member') : t('Customer') }}</th>
                                 <th v-if="!isTeamDirectory" class="px-4 py-3">{{ t('Phone') }}</th>
@@ -359,20 +359,20 @@ const users = computed(() => props.users);
                             >
                                 <td class="px-4 py-3.5">
                                     <div class="flex min-w-0 items-center gap-3">
-                                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-950 text-xs font-semibold text-white">
+                                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#2f6db8] text-xs font-semibold text-white">
                                             {{ userInitials(user) }}
                                         </div>
                                         <div class="min-w-0">
                                             <p class="truncate font-medium text-slate-950">{{ user.full_name }}</p>
-                                            <p v-if="isTeamDirectory" class="mt-0.5 truncate text-xs text-slate-500">{{ user.email }}</p>
+                                            <p v-if="isTeamDirectory" class="mt-0.5 truncate text-xs text-slate-500" dir="ltr">{{ user.email }}</p>
                                         </div>
                                     </div>
                                 </td>
                                 <td v-if="!isTeamDirectory" class="px-4 py-3.5 text-slate-700">
-                                    {{ user.phone || '—' }}
+                                    <span dir="ltr">{{ user.phone || '—' }}</span>
                                 </td>
                                 <td v-if="!isTeamDirectory" class="px-4 py-3.5">
-                                    <span class="block max-w-[16rem] truncate text-slate-700" :title="user.email">{{ user.email }}</span>
+                                    <span class="block max-w-[16rem] truncate text-slate-700" dir="ltr" :title="user.email">{{ user.email }}</span>
                                 </td>
                                 <td v-if="isTeamDirectory" class="px-4 py-3.5">
                                     <RoleBadge :role="user.role" />
@@ -382,7 +382,7 @@ const users = computed(() => props.users);
                                 </td>
                                 <td class="px-4 py-3.5">
                                     <p class="font-medium text-slate-900">{{ relativeTime(user.last_login_at) }}</p>
-                                    <p class="mt-0.5 text-xs text-slate-500">{{ formatDateTime(user.last_login_at) }}</p>
+                                    <p v-if="user.last_login_at" class="mt-0.5 text-xs text-slate-500">{{ formatDateTime(user.last_login_at) }}</p>
                                 </td>
                             </tr>
 
@@ -414,7 +414,7 @@ const users = computed(() => props.users);
                         @click="openUserPage(user)"
                     >
                         <div class="flex items-start gap-3">
-                            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-950 text-xs font-semibold text-white">
+                            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#2f6db8] text-xs font-semibold text-white">
                                 {{ userInitials(user) }}
                             </div>
                             <div class="min-w-0 flex-1">
@@ -422,8 +422,8 @@ const users = computed(() => props.users);
                                     <p class="font-medium text-slate-950">{{ user.full_name }}</p>
                                     <UserStatusBadge :active="user.is_active" />
                                 </div>
-                                <p class="mt-1 truncate text-sm text-slate-600">{{ user.email }}</p>
-                                <p class="mt-1 text-sm text-slate-500">{{ user.phone || '—' }}</p>
+                                <p class="mt-1 truncate text-sm text-slate-600" dir="ltr">{{ user.email }}</p>
+                                <p class="mt-1 text-sm text-slate-500"><span dir="ltr">{{ user.phone || '—' }}</span></p>
                                 <div v-if="isTeamDirectory" class="mt-2">
                                     <RoleBadge :role="user.role" />
                                 </div>
@@ -447,7 +447,7 @@ const users = computed(() => props.users);
                             :key="`${link.label}-${link.url}`"
                             :href="link.url"
                             class="rounded-lg px-3 py-1.5 text-sm font-medium transition"
-                            :class="link.active ? 'bg-slate-950 text-white' : 'border border-slate-200 text-slate-600 hover:bg-slate-50'"
+                            :class="link.active ? 'bg-[#2f6db8] text-white' : 'border border-slate-200 text-slate-600 hover:bg-slate-50'"
                             v-html="paginationLabel(link.label)"
                         />
                     </nav>

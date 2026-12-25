@@ -70,11 +70,24 @@ const formatMoney = (amount, currency = null) => {
         return t('Restricted');
     }
 
-    return new Intl.NumberFormat(locale.value, {
-        style: 'currency',
-        currency: currency || defaultCurrency.value,
+    const code = currency || defaultCurrency.value || 'LYD';
+    const formatted = new Intl.NumberFormat(locale.value === 'ar' ? 'ar' : 'en', {
+        minimumFractionDigits: code === 'LYD' ? 3 : 2,
+        maximumFractionDigits: code === 'LYD' ? 3 : 2,
     }).format(Number(amount));
+
+    if (code === 'LYD') {
+        return isolateMoney(locale.value === 'ar' ? `${formatted} د.ل` : `LYD ${formatted}`);
+    }
+
+    if (code === 'USD') {
+        return isolateMoney(locale.value === 'ar' ? `${formatted} $` : `$${formatted}`);
+    }
+
+    return isolateMoney(`${formatted} ${code}`);
 };
+
+const isolateMoney = (value) => `\u2066${value}\u2069`;
 
 const formatDateTime = (value) => {
     if (!value) {
@@ -109,23 +122,20 @@ const openOrderPage = (order) => {
 
     <AdminLayout
         title="Orders"
-        description="Filter bookings and open any order for details."
+        description="Open a booking to see its details."
     >
         <section class="space-y-4">
             <div class="rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <div class="flex flex-col gap-3 border-b border-slate-200 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
                     <p class="text-sm text-slate-600">
-                        {{ t('Click any row to open the full booking record.') }}
+                        {{ ordersCountLabel }}
                     </p>
 
                     <div class="flex flex-wrap items-center gap-2">
-                        <div class="rounded-xl bg-slate-950 px-3 py-2 text-xs font-semibold text-white sm:text-sm">
-                            {{ ordersCountLabel }}
-                        </div>
                         <Link
                             v-if="canAgentBook"
                             :href="route('admin.orders.book')"
-                            class="inline-flex items-center justify-center rounded-xl bg-[#255991] px-3.5 py-2 text-sm font-medium text-white transition hover:bg-[#2f6db8]"
+                            class="inline-flex items-center justify-center rounded-xl bg-[#2f6db8] px-3.5 py-2 text-sm font-medium text-white transition hover:bg-[#255991]"
                         >
                             {{ t('Book for customer') }}
                         </Link>
@@ -161,7 +171,7 @@ const openOrderPage = (order) => {
 
                     <button
                         type="submit"
-                        class="inline-flex items-center justify-center rounded-xl bg-slate-950 px-3.5 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800"
+                        class="inline-flex items-center justify-center rounded-xl bg-[#2f6db8] px-3.5 py-2.5 text-sm font-medium text-white transition hover:bg-[#255991]"
                     >
                         {{ t('Apply') }}
                     </button>
@@ -185,10 +195,10 @@ const openOrderPage = (order) => {
                 <div class="hidden overflow-x-auto md:block">
                     <table class="min-w-full divide-y divide-slate-200">
                         <thead class="bg-slate-50">
-                            <tr class="text-left text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
+                            <tr class="text-left text-xs font-semibold  text-slate-500">
                                 <th class="px-4 py-3">{{ t('Reference') }}</th>
                                 <th class="px-4 py-3">{{ t('Customer') }}</th>
-                                <th class="px-4 py-3">{{ t('Provider') }}</th>
+                                <th class="hidden px-4 py-3 2xl:table-cell">{{ t('Provider') }}</th>
                                 <th class="px-4 py-3">{{ t('Status') }}</th>
                                 <th class="px-4 py-3">{{ t('Payment') }}</th>
                                 <th v-if="canViewFinancials" class="px-4 py-3">{{ t('Amount') }}</th>
@@ -208,16 +218,17 @@ const openOrderPage = (order) => {
                                 @keydown.space.prevent="openOrderPage(order)"
                             >
                                 <td class="px-4 py-3.5">
-                                    <div class="font-semibold text-slate-950">{{ order.booking_reference || `${t('Order')} #${order.id}` }}</div>
-                                    <div class="mt-0.5 text-[11px] uppercase tracking-[0.14em] text-slate-400">
+                                    <div class="whitespace-nowrap font-semibold text-slate-950">{{ order.booking_reference || `${t('Order')} #${order.id}` }}</div>
+                                    <div class="mt-0.5 whitespace-nowrap text-[11px] text-slate-400">
                                         {{ order.ticket_number || t('Awaiting ticket number') }}
                                     </div>
+                                    <div class="mt-0.5 text-xs text-slate-500 2xl:hidden">{{ order.provider_name }}</div>
                                 </td>
                                 <td class="px-4 py-3.5">
                                     <div class="font-medium text-slate-900">{{ order.customer.name }}</div>
-                                    <div class="mt-0.5 text-slate-500">{{ order.customer.email }}</div>
+                                    <div class="mt-0.5 truncate text-slate-500" :title="order.customer.email">{{ order.customer.email }}</div>
                                 </td>
-                                <td class="px-4 py-3.5">
+                                <td class="hidden px-4 py-3.5 2xl:table-cell">
                                     <OrderProviderCell
                                         :flight="order.flight"
                                         :hotel="order.hotel"
@@ -226,17 +237,17 @@ const openOrderPage = (order) => {
                                 </td>
                                 <td class="px-4 py-3.5">
                                     <OrderStatusBadge :status="order.status" />
-                                    <div class="mt-1.5 text-[11px] uppercase tracking-[0.14em] text-slate-400">
+                                    <div class="mt-1.5 text-[11px]  text-slate-400">
                                         {{ formatServiceType(order.service_type) }}
                                     </div>
                                 </td>
                                 <td class="px-4 py-3.5">
                                     <PaymentStatusBadge :status="order.payment_status" />
                                 </td>
-                                <td v-if="canViewFinancials" class="px-4 py-3.5 font-medium tabular-nums text-slate-900">
+                                <td v-if="canViewFinancials" class="whitespace-nowrap px-4 py-3.5 font-medium tabular-nums text-slate-900">
                                     {{ formatMoney(order.total_amount, order.currency) }}
                                 </td>
-                                <td class="px-4 py-3.5 text-slate-500">{{ formatDateTime(order.created_at) }}</td>
+                                <td class="whitespace-nowrap px-4 py-3.5 text-slate-500">{{ formatDateTime(order.created_at) }}</td>
                             </tr>
 
                             <tr v-if="orders.data.length === 0">
@@ -271,7 +282,7 @@ const openOrderPage = (order) => {
                         <div class="flex items-start justify-between gap-3">
                             <div class="min-w-0">
                                 <p class="font-semibold text-slate-950">{{ order.booking_reference || `${t('Order')} #${order.id}` }}</p>
-                                <p class="mt-1 text-[11px] uppercase tracking-[0.14em] text-slate-400">
+                                <p class="mt-1 text-[11px]  text-slate-400">
                                     {{ order.ticket_number || t('Awaiting ticket number') }}
                                 </p>
                             </div>
@@ -285,7 +296,7 @@ const openOrderPage = (order) => {
 
                         <div class="mt-3 flex flex-wrap items-center gap-2 text-xs">
                             <PaymentStatusBadge :status="order.payment_status" />
-                            <span class="rounded-lg bg-slate-100 px-2 py-1 uppercase tracking-[0.12em] text-slate-600">
+                            <span class="rounded-lg bg-slate-100 px-2 py-1  text-slate-600">
                                 {{ formatServiceType(order.service_type) }}
                             </span>
                             <span v-if="canViewFinancials" class="font-medium tabular-nums text-slate-900">
@@ -309,7 +320,7 @@ const openOrderPage = (order) => {
                             :key="`${link.label}-${link.url}`"
                             :href="link.url"
                             class="rounded-xl px-3 py-2 text-sm font-medium transition"
-                            :class="link.active ? 'bg-slate-950 text-white' : 'border border-slate-200 text-slate-600 hover:bg-slate-50'"
+                            :class="link.active ? 'bg-[#2f6db8] text-white' : 'border border-slate-200 text-slate-600 hover:bg-slate-50'"
                             v-html="paginationLabel(link.label)"
                         />
                     </nav>

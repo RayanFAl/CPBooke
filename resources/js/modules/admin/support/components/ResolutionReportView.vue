@@ -56,7 +56,7 @@ const statCards = computed(() => {
                 :href="route('admin.support.resolution-report.print', ticketId)"
                 target="_blank"
                 rel="noopener"
-                class="inline-flex items-center justify-center rounded-full bg-slate-950 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-white transition hover:bg-slate-800"
+                class="inline-flex items-center justify-center rounded-full bg-[#2f6db8] px-4 py-2 text-xs font-semibold  text-white transition hover:bg-[#255991]"
             >
                 {{ t('Print report') }}
             </a>
@@ -64,18 +64,18 @@ const statCards = computed(() => {
 
         <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <div v-for="card in statCards" :key="card.label" class="rounded-2xl bg-slate-50 px-4 py-4">
-                <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">{{ card.label }}</p>
+                <p class="text-[11px] font-semibold  text-slate-500">{{ card.label }}</p>
                 <p class="mt-2 text-sm font-semibold text-slate-950">{{ card.value }}</p>
             </div>
         </div>
 
         <dl class="grid gap-4 sm:grid-cols-2">
             <div>
-                <dt class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{{ t('Resolved At') }}</dt>
+                <dt class="text-xs font-semibold  text-slate-500">{{ t('Resolved At') }}</dt>
                 <dd class="mt-2 text-sm text-slate-900">{{ formatDateTime(report.resolved_at) }}</dd>
             </div>
             <div>
-                <dt class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{{ t('Agent') }}</dt>
+                <dt class="text-xs font-semibold  text-slate-500">{{ t('Agent') }}</dt>
                 <dd class="mt-2 text-sm text-slate-900">{{ report.agent?.name || t('System') }}</dd>
             </div>
         </dl>

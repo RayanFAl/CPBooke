@@ -87,7 +87,7 @@ const submit = () => {
                 </p>
 
                 <div class="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">1) {{ t('Banner type') }}</p>
+                    <p class="text-xs font-semibold text-slate-500">1) {{ t('Banner type') }}</p>
                     <div>
                         <label class="mb-1.5 block text-sm font-medium">{{ t('When user taps the banner') }}</label>
                         <select v-model="form.action_type" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm">
@@ -136,7 +136,7 @@ const submit = () => {
                 </div>
 
                 <div class="space-y-4 rounded-xl border border-slate-200 p-4">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">2) {{ t('Banner content') }}</p>
+                    <p class="text-xs font-semibold text-slate-500">2) {{ t('Banner content') }}</p>
                     <div class="grid gap-4 md:grid-cols-2">
                         <div>
                             <label class="mb-1.5 block text-sm font-medium">{{ t('Title (EN)') }}</label>
@@ -218,10 +218,10 @@ const submit = () => {
                         <label
                             v-for="platform in options.platforms"
                             :key="platform"
-                            class="inline-flex items-center gap-2 rounded-lg bg-white px-2.5 py-1 text-sm capitalize text-slate-700 ring-1 ring-slate-200"
+                            class="inline-flex items-center gap-2 rounded-lg bg-white px-2.5 py-1 text-sm text-slate-700 ring-1 ring-slate-200"
                         >
                             <input v-model="form.platforms" type="checkbox" :value="platform" class="rounded border-slate-300">
-                            {{ platform }}
+                            {{ t(platform) }}
                         </label>
                         <span class="text-xs text-slate-500">
                             {{ t('Leave platforms unchecked for all devices.') }}
@@ -235,7 +235,7 @@ const submit = () => {
                     </Link>
                     <button
                         type="submit"
-                        class="rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50"
+                        class="rounded-xl bg-[#2f6db8] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#255991] disabled:opacity-50"
                         :disabled="form.processing"
                     >
                         {{ isEdit ? t('Save banner') : t('Create banner') }}

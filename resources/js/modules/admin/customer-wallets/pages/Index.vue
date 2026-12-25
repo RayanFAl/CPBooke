@@ -19,16 +19,12 @@ const props = defineProps({
     },
 });
 
-const { locale, t } = useAdminLocale();
+const { t, formatMoney } = useAdminLocale();
 
 const filterForm = reactive({
     search: props.filters.search ?? '',
 });
 
-const formatMoney = (amount, currency) => new Intl.NumberFormat(locale.value, {
-    style: 'currency',
-    currency: currency || 'LYD',
-}).format(Number(amount ?? 0));
 
 const applyFilters = () => {
     router.get(route('admin.customer-wallets.index'), {
@@ -74,7 +70,7 @@ const openWallet = (wallet) => {
                     <div class="flex gap-2">
                         <button
                             type="submit"
-                            class="rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800"
+                            class="rounded-xl bg-[#2f6db8] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#255991]"
                         >
                             {{ t('Search') }}
                         </button>
@@ -92,7 +88,7 @@ const openWallet = (wallet) => {
             <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
                 <div class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-slate-200 text-sm">
-                        <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        <thead class="bg-slate-50 text-start text-xs font-semibold text-slate-500">
                             <tr>
                                 <th class="px-4 py-3">{{ t('Customer') }}</th>
                                 <th class="px-4 py-3">{{ t('Wallet') }}</th>
@@ -127,7 +123,7 @@ const openWallet = (wallet) => {
                                         {{ wallet.is_frozen ? t('Frozen') : t('Active') }}
                                     </span>
                                 </td>
-                                <td class="px-4 py-3 text-right">
+                                <td class="px-4 py-3 text-end">
                                     <Link
                                         :href="route('admin.customer-wallets.show', wallet.id)"
                                         class="text-sm font-medium text-[#2f6db8] hover:text-[#255991]"

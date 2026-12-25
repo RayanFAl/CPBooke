@@ -82,8 +82,11 @@ class AirportIndexQuery
                 'iata_code',
                 'icao_code',
                 'name_en',
+                'name_ar',
                 'city_en',
+                'city_ar',
                 'country_name_en',
+                'country_name_ar',
                 'country_iso2',
                 'type',
             ]);
@@ -143,7 +146,7 @@ class AirportIndexQuery
     {
         if ($fullSchema) {
             return DB::table('booknow_airports')
-                ->selectRaw('country_iso2, MIN(country_name_en) as country_name_en')
+                ->selectRaw('country_iso2, MIN(country_name_en) as country_name_en, MIN(country_name_ar) as country_name_ar')
                 ->whereNotNull('country_iso2')
                 ->where('country_iso2', '!=', '')
                 ->groupBy('country_iso2')
@@ -152,10 +155,12 @@ class AirportIndexQuery
                 ->map(function (object $row): array {
                     $iso = (string) $row->country_iso2;
                     $name = trim((string) ($row->country_name_en ?? ''));
+                    $nameAr = trim((string) ($row->country_name_ar ?? ''));
 
                     return [
                         'value' => $iso,
                         'label' => $name !== '' ? "{$name} ({$iso})" : $iso,
+                        'label_ar' => $nameAr !== '' ? "{$nameAr} ({$iso})" : ($name !== '' ? "{$name} ({$iso})" : $iso),
                     ];
                 })
                 ->all();

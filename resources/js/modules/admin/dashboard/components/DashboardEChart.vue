@@ -51,12 +51,28 @@ let chart = null;
 let resizeObserver = null;
 let mediaQuery = null;
 
+const chartFontFamily = () => {
+    const isArabic = document.documentElement.lang === 'ar' || document.documentElement.dir === 'rtl';
+
+    return isArabic
+        ? "'IBM Plex Sans Arabic', 'IBM Plex Sans', 'Segoe UI', Tahoma, sans-serif"
+        : "'IBM Plex Sans', 'IBM Plex Sans Arabic', 'Segoe UI', sans-serif";
+};
+
 const applyOption = () => {
     if (!chart || props.empty) {
         return;
     }
 
-    chart.setOption(props.option, true);
+    const fontFamily = chartFontFamily();
+
+    chart.setOption({
+        ...props.option,
+        textStyle: {
+            ...(props.option?.textStyle || {}),
+            fontFamily,
+        },
+    }, true);
 };
 
 const handleResize = () => {

@@ -10,9 +10,20 @@
         <link rel="icon" type="image/png" href="/images/app_logo.png">
         <link rel="apple-touch-icon" href="/images/app_logo.png">
 
+        <script>
+            try {
+                var adminLocale = localStorage.getItem('admin-locale') || 'ar';
+                if (adminLocale !== 'en') {
+                    adminLocale = 'ar';
+                }
+                document.documentElement.lang = adminLocale;
+                document.documentElement.dir = adminLocale === 'ar' ? 'rtl' : 'ltr';
+            } catch (e) {}
+        </script>
+
         <!-- Fonts -->
         <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" />
+        <link href="https://fonts.bunny.net/css?family=ibm-plex-sans:400,500,600,700|ibm-plex-sans-arabic:400,500,600,700&display=swap" rel="stylesheet" />
 
         <!-- Scripts -->
         @routes

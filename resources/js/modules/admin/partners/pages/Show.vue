@@ -16,7 +16,24 @@ const props = defineProps({
     created_webhook_secret: { type: Object, default: null },
 });
 
-const { t, backArrow } = useAdminLocale();
+const { t, backArrow, isArabic } = useAdminLocale();
+
+const formatWhen = (value) => {
+    if (!value) {
+        return '—';
+    }
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) {
+        return value;
+    }
+
+    return new Intl.DateTimeFormat(isArabic.value ? 'ar-LY' : 'en-GB', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+    }).format(date);
+};
 const { confirm } = useAdminConfirm();
 
 const keyForm = useForm({ name: '' });
@@ -125,8 +142,8 @@ const deleteWebhook = async (webhook) => {
             <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
                 <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                     <div>
-                        <p class="text-sm text-slate-600">{{ partner.slug }} · {{ statusLabel(partner.status) }}</p>
-                        <p v-if="partner.contact_email" class="mt-1 text-sm text-slate-500">{{ partner.contact_email }}</p>
+                        <p class="text-sm text-slate-600"><bdi dir="ltr">{{ partner.slug }}</bdi> · {{ statusLabel(partner.status) }}</p>
+                        <p v-if="partner.contact_email" class="mt-1 text-sm text-slate-500" dir="ltr">{{ partner.contact_email }}</p>
                     </div>
                     <div class="flex flex-wrap gap-2">
                         <Link :href="route('admin.partners.index')" class="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
@@ -135,7 +152,7 @@ const deleteWebhook = async (webhook) => {
                         <Link
                             v-if="can_manage"
                             :href="route('admin.partners.edit', partner.id)"
-                            class="rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800"
+                            class="rounded-xl bg-[#2f6db8] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#255991]"
                         >
                             {{ t('Edit') }}
                         </Link>
@@ -149,7 +166,7 @@ const deleteWebhook = async (webhook) => {
                 class="rounded-3xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-950"
             >
                 <p class="font-semibold">{{ t('Copy the API key now — it will not be shown again.') }}</p>
-                <code class="mt-2 block break-all rounded-xl bg-white px-3 py-2 font-mono text-xs">{{ created_api_key.plain_text }}</code>
+                <code class="mt-2 block break-all rounded-xl bg-white px-3 py-2 font-mono text-xs" dir="ltr">{{ created_api_key.plain_text }}</code>
             </div>
 
             <div
@@ -157,13 +174,13 @@ const deleteWebhook = async (webhook) => {
                 class="rounded-3xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-950"
             >
                 <p class="font-semibold">{{ t('Copy the webhook signing secret now — it will not be shown again.') }}</p>
-                <code class="mt-2 block break-all rounded-xl bg-white px-3 py-2 font-mono text-xs">{{ created_webhook_secret.signing_secret }}</code>
+                <code class="mt-2 block break-all rounded-xl bg-white px-3 py-2 font-mono text-xs" dir="ltr">{{ created_webhook_secret.signing_secret }}</code>
             </div>
 
             <div class="grid gap-6 xl:grid-cols-2">
                 <div class="space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
                     <h3 class="text-lg font-semibold text-slate-950">{{ t('API keys') }}</h3>
-                    <p class="text-sm text-slate-600">{{ t('Use Authorization: Bearer pk_live_… or X-Partner-Key on /api/v1/partner/*') }}</p>
+                    <p class="text-sm text-slate-600">{{ t('Give this key only to the partner. It lets their system read and create orders.') }}</p>
 
                     <form v-if="can_manage" class="flex flex-col gap-2 sm:flex-row" @submit.prevent="createKey">
                         <input
@@ -173,7 +190,7 @@ const deleteWebhook = async (webhook) => {
                             :placeholder="t('Key label')"
                             required
                         >
-                        <button type="submit" class="rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800" :disabled="keyForm.processing">
+                        <button type="submit" class="rounded-xl bg-[#2f6db8] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#255991]" :disabled="keyForm.processing">
                             {{ t('Create key') }}
                         </button>
                     </form>
@@ -183,10 +200,10 @@ const deleteWebhook = async (webhook) => {
                         <li v-for="key in api_keys" :key="key.id" class="flex items-start justify-between gap-3 py-3 text-sm">
                             <div>
                                 <p class="font-medium text-slate-950">{{ key.name }}</p>
-                                <p class="font-mono text-xs text-slate-500">{{ key.key_prefix }}…</p>
+                                <p class="font-mono text-xs text-slate-500" dir="ltr">{{ key.key_prefix }}…</p>
                                 <p class="mt-1 text-xs text-slate-500">
                                     {{ key.is_active ? t('Active') : t('Revoked') }}
-                                    <span v-if="key.last_used_at"> · {{ t('Last used') }}: {{ key.last_used_at }}</span>
+                                    <span v-if="key.last_used_at"> · {{ t('Last used') }}: {{ formatWhen(key.last_used_at) }}</span>
                                 </p>
                             </div>
                             <button
@@ -204,10 +221,10 @@ const deleteWebhook = async (webhook) => {
 
                 <div class="space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
                     <h3 class="text-lg font-semibold text-slate-950">{{ t('Webhooks') }}</h3>
-                    <p class="text-sm text-slate-600">{{ t('Signed POST callbacks for order.created, order.confirmed, payment.succeeded, refund.issued.') }}</p>
+                    <p class="text-sm text-slate-600">{{ t('Send order, payment, and refund updates to the partner website.') }}</p>
 
                     <form v-if="can_manage" class="space-y-3" @submit.prevent="createWebhook">
-                        <input v-model="webhookForm.url" type="url" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" :placeholder="t('https://partner.example/webhooks/cpbooke')" required>
+                        <input v-model="webhookForm.url" type="url" dir="ltr" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" :placeholder="t('https://partner.example/webhooks/cpbooke')" required>
                         <input v-model="webhookForm.description" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" :placeholder="t('Description (optional)')">
                         <div class="flex flex-wrap gap-3">
                             <label v-for="eventName in webhook_events" :key="eventName" class="inline-flex items-center gap-2 text-xs text-slate-700">
@@ -215,7 +232,7 @@ const deleteWebhook = async (webhook) => {
                                 {{ eventLabel(eventName) }}
                             </label>
                         </div>
-                        <button type="submit" class="rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800" :disabled="webhookForm.processing">
+                        <button type="submit" class="rounded-xl bg-[#2f6db8] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#255991]" :disabled="webhookForm.processing">
                             {{ t('Add endpoint') }}
                         </button>
                         <p v-if="webhookForm.errors.url" class="text-sm text-rose-600">{{ webhookForm.errors.url }}</p>
@@ -226,7 +243,7 @@ const deleteWebhook = async (webhook) => {
                         <li v-for="webhook in webhooks" :key="webhook.id" class="space-y-3 py-4 text-sm">
                             <div class="flex items-start justify-between gap-3">
                                 <div>
-                                    <p class="break-all font-medium text-slate-950">{{ webhook.url }}</p>
+                                    <p class="break-all font-medium text-slate-950" dir="ltr">{{ webhook.url }}</p>
                                     <p class="mt-1 text-xs text-slate-500">
                                         {{ webhook.is_active ? t('Active') : t('Paused') }}
                                         · {{ (webhook.events || []).map(eventLabel).join(', ') }}
@@ -244,7 +261,7 @@ const deleteWebhook = async (webhook) => {
                             </div>
 
                             <form v-if="can_manage && editingWebhookId === webhook.id" class="space-y-3 rounded-2xl bg-slate-50 p-4" @submit.prevent="saveWebhook">
-                                <input v-model="editWebhookForm.url" type="url" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" required>
+                                <input v-model="editWebhookForm.url" type="url" dir="ltr" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" required>
                                 <div class="flex flex-wrap gap-3">
                                     <label v-for="eventName in webhook_events" :key="`edit-${eventName}`" class="inline-flex items-center gap-2 text-xs text-slate-700">
                                         <input v-model="editWebhookForm.events" type="checkbox" :value="eventName" class="rounded border-slate-300">
@@ -256,7 +273,7 @@ const deleteWebhook = async (webhook) => {
                                     {{ t('Active') }}
                                 </label>
                                 <div class="flex gap-2">
-                                    <button type="submit" class="rounded-xl bg-slate-950 px-3 py-2 text-xs font-medium text-white">{{ t('Save') }}</button>
+                                    <button type="submit" class="rounded-xl bg-[#2f6db8] px-3 py-2 text-xs font-medium text-white hover:bg-[#255991]">{{ t('Save') }}</button>
                                     <button type="button" class="rounded-xl border border-slate-300 px-3 py-2 text-xs" @click="editingWebhookId = null">{{ t('Cancel') }}</button>
                                 </div>
                             </form>
@@ -270,8 +287,9 @@ const deleteWebhook = async (webhook) => {
                 <div class="border-b border-slate-100 px-5 py-4">
                     <h3 class="text-lg font-semibold text-slate-950">{{ t('Recent deliveries') }}</h3>
                 </div>
+                <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-slate-200 text-sm">
-                    <thead class="bg-slate-50 text-start text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <thead class="bg-slate-50 text-start text-xs font-semibold text-slate-500">
                         <tr>
                             <th class="px-4 py-3">{{ t('Event') }}</th>
                             <th class="px-4 py-3">{{ t('Status') }}</th>
@@ -284,18 +302,19 @@ const deleteWebhook = async (webhook) => {
                         <tr v-for="delivery in deliveries" :key="delivery.id">
                             <td class="px-4 py-3">
                                 <p class="font-medium text-slate-950">{{ eventLabel(delivery.event) }}</p>
-                                <p class="truncate text-xs text-slate-500">{{ delivery.endpoint_url }}</p>
+                                <p class="truncate text-xs text-slate-500" dir="ltr">{{ delivery.endpoint_url }}</p>
                             </td>
                             <td class="px-4 py-3">{{ statusLabel(delivery.status) }}</td>
                             <td class="px-4 py-3">{{ delivery.response_code ?? '—' }}</td>
                             <td class="px-4 py-3">{{ delivery.attempt_count }}</td>
-                            <td class="px-4 py-3 text-xs text-slate-500">{{ delivery.created_at }}</td>
+                            <td class="px-4 py-3 text-xs text-slate-500">{{ formatWhen(delivery.created_at) }}</td>
                         </tr>
                         <tr v-if="!deliveries.length">
                             <td colspan="5" class="px-4 py-8 text-center text-slate-500">{{ t('No deliveries yet.') }}</td>
                         </tr>
                     </tbody>
                 </table>
+                </div>
             </div>
         </section>
     </AdminLayout>

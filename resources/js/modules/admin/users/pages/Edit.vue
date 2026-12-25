@@ -67,8 +67,8 @@ const submit = () => {
     <Head :title="`${t('Edit')} ${user.full_name}`" />
 
     <AdminLayout
-        title="Edit User"
-        description="Update customer identity and contact information without leaving the admin module boundary."
+        title="Edit team member"
+        description="Update the name, contact details, role, and permissions."
     >
         <section class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
             <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -93,6 +93,7 @@ const submit = () => {
                             v-model="form.email"
                             type="email"
                             class="mt-2 block w-full"
+                            dir="ltr"
                             required
                         />
                         <InputError class="mt-2" :message="form.errors.email" />
@@ -105,6 +106,7 @@ const submit = () => {
                             v-model="form.phone"
                             type="text"
                             class="mt-2 block w-full"
+                            dir="ltr"
                         />
                         <InputError class="mt-2" :message="form.errors.phone" />
                     </div>
@@ -150,18 +152,18 @@ const submit = () => {
                 <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
                     <h3 class="text-lg font-semibold text-slate-950">{{ t('Editing scope') }}</h3>
                     <ul class="mt-4 space-y-3 text-sm leading-6 text-slate-600">
-                        <li>{{ t('Full name updates the canonical user display name across the admin area.') }}</li>
-                        <li>{{ t('Email remains unique and validated at the backend layer.') }}</li>
-                        <li>{{ t('Phone stays optional for staff contact details.') }}</li>
-                        <li>{{ t("Role changes are validated against the current operator's RBAC scope.") }}</li>
-                        <li>{{ t('Permission changes take effect immediately after saving this form.') }}</li>
+                        <li>{{ t('The full name is what colleagues see in the panel.') }}</li>
+                        <li>{{ t('Each email can belong to only one account.') }}</li>
+                        <li>{{ t('Phone is optional.') }}</li>
+                        <li>{{ t('You can only assign a role you are allowed to manage.') }}</li>
+                        <li>{{ t('Permission changes apply as soon as you save.') }}</li>
                     </ul>
                 </div>
 
                 <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
                     <h3 class="text-lg font-semibold text-slate-950">{{ t('Operational note') }}</h3>
                     <p class="mt-3 text-sm leading-6 text-slate-600">
-                        {{ t('Account activation is controlled separately from the listing and profile pages to preserve a clear audit trail for status changes.') }}
+                        {{ t('Turn the account on or off from the team list or the profile page, so the change stays in the activity log.') }}
                     </p>
                 </div>
             </aside>

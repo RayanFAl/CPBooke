@@ -38,7 +38,7 @@ const variantClasses = {
                 </p>
                 <button
                     type="button"
-                    class="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold uppercase tracking-[0.12em] opacity-70 transition hover:opacity-100"
+                    class="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold  opacity-70 transition hover:opacity-100"
                     :aria-label="t('Dismiss')"
                     @click="dismiss(toast.id)"
                 >

@@ -163,7 +163,7 @@ class AdminHotelLookupTest extends TestCase
             ->assertJsonPath('data.suggested_cities.0.city_id', '4530');
     }
 
-    public function test_admin_can_save_hotel_provider_credentials_without_env(): void
+    public function test_hotel_lookup_credentials_endpoint_rejects_writes(): void
     {
         config([
             'provider_api.base_url' => '',
@@ -177,21 +177,47 @@ class AdminHotelLookupTest extends TestCase
         ]);
         app(\App\Modules\Settings\Services\SystemSettingsService::class)->forgetCache();
 
-        $this->actingAs($this->adminUser())
+        $admin = $this->adminUser();
+
+        $this->actingAs($admin)
             ->postJson(route('admin.home.hotel-lookup.credentials'), [
                 'hotel_provider_base_url' => 'https://agency.example.test/agency/median/api/v1',
                 'hotel_provider_token' => 'settings-only-token',
                 'provider_api_ssl_verify' => false,
             ])
-            ->assertOk()
-            ->assertJsonPath('success', true)
-            ->assertJsonPath('data.configured', true)
-            ->assertJsonPath('data.token_set', true)
-            ->assertJsonPath('data.ssl_verify', false);
+            ->assertForbidden()
+            ->assertJsonPath('success', false);
+
+        $this->assertNull(\App\Models\SystemSetting::query()->first()?->hotel_provider_token);
+
+        $this->actingAs($admin)
+            ->put(route('admin.settings.update'), [
+                'section' => 'credentials',
+                'hotel_provider_base_url' => 'https://agency.example.test/agency/median/api/v1',
+                'hotel_provider_token' => 'settings-only-token',
+                'provider_api_ssl_verify' => false,
+                'default_currency' => 'LYD',
+                'timezone' => 'UTC',
+                'locale' => 'en',
+            ])
+            ->assertRedirect(route('admin.settings.index'));
 
         $settings = \App\Models\SystemSetting::query()->first();
         $this->assertSame('https://agency.example.test/agency/median/api/v1', $settings->hotel_provider_base_url);
         $this->assertSame('settings-only-token', $settings->hotel_provider_token);
+
+        $stored = \Illuminate\Support\Facades\DB::table('system_settings')->value('hotel_provider_token');
+        $this->assertIsString($stored);
+        $this->assertNotSame('settings-only-token', $stored);
+        $this->assertStringNotContainsString('settings-only-token', (string) $stored);
+
+        $this->actingAs($admin)
+            ->getJson(route('admin.home.hotel-lookup.status'))
+            ->assertOk()
+            ->assertJsonMissingPath('data.hotel_provider_token')
+            ->assertJsonMissingPath('data.token')
+            ->assertJsonPath('data.token_set', true)
+            ->assertJsonPath('data.configured', true);
     }
 
     private function configureProvider(): void

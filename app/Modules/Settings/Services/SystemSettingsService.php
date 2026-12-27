@@ -102,10 +102,22 @@ class SystemSettingsService
 
     public function noreplyEmail(): string
     {
-        return $this->resolvedEmail(
+        return $this->canonicalNoreplyEmail($this->resolvedEmail(
             $this->current()->noreply_email,
             (string) config('mail.addresses.noreply', config('mail.from.address')),
-        );
+        ));
+    }
+
+    public function canonicalNoreplyEmail(string $email): string
+    {
+        $normalized = strtolower(trim($email));
+
+        // Legacy mailbox name; production SMTP sender-verify expects no-reply@.
+        if ($normalized === 'noreply@booke.ly') {
+            return 'no-reply@booke.ly';
+        }
+
+        return trim($email);
     }
 
     public function infoEmail(): string

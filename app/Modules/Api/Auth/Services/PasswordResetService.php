@@ -6,9 +6,11 @@ use App\Models\PasswordResetOtp;
 use App\Models\User;
 use App\Notifications\PasswordResetOtpNotification;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+use Throwable;
 
 class PasswordResetService
 {
@@ -59,7 +61,15 @@ class PasswordResetService
                 ],
             );
 
-            $user->notify(new PasswordResetOtpNotification($otp, $otpExpireMinutes));
+            try {
+                $user->notify(new PasswordResetOtpNotification($otp, $otpExpireMinutes));
+            } catch (Throwable $exception) {
+                Log::warning('Password reset OTP delivery failed', [
+                    'user_id' => $user->id,
+                    'error' => $exception->getMessage(),
+                ]);
+                report($exception);
+            }
         } else {
             PasswordResetOtp::query()->updateOrCreate(
                 ['email' => $email],

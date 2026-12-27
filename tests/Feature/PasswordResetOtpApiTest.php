@@ -7,6 +7,11 @@ use App\Notifications\PasswordResetOtpNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use RuntimeException;
+use Symfony\Component\Mailer\Envelope;
+use Symfony\Component\Mailer\SentMessage;
+use Symfony\Component\Mailer\Transport\TransportInterface;
+use Symfony\Component\Mime\RawMessage;
 use Tests\TestCase;
 
 class PasswordResetOtpApiTest extends TestCase
@@ -35,6 +40,41 @@ class PasswordResetOtpApiTest extends TestCase
             ->assertJsonPath('data.resend_after_seconds', 60);
 
         Notification::assertSentTo($user, PasswordResetOtpNotification::class);
+    }
+
+    public function test_forgot_password_still_succeeds_when_mail_delivery_fails(): void
+    {
+        config([
+            'mail.default' => 'failing',
+            'mail.mailers.failing' => ['transport' => 'failing'],
+        ]);
+
+        app('mail.manager')->extend('failing', fn (): TransportInterface => new class implements TransportInterface
+        {
+            public function send(RawMessage $message, ?Envelope $envelope = null): ?SentMessage
+            {
+                throw new RuntimeException('SMTP sender verify failed');
+            }
+
+            public function __toString(): string
+            {
+                return 'failing';
+            }
+        });
+
+        User::factory()->create([
+            'email' => 'customer@example.com',
+            'account_type' => User::ACCOUNT_TYPE_CUSTOMER,
+            'is_admin' => false,
+            'is_active' => true,
+        ]);
+
+        $this->postJson('/api/v1/auth/forgot-password', [
+            'email' => 'customer@example.com',
+        ])
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.otp_expires_in_seconds', 600);
     }
 
     public function test_forgot_password_does_not_reveal_unknown_email(): void

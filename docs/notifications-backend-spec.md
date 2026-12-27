@@ -634,7 +634,7 @@ FIREBASE_CREDENTIALS=storage/app/firebase/firebase_credentials.json
 
 # Email (Laravel mailer — prefer Admin → Settings → SMTP; env is fallback)
 MAIL_MAILER=smtp
-MAIL_FROM_ADDRESS=noreply@booke.ly
+MAIL_FROM_ADDRESS=no-reply@booke.ly
 MAIL_FROM_NAME=Booke
 # Provider-specific when not saved in system_settings: MAIL_HOST, MAIL_USERNAME, MAIL_PASSWORD, etc.
 

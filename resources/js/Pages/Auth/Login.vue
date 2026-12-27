@@ -1,4 +1,5 @@
 <script setup>
+import { ref } from 'vue';
 import Checkbox from '@/Components/Checkbox.vue';
 import GuestLayout from '@/Layouts/GuestLayout.vue';
 import AdminInput from '../../modules/admin/components/AdminInput.vue';
@@ -21,6 +22,7 @@ const form = useForm({
 });
 
 const { t } = useAdminLocale();
+const showPassword = ref(false);
 
 const submit = () => {
     form.post(route('login'), {
@@ -34,11 +36,14 @@ const submit = () => {
         <Head :title="t('Admin Login')" />
 
         <div class="mb-6">
-            <h1 class="text-2xl font-semibold tracking-tight text-slate-950">
-                {{ t('Log in') }}
+            <p class="text-sm font-semibold text-[#2f6db8]">
+                {{ t('Staff access') }}
+            </p>
+            <h1 class="mt-2 text-2xl font-semibold tracking-tight text-slate-950">
+                {{ t('Admin Login') }}
             </h1>
             <p class="mt-1.5 text-sm leading-6 text-slate-500">
-                {{ t('Enter your staff email and password.') }}
+                {{ t('Sign in with an administrator account to access the Booke control panel.') }}
             </p>
         </div>
 
@@ -58,7 +63,7 @@ const submit = () => {
                 required
                 autofocus
                 autocomplete="username"
-                :error="form.errors.email"
+                :error="form.errors.email ? t(form.errors.email) : ''"
             />
 
             <div class="space-y-2">
@@ -77,11 +82,48 @@ const submit = () => {
                 <AdminInput
                     id="password"
                     v-model="form.password"
-                    type="password"
+                    :type="showPassword ? 'text' : 'password'"
                     required
                     autocomplete="current-password"
                     :error="form.errors.password"
-                />
+                >
+                    <template #suffix>
+                        <button
+                            type="button"
+                            class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2f6db8]/25"
+                            :aria-label="showPassword ? t('Hide password') : t('Show password')"
+                            :aria-pressed="showPassword"
+                            :title="showPassword ? t('Hide password') : t('Show password')"
+                            @click="showPassword = !showPassword"
+                        >
+                            <svg
+                                v-if="showPassword"
+                                class="h-[1.15rem] w-[1.15rem]"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.8"
+                                aria-hidden="true"
+                            >
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M10.6 10.6a2 2 0 002.8 2.8" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9.9 5.1A9.8 9.8 0 0112 5c5 0 8.5 4.2 9.5 6-.4.8-1.2 2-2.4 3.1M6.1 6.1C4.2 7.4 3 9.2 2.5 10c1 1.8 4.5 6 9.5 6 1.3 0 2.5-.3 3.6-.8" />
+                            </svg>
+                            <svg
+                                v-else
+                                class="h-[1.15rem] w-[1.15rem]"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.8"
+                                aria-hidden="true"
+                            >
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z" />
+                                <circle cx="12" cy="12" r="2.5" />
+                            </svg>
+                        </button>
+                    </template>
+                </AdminInput>
             </div>
 
             <label class="flex items-center gap-2.5 pt-1 text-sm text-slate-600">

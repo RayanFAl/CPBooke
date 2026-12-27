@@ -170,5 +170,13 @@ class AppServiceProvider extends ServiceProvider
         } catch (Throwable) {
             // Settings table may not exist during early migrate/install.
         }
+
+        $from = app(SystemSettingsService::class)->canonicalNoreplyEmail((string) config('mail.from.address'));
+        if ($from !== '') {
+            config([
+                'mail.from.address' => $from,
+                'mail.addresses.noreply' => $from,
+            ]);
+        }
     }
 }

@@ -26,7 +26,10 @@ const submit = () => {
         <Head :title="t('Forgot Password')" />
 
         <div class="mb-6">
-            <h1 class="text-2xl font-semibold tracking-tight text-slate-950">
+            <p class="text-sm font-semibold text-[#2f6db8]">
+                {{ t('Staff access') }}
+            </p>
+            <h1 class="mt-2 text-2xl font-semibold tracking-tight text-slate-950">
                 {{ t('Forgot Password') }}
             </h1>
             <p class="mt-1.5 text-sm leading-6 text-slate-500">

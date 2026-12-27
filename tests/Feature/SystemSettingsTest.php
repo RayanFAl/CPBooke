@@ -59,6 +59,7 @@ class SystemSettingsTest extends TestCase
         $this->assertSame('help@booke.test', $service->supportEmail());
         $this->assertSame('+218910000000', $service->supportPhone());
         $this->assertSame('noreply@booke.test', $service->noreplyEmail());
+        $this->assertSame('no-reply@booke.ly', $service->canonicalNoreplyEmail('noreply@booke.ly'));
         $this->assertSame('info@booke.test', $service->infoEmail());
         $this->assertSame('feedback@booke.test', $service->feedbackEmail());
         $this->assertSame('Booke Desk', $service->mailFromName());
